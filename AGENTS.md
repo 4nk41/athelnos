@@ -27,6 +27,33 @@ npm run types:check        # vue-tsc and tsc
 
 CI runs all of them; run the ones your change touches before you push.
 
+Run PHPStan and Pest **sequentially, never concurrently**: both touch
+`bootstrap/cache`, and a route cache/clear racing a Larastan boot makes the
+analysis fail on a missing `routes-v7.php`.
+
+## This machine
+
+Toolchains are user-local. Source the env file first:
+
+```sh
+source /opt/data/profiles/coder/toolchains/env.sh
+```
+
+PHP 8.4.28 (intl, sodium, gd, pdo_sqlite, zip), Composer 2.11.4, Node 26.12.1.
+Verified on upstream `304608f` (2026-12-09):
+
+- `composer install`, `npm ci`, `npm run build` pass.
+- `composer lint:check` passes (Pint).
+- `npm run check` and `npm run types:check` pass.
+- `php artisan route:list`, `route:cache`, `route:clear` pass.
+- `php artisan test --parallel` passes: 3,642 tests, 3,640 passed, 2 skipped.
+- `COMPOSER_PROCESS_TIMEOUT=900 composer types:check` passes; the default 300 s
+  Composer process timeout is too short for PHPStan on this host. Standalone
+  `vendor/bin/phpstan analyse --memory-limit=2G --no-progress` also passes.
+
+Not available here: PostgreSQL (CI migrates on it) and Docker. SQLite migrations
+pass; record PostgreSQL as unrun, never as passed.
+
 ## Conventions
 
 - **Copy is plain and short.** Apps, sites, databases; no hype. No em dashes
