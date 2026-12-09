@@ -114,8 +114,8 @@ function hubDeployed(Machine $machine, DaemonJob $job): void
     $job->forceFill(['state' => 'succeeded', 'finished_at' => now()])->save();
     $commit = substr((string) $job->command['job']['commit'], 0, 12);
     $machine->forceFill(['inventory' => ['services' => [[
-        'key' => 'docker:'.$commit, 'name' => "serveros-{$job->service}-{$commit}", 'kind' => 'container', 'status' => 'running',
-        'details' => ['image' => "serveros/{$job->service}:{$commit}", 'image_id' => 'sha256:'.str_repeat('9', 64), 'image_digests' => ''],
+        'key' => 'docker:'.$commit, 'name' => "athelnos-{$job->service}-{$commit}", 'kind' => 'container', 'status' => 'running',
+        'details' => ['image' => "athelnos/{$job->service}:{$commit}", 'image_id' => 'sha256:'.str_repeat('9', 64), 'image_digests' => ''],
     ]]]])->save();
 }
 

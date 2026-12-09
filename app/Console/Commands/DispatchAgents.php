@@ -13,7 +13,7 @@ class DispatchAgents extends Command
 
     public function handle(AgentTasks $tasks): int
     {
-        if (! config('serveros.agents')) {
+        if (! config('athelnos.agents')) {
             return self::SUCCESS;
         }
         $started = $tasks->dispatch();

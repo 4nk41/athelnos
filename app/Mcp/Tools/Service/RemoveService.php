@@ -27,10 +27,10 @@ final class RemoveService extends Tool
     public function description(): string
     {
         return 'Removes a service from its machine: a container, or a systemd service (on a daemon new enough). This can’t be undone: tell the person exactly what will go (and whether data will), get their go-ahead, then pass confirm set to the service’s name on the machine exactly (foundAs in list_services, which the dashboard asks to type too). '
-            .'Created by ServerOS (managedBy in get_service): its containers stop and are deleted, and if it belongs to a Compose project (details.composeProject), everything in that project goes with it; delete_data also deletes its volumes for good. '
+            .'Created by AthelnOS (managedBy in get_service): its containers stop and are deleted, and if it belongs to a Compose project (details.composeProject), everything in that project goes with it; delete_data also deletes its volumes for good. '
             .'Adopted: only that one container goes, nothing else in its Compose project. Its Docker volumes are kept unless delete_data and delete_adopted_volumes are both true; folders on the machine it uses (bind mounts) are never touched. '
             .'A systemd service stops, won’t start at boot, and its unit file is deleted if it was made on the machine (a package’s stays; uninstall the package to remove it completely); its files and data are never touched, so delete_data doesn’t apply. Units the machine needs (SSH, Docker, systemd’s own) are refused. '
-            .'Discovered only (not adopted): it is adopted first, and the removal follows once that succeeds; the job returned is the adopt. Parts of ServerOS itself are refused. Needs an online machine. Returns the job; pass wait (up to 25 seconds) or follow it with get_job.';
+            .'Discovered only (not adopted): it is adopted first, and the removal follows once that succeeds; the job returned is the adopt. Parts of AthelnOS itself are refused. Needs an online machine. Returns the job; pass wait (up to 25 seconds) or follow it with get_job.';
     }
 
     public function inputSchema(): array
@@ -70,8 +70,8 @@ final class RemoveService extends Tool
         $container = str_starts_with($key, 'docker:');
         if (! $container && ! (str_starts_with($key, 'systemd:') && DaemonJobQueue::canRemoveSystemd($machine))) {
             throw new ToolError(str_starts_with($key, 'systemd:')
-                ? "{$machine->name}’s daemon is too old to remove a systemd service. It updates itself, or run “sudo serverosd update” on the machine."
-                : 'ServerOS can only remove containers and systemd services.');
+                ? "{$machine->name}’s daemon is too old to remove a systemd service. It updates itself, or run “sudo athelnosd update” on the machine."
+                : 'AthelnOS can only remove containers and systemd services.');
         }
         if (! $container && ($data['delete_data'] ?? false)) {
             throw new ToolError('A systemd service has no volumes: removing it never touches its files or data. Leave delete_data out.');

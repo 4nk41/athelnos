@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Http;
 require_once __DIR__.'/../../SsoHelpers.php';
 
 beforeEach(function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     ssoFakeOidc();
 });
 
@@ -33,7 +33,7 @@ test('starting sends the browser to the provider with PKCE, state and nonce', fu
     parse_str((string) parse_url($location, PHP_URL_QUERY), $params);
     expect($params)->toMatchArray([
         'response_type' => 'code',
-        'client_id' => 'serveros-client',
+        'client_id' => 'athelnos-client',
         'redirect_uri' => ssoRoot('/sso/callback/'.ssoConnection($workspace)->uid),
         'scope' => 'openid email profile',
         'code_challenge_method' => 'S256',
@@ -81,7 +81,7 @@ test('the code is swapped with the PKCE verifier and the client secret', functio
             ->and($request['code'])->toBe('the-code')
             ->and($request['redirect_uri'])->toBe(ssoRoot('/sso/callback/'.ssoConnection($workspace)->uid))
             ->and(strlen($request['code_verifier']))->toBe(64)
-            ->and($request->header('Authorization')[0])->toBe('Basic '.base64_encode('serveros-client:shh-secret'));
+            ->and($request->header('Authorization')[0])->toBe('Basic '.base64_encode('athelnos-client:shh-secret'));
 
         return true;
     });
@@ -99,7 +99,7 @@ test('a group mapped to a role gives that role', function () {
 test('a token the provider did not sign is turned down', function () {
     $workspace = ssoWorkspace();
     $forged = JWT::encode([
-        'iss' => SSO_ISSUER, 'aud' => 'serveros-client', 'sub' => 'idp-user-1', 'email' => 'ada@acme.com',
+        'iss' => SSO_ISSUER, 'aud' => 'athelnos-client', 'sub' => 'idp-user-1', 'email' => 'ada@acme.com',
         'iat' => time(), 'exp' => time() + 300, 'nonce' => 'x',
     ], ssoOidcKeys('other')['private'], 'RS256', 'key-1');
 
@@ -121,7 +121,7 @@ test('tokens with the wrong issuer, audience, times or nonce are turned down', f
 })->with([
     'issuer' => [['iss' => 'https://evil.example.com']],
     'audience' => [['aud' => 'someone-else']],
-    'several audiences, azp not us' => [['aud' => ['serveros-client', 'other'], 'azp' => 'other']],
+    'several audiences, azp not us' => [['aud' => ['athelnos-client', 'other'], 'azp' => 'other']],
     'expired' => [['exp' => time() - 3600, 'iat' => time() - 7200]],
     'not yet valid' => [['nbf' => time() + 3600]],
     'nonce' => [['nonce' => 'not-the-one-we-sent']],
@@ -131,8 +131,8 @@ test('tokens with the wrong issuer, audience, times or nonce are turned down', f
 test('a shared-secret or unsigned token is refused', function (string $alg) {
     $workspace = ssoWorkspace();
     $header = rtrim(strtr(base64_encode(json_encode(['alg' => $alg, 'typ' => 'JWT', 'kid' => 'key-1'])), '+/', '-_'), '=');
-    $body = rtrim(strtr(base64_encode(json_encode(['iss' => SSO_ISSUER, 'aud' => 'serveros-client', 'sub' => 'x', 'email' => 'ada@acme.com', 'iat' => time(), 'exp' => time() + 60])), '+/', '-_'), '=');
-    $token = $alg === 'none' ? "{$header}.{$body}." : JWT::encode(['iss' => SSO_ISSUER, 'aud' => 'serveros-client', 'sub' => 'x', 'email' => 'ada@acme.com', 'iat' => time(), 'exp' => time() + 60], 'shh-secret-shh-secret-shh-secret-32', 'HS256', 'key-1');
+    $body = rtrim(strtr(base64_encode(json_encode(['iss' => SSO_ISSUER, 'aud' => 'athelnos-client', 'sub' => 'x', 'email' => 'ada@acme.com', 'iat' => time(), 'exp' => time() + 60])), '+/', '-_'), '=');
+    $token = $alg === 'none' ? "{$header}.{$body}." : JWT::encode(['iss' => SSO_ISSUER, 'aud' => 'athelnos-client', 'sub' => 'x', 'email' => 'ada@acme.com', 'iat' => time(), 'exp' => time() + 60], 'shh-secret-shh-secret-shh-secret-32', 'HS256', 'key-1');
 
     ssoOidcSignIn($this, $workspace, token: $token)->assertRedirect(ssoRoot('/login'));
 

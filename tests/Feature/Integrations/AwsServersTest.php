@@ -115,7 +115,7 @@ test('connecting AWS checks the key with STS and EC2, names the account after it
         ->assertInertia(fn (Assert $page) => $page
             ->where('integration.facts', [
                 ['label' => 'AWS account', 'value' => FakeAws::ACCOUNT],
-                ['label' => 'IAM identity', 'value' => 'user/serveros'],
+                ['label' => 'IAM identity', 'value' => 'user/athelnos'],
                 ['label' => 'Default region', 'value' => 'London (eu-west-2)'],
                 ['label' => 'Looks in', 'value' => 'London'],
                 ['label' => 'Instances', 'value' => '2'],
@@ -143,7 +143,7 @@ test('connecting AWS checks the key with STS and EC2, names the account after it
             ->where('cloudServer.rules.stopChangesIp', true));
 });
 
-test('the connect form shows an IAM policy with exactly the actions ServerOS uses', function () {
+test('the connect form shows an IAM policy with exactly the actions AthelnOS uses', function () {
     $policy = json_decode(AwsProvider::policy(), true);
 
     expect($policy['Statement'][0]['Action'])->toBe(AwsProvider::ACTIONS)
@@ -170,7 +170,7 @@ test('keys AWS turns down are never saved, and each reason lands on the field to
         ->and(collect($aws->calls)->pluck('authorization')->implode(' '))->not->toContain(FakeAws::SECRET);
 });
 
-test('the regions ServerOS looks in are picked on the account page, and one with a linked machine can’t be dropped', function () {
+test('the regions AthelnOS looks in are picked on the account page, and one with a linked machine can’t be dropped', function () {
     [$workspace, $machine, $integration, $aws] = awsLinkedMachine();
     $aws->instance('us-east-1', FakeAws::instanceId(7), 'api-1', '198.51.100.70');
     $api = Machine::factory()->for($workspace)->create(['name' => 'api-1', 'ip_address' => '198.51.100.70']);
@@ -181,7 +181,7 @@ test('the regions ServerOS looks in are picked on the account page, and one with
     expect($integration->fresh()->settings)->toBe(['regions' => ['us-east-1']])
         ->and($integration->fresh()->provider()->chosenRegions($integration->fresh()))->toBe(['eu-west-2', 'us-east-1'])
         ->and(IntegrationServer::query()->where('server_id', 'us-east-1_'.FakeAws::instanceId(7))->value('machine_id'))->toBe($api->id)
-        ->and(ActivityLine::sentence(Activity::query()->where('action', 'integration.regions')->sole()))->toBe($workspace->owner->name.' changed the regions ServerOS looks in for AWS 123456789012 to eu-west-2, us-east-1');
+        ->and(ActivityLine::sentence(Activity::query()->where('action', 'integration.regions')->sole()))->toBe($workspace->owner->name.' changed the regions AthelnOS looks in for AWS 123456789012 to eu-west-2, us-east-1');
 
     $this->actingAs($workspace->owner)->put($url, ['regions' => ['eu-west-2', 'us-east-1']])->assertRedirect();
     $this->actingAs($workspace->owner)->put($url, ['regions' => ['eu-west-2']])
@@ -196,7 +196,7 @@ test('the regions ServerOS looks in are picked on the account page, and one with
     expect(Activity::query()->where('action', 'integration.regions')->count())->toBe(1);
 });
 
-test('making an instance resolves Ubuntu from SSM, opens a serveros security group once, and starts it with cloud-init that installs ServerOS', function () {
+test('making an instance resolves Ubuntu from SSM, opens a athelnos security group once, and starts it with cloud-init that installs AthelnOS', function () {
     config()->set('daemon.install_ready', true);
     Queue::fake([AdvanceIntegrationOperation::class]);
     $aws = FakeAws::install()
@@ -223,7 +223,7 @@ test('making an instance resolves Ubuntu from SSM, opens a serveros security gro
     ])->assertCreated();
 
     expect($aws->paramsOf('GetParameter'))->toBe(['Name' => '/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id'])
-        ->and($aws->paramsOf('CreateSecurityGroup'))->toMatchArray(['GroupName' => 'serveros', 'VpcId' => 'vpc-0'.substr(md5('eu-west-2'), 0, 12), 'TagSpecification.1.ResourceType' => 'security-group'])
+        ->and($aws->paramsOf('CreateSecurityGroup'))->toMatchArray(['GroupName' => 'athelnos', 'VpcId' => 'vpc-0'.substr(md5('eu-west-2'), 0, 12), 'TagSpecification.1.ResourceType' => 'security-group'])
         ->and(collect($aws->securityGroups['eu-west-2'][0]['ipPermissions'])->map(fn ($p) => [$p['fromPort'], $p['ipRanges'][0]['cidrIp'], $p['ipv6Ranges'][0]['cidrIpv6']])->all())->toBe([[22, '0.0.0.0/0', '::/0'], [80, '0.0.0.0/0', '::/0'], [443, '0.0.0.0/0', '::/0']]);
     $run = $aws->paramsOf('RunInstances');
     expect($run)->toMatchArray([
@@ -232,7 +232,7 @@ test('making an instance resolves Ubuntu from SSM, opens a serveros security gro
         'NetworkInterface.1.SecurityGroupId.1' => $aws->securityGroups['eu-west-2'][0]['groupId'],
         'BlockDeviceMapping.1.DeviceName' => '/dev/sda1', 'BlockDeviceMapping.1.Ebs.VolumeSize' => '20', 'BlockDeviceMapping.1.Ebs.VolumeType' => 'gp3', 'BlockDeviceMapping.1.Ebs.DeleteOnTermination' => 'true',
         'MetadataOptions.HttpTokens' => 'required', 'TagSpecification.1.ResourceType' => 'instance', 'TagSpecification.1.Tag.1.Key' => 'Name', 'TagSpecification.1.Tag.1.Value' => 'web-3',
-        'TagSpecification.1.Tag.2.Key' => 'ManagedBy', 'TagSpecification.1.Tag.2.Value' => 'ServerOS', 'TagSpecification.2.ResourceType' => 'volume',
+        'TagSpecification.1.Tag.2.Key' => 'ManagedBy', 'TagSpecification.1.Tag.2.Value' => 'AthelnOS', 'TagSpecification.2.ResourceType' => 'volume',
     ])->and($run['ClientToken'])->toMatch('/^[0-9a-f-]{36}$/');
     $userData = (string) base64_decode((string) $run['UserData'], true);
     expect($userData)->toStartWith("#cloud-config\nssh_authorized_keys:\n  - \"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeCiKeyForTests ci\"\n")
@@ -280,7 +280,7 @@ test('a region without a default VPC says so, gives the join token back and make
 
     $this->actingAs($workspace->owner)->postJson($workspace->url("/integrations/{$integration->id}/servers"), [
         'name' => 'web-3', 'location' => 'eu-west-2', 'type' => 't3.small', 'image' => 'ubuntu-24.04-x86',
-    ])->assertJsonValidationErrors(['form' => 'London (eu-west-2) has no default VPC, so ServerOS has nowhere to put the instance. Make one in the VPC console (Actions › Create default VPC), or pick another region.']);
+    ])->assertJsonValidationErrors(['form' => 'London (eu-west-2) has no default VPC, so AthelnOS has nowhere to put the instance. Make one in the VPC console (Actions › Create default VPC), or pick another region.']);
 
     expect($aws->called('ec2'))->not->toContain('eu-west-2 RunInstances')
         ->and(IntegrationOperation::query()->count())->toBe(0)
@@ -346,7 +346,7 @@ test('when the type can’t be changed, the instance is started again and the re
     }
 
     expect($operation->fresh()->state)->toBe('failed')
-        ->and($operation->fresh()->error)->toBe('The instance configuration for this AWS Marketplace product is not supported. ServerOS turned it back on.')
+        ->and($operation->fresh()->error)->toBe('The instance configuration for this AWS Marketplace product is not supported. AthelnOS turned it back on.')
         ->and($aws->called('ec2'))->toContain('eu-west-2 StartInstances')
         ->and($aws->instances['eu-west-2'][FakeAws::instanceId(1)]['instanceType'])->toBe('t3.small');
 });

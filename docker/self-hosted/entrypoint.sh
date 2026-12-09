@@ -9,13 +9,13 @@
 #   gateway    the gateway the daemons connect to (port 8443)
 #   gateway-certificate
 #              a new certificate for the gateway if its own runs out within
-#              30 days; prints "issued" when it made one (serveros-panel
+#              30 days; prints "issued" when it made one (athelnos-panel
 #              nightly then restarts the gateway onto it), "current" if not
 #
 # Anything else runs as given, e.g. `php artisan about`.
 set -eu
 
-log() { printf '[serveros] %s\n' "$*" >&2; }
+log() { printf '[athelnos] %s\n' "$*" >&2; }
 
 # Storage is a volume: a new one starts empty.
 prepare_storage() {
@@ -27,8 +27,8 @@ prepare_storage() {
 wait_for_database() {
     tries=0
     until php -r '
-        $c = sprintf("pgsql:host=%s;port=%s;dbname=%s", getenv("DB_HOST") ?: "db", getenv("DB_PORT") ?: "5432", getenv("DB_DATABASE") ?: "serveros");
-        try { new PDO($c, getenv("DB_USERNAME") ?: "serveros", getenv("DB_PASSWORD") ?: ""); } catch (Throwable $e) { exit(1); }
+        $c = sprintf("pgsql:host=%s;port=%s;dbname=%s", getenv("DB_HOST") ?: "db", getenv("DB_PORT") ?: "5432", getenv("DB_DATABASE") ?: "athelnos");
+        try { new PDO($c, getenv("DB_USERNAME") ?: "athelnos", getenv("DB_PASSWORD") ?: ""); } catch (Throwable $e) { exit(1); }
     ' 2>/dev/null; do
         tries=$((tries + 1))
         if [ "$tries" -ge 60 ]; then
@@ -56,7 +56,7 @@ daemon_certificates() {
 
     # Machines connect to the gateway on its own name when it has one (behind
     # a Cloudflare Tunnel, the panel's name is on Cloudflare).
-    host="${SERVEROS_GATEWAY_HOST:-${SERVEROS_DOMAIN:-}}"
+    host="${ATHELNOS_GATEWAY_HOST:-${ATHELNOS_DOMAIN:-}}"
     [ -n "$host" ] || return 0
     cert=/gateway/gateway.crt
     if [ -f "$cert" ] && php -r '
@@ -102,10 +102,10 @@ case "$role" in
         daemon_certificates
         php artisan storage:link --no-interaction >/dev/null 2>&1 || true
         optimize
-        log "ServerOS $(cat VERSION 2>/dev/null || echo dev) is starting on https://${SERVEROS_DOMAIN:-localhost}"
+        log "AthelnOS $(cat VERSION 2>/dev/null || echo dev) is starting on https://${ATHELNOS_DOMAIN:-localhost}"
         if [ -n "${ACME_EMAIL:-}" ]; then export ACME_EMAIL_OPTION="email ${ACME_EMAIL}"; fi
-        if [ "${SERVEROS_TUNNEL:-}" = cloudflare ]; then
-            export SERVEROS_HTTP=serve
+        if [ "${ATHELNOS_TUNNEL:-}" = cloudflare ]; then
+            export ATHELNOS_HTTP=serve
             log "behind a Cloudflare Tunnel: plain HTTP serves the panel, and Cloudflare does HTTPS"
         fi
         publish_panel_ca
@@ -148,7 +148,7 @@ case "$role" in
         export GATEWAY_SECRET="${GATEWAY_SECRET:-${DAEMON_GATEWAY_SECRET:-}}"
         # Only for a panel certificate from Caddy's own CA (local_certs).
         [ -n "${GATEWAY_PANEL_CA:-}" ] || unset GATEWAY_PANEL_CA
-        exec serveros-gateway
+        exec athelnos-gateway
         ;;
     gateway-certificate)
         # Logs go to stderr, so the answer is the only thing on stdout.

@@ -107,14 +107,14 @@ const curl = computed(() =>
 const githubActions = computed(() =>
     props.webhookUrl
         ? [
-              '- name: Deploy with ServerOS',
+              '- name: Deploy with AthelnOS',
               "  if: github.ref == 'refs/heads/main'",
               '  run: |',
-              '    curl -fsS -X POST "$SERVEROS_WEBHOOK" \\',
+              '    curl -fsS -X POST "$ATHELNOS_WEBHOOK" \\',
               "      -H 'Content-Type: application/json' \\",
               '      -d \'{"ref": "${{ github.ref }}", "commit": "${{ github.sha }}"}\'',
               '  env:',
-              '    SERVEROS_WEBHOOK: ${{ secrets.SERVEROS_WEBHOOK }}',
+              '    ATHELNOS_WEBHOOK: ${{ secrets.ATHELNOS_WEBHOOK }}',
           ].join('\n')
         : '',
 );
@@ -252,7 +252,7 @@ const label = 'text-[12px]/5 font-[550] text-(--wf-muted)';
                     {{
                         ' ' +
                         $t(
-                            'Pushes reach ServerOS through its GitHub App, so connect it to the repository’s owner under Settings → General. The commit is available as',
+                            'Pushes reach AthelnOS through its GitHub App, so connect it to the repository’s owner under Settings → General. The commit is available as',
                         )
                     }}
                     <code class="font-ui-mono" v-text="'{{data.commit}}'" />.
@@ -356,7 +356,7 @@ const label = 'text-[12px]/5 font-[550] text-(--wf-muted)';
                             ' ' +
                             $t('Save the URL as a repository secret named')
                         }}
-                        <code class="font-ui-mono">SERVEROS_WEBHOOK</code>
+                        <code class="font-ui-mono">ATHELNOS_WEBHOOK</code>
                         {{
                             $t(
                                 '(Settings › Secrets and variables › Actions), then add this as the last step of the job that runs your tests.',
@@ -915,7 +915,7 @@ const label = 'text-[12px]/5 font-[550] text-(--wf-muted)';
                 />
                 <span class="text-[12px]/4 text-(--wf-faint)">{{
                     $t(
-                        'Up to 5, separated by commas. They get a plain email from your workspace’s name with no links into ServerOS; replies go to the workspace owner.',
+                        'Up to 5, separated by commas. They get a plain email from your workspace’s name with no links into AthelnOS; replies go to the workspace owner.',
                     )
                 }}</span>
             </label>

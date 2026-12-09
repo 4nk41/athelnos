@@ -50,7 +50,7 @@ export type MachineTailnet = {
         | null;
     change: TailnetChange | null;
     blocked: string | null;
-    installed: 'serveros' | 'native' | null;
+    installed: 'athelnos' | 'native' | null;
     hostname: string;
 };
 

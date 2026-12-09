@@ -24,7 +24,7 @@ beforeEach(function () {
 
 function selfHostedForGitHub(): void
 {
-    config(['serveros.edition' => 'self-hosted']);
+    config(['athelnos.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);
     app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
@@ -35,11 +35,11 @@ function onWorkspaceHost(Workspace $workspace, string $path): string
     return $workspace->url().'/'.ltrim($path, '/');
 }
 
-function fakeGitHubApp(string $id = '4242', string $slug = 'serveros-acme'): void
+function fakeGitHubApp(string $id = '4242', string $slug = 'athelnos-acme'): void
 {
     Http::swap(new Factory);
     Http::fake([
-        'api.github.com/app' => Http::response(['id' => (int) $id, 'slug' => $slug, 'name' => 'ServerOS acme', 'owner' => ['login' => 'acme'], 'html_url' => "https://github.com/apps/{$slug}"]),
+        'api.github.com/app' => Http::response(['id' => (int) $id, 'slug' => $slug, 'name' => 'AthelnOS acme', 'owner' => ['login' => 'acme'], 'html_url' => "https://github.com/apps/{$slug}"]),
         'github.com/login/oauth/access_token' => Http::response(['error' => 'bad_verification_code']),
     ]);
 }
@@ -98,7 +98,7 @@ test('a panel GitHub can’t reach gets an app without a webhook, which GitHub w
     selfHostedForGitHub();
     $workspace = Workspace::factory()->create();
 
-    foreach (['https://serveros.localhost:28443', 'https://panel.home.arpa', 'https://192.168.1.20', 'https://serveros.test'] as $url) {
+    foreach (['https://athelnos.localhost:28443', 'https://panel.home.arpa', 'https://192.168.1.20', 'https://athelnos.test'] as $url) {
         config(['app.url' => $url]);
         $this->actingAs($workspace->owner)->get(onWorkspaceHost($workspace, 'settings/github/app'))
             ->assertInertia(fn (Assert $page) => $page
@@ -136,7 +136,7 @@ test('an app made by hand is checked with GitHub, saved encrypted and used from 
 
     $row = DB::table('github_app_settings')->first();
     expect($row->app_id)->toBe('4242')
-        ->and($row->slug)->toBe('serveros-acme')
+        ->and($row->slug)->toBe('athelnos-acme')
         ->and($row->owner_login)->toBe('acme')
         ->and($row->client_secret)->not->toContain('client-secret-value')
         ->and($row->private_key)->not->toContain('PRIVATE KEY');
@@ -169,7 +169,7 @@ test('a key GitHub doesn’t accept, or a wrong client secret, isn’t saved', f
 
     Http::swap(new Factory);
     Http::fake([
-        'api.github.com/app' => Http::response(['id' => 4242, 'slug' => 'serveros-acme']),
+        'api.github.com/app' => Http::response(['id' => 4242, 'slug' => 'athelnos-acme']),
         'github.com/login/oauth/access_token' => Http::response(['error' => 'incorrect_client_credentials']),
     ]);
     $this->actingAs($workspace->owner)->put(onWorkspaceHost($workspace, 'settings/github/app'), $form)
@@ -183,8 +183,8 @@ test('GitHub’s manifest code is turned into the app’s settings when the stat
     $workspace = Workspace::factory()->create();
     $state = Crypt::encryptString((string) json_encode(['workspace' => $workspace->id, 'user' => $workspace->owner_id, 'at' => now()->getTimestamp()]));
     Http::fake(['api.github.com/app-manifests/abc123/conversions' => Http::response([
-        'id' => 9001, 'slug' => 'serveros-panel', 'name' => 'ServerOS panel', 'owner' => ['login' => 'liam'],
-        'html_url' => 'https://github.com/apps/serveros-panel', 'client_id' => 'Iv23lixyz', 'client_secret' => 'made-secret',
+        'id' => 9001, 'slug' => 'athelnos-panel', 'name' => 'AthelnOS panel', 'owner' => ['login' => 'liam'],
+        'html_url' => 'https://github.com/apps/athelnos-panel', 'client_id' => 'Iv23lixyz', 'client_secret' => 'made-secret',
         'pem' => $this->pem, 'webhook_secret' => 'made-hook',
     ], 201)]);
     $created = 'https://'.config('app.domain').'/github/app/created';
@@ -200,7 +200,7 @@ test('GitHub’s manifest code is turned into the app’s settings when the stat
 
     $app = GitHubAppSetting::query()->sole();
     expect($app->app_id)->toBe('9001')
-        ->and($app->slug)->toBe('serveros-panel')
+        ->and($app->slug)->toBe('athelnos-panel')
         ->and($app->client_secret)->toBe('made-secret')
         ->and($app->webhook_secret)->toBe('made-hook');
     // GitHub answers a [] body with a 422, so the conversion sends none.
@@ -226,7 +226,7 @@ test('GITHUB_APP_* in .env wins, and the page won’t change it', function () {
 test('a different app, or removing it, disconnects the installations made for the old one', function () {
     selfHostedForGitHub();
     $workspace = Workspace::factory()->create();
-    GitHubAppSetting::query()->create(['app_id' => '4242', 'slug' => 'serveros-acme', 'client_id' => 'a', 'client_secret' => 'b', 'private_key' => $this->pem]);
+    GitHubAppSetting::query()->create(['app_id' => '4242', 'slug' => 'athelnos-acme', 'client_id' => 'a', 'client_secret' => 'b', 'private_key' => $this->pem]);
     $workspace->githubInstallations()->create(['installation_id' => 777, 'account_login' => 'acme', 'account_type' => 'Organization']);
     $form = ['client_id' => 'Iv23liabc', 'client_secret' => 's', 'private_key' => $this->pem];
 
@@ -234,7 +234,7 @@ test('a different app, or removing it, disconnects the installations made for th
     $this->actingAs($workspace->owner)->put(onWorkspaceHost($workspace, 'settings/github/app'), [...$form, 'app_id' => '4242'])->assertSessionHasNoErrors();
     expect($workspace->githubInstallations()->count())->toBe(1);
 
-    fakeGitHubApp('5555', 'serveros-other');
+    fakeGitHubApp('5555', 'athelnos-other');
     $this->actingAs($workspace->owner)->put(onWorkspaceHost($workspace, 'settings/github/app'), [...$form, 'app_id' => '5555'])->assertSessionHasNoErrors();
     expect($workspace->githubInstallations()->count())->toBe(0)
         ->and(GitHubAppSetting::query()->sole()->app_id)->toBe('5555');

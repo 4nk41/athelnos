@@ -2,7 +2,7 @@
 import { Head } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import { computed } from 'vue';
-import serverosMark from '@/components/dash/assets/serveros-mark.svg?raw';
+import athelnosMark from '@/components/dash/assets/athelnos-mark.svg?raw';
 import DashTray from '@/components/dash/DashTray.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
@@ -60,7 +60,7 @@ const header = computed(() =>
 </script>
 
 <template>
-    <Head :title="$t('Set up ServerOS')" />
+    <Head :title="$t('Set up AthelnOS')" />
     <div
         class="ds-root flex min-h-svh flex-col bg-surface-main font-ui text-fg-primary antialiased"
     >
@@ -71,10 +71,10 @@ const header = computed(() =>
                 <span
                     class="flex h-5 w-[17.7px] shrink-0 [&>svg]:size-full"
                     aria-hidden="true"
-                    v-html="serverosMark"
+                    v-html="athelnosMark"
                 />
                 <span class="text-[17px]/5 font-semibold tracking-[-0.02em]"
-                    >ServerOS</span
+                    >AthelnOS</span
                 >
             </span>
 

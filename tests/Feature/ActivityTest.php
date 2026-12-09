@@ -23,7 +23,7 @@ function activityMachine(): array
         'uid' => (string) Str::uuid(),
         'last_seen_at' => now(),
         'inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
-            ['key' => 'docker:abc123def456', 'name' => 'serveros-cache-redis-1', 'kind' => 'cache', 'manager' => 'compose',
+            ['key' => 'docker:abc123def456', 'name' => 'athelnos-cache-redis-1', 'kind' => 'cache', 'manager' => 'compose',
                 'status' => 'running', 'ports' => [6380], 'confidence' => 90, 'details' => ['managed' => 'true']],
         ]],
     ])->save();
@@ -49,7 +49,7 @@ test('what people do to services is recorded and read back as sentences', functi
             ->where('entries.0.user', null)
             ->where('entries.1.user.name', 'Ada Lovelace')
             ->where('entries.1.verb', 'restarted')
-            ->where('entries.1.subject', 'serveros-cache-redis-1')
+            ->where('entries.1.subject', 'athelnos-cache-redis-1')
             ->where('entries.1.machine.id', $machine->id));
 
     $this->actingAs($workspace->owner)->get($workspace->url().'/activity?who=people')

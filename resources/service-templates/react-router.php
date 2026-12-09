@@ -11,10 +11,10 @@ return [
     'port_editable' => true,
     'health' => '/',
     'notes' => 'For server rendering (the default). A plain SPA build with ssr: false fits the Vite app template better.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./

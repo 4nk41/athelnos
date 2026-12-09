@@ -2,7 +2,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Built something on ServerOS, wrote a guide, or tuned a setup you're proud of? Show us.
+        Built something on AthelnOS, wrote a guide, or tuned a setup you're proud of? Show us.
   - type: textarea
     id: what
     attributes:

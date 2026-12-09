@@ -440,8 +440,8 @@ const label = 'text-[13px]/5 font-medium text-(--ds-text-muted)';
                                     ' ' +
                                     $t(
                                         tooOld === 1
-                                            ? '1 has a daemon too old for this and is skipped. Update it with sudo serverosd update.'
-                                            : ':count have a daemon too old for this and are skipped. Update them with sudo serverosd update.',
+                                            ? '1 has a daemon too old for this and is skipped. Update it with sudo athelnosd update.'
+                                            : ':count have a daemon too old for this and are skipped. Update them with sudo athelnosd update.',
                                         { count: String(tooOld) },
                                     )
                                 }}

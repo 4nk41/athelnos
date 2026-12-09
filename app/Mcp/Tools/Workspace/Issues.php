@@ -108,7 +108,7 @@ final class Issues
         return match ($kind) {
             'machine.maintenance' => 'Nothing to fix: alerts about it are held while the work goes on. End the maintenance early once it’s done.',
             'machine.never_connected' => 'Run the install command again on the machine, and check it can reach the internet on port 443.',
-            'machine.offline' => 'Check the machine in '.($machine?->provider ? "{$machine->provider}’s" : 'the provider’s').' console; if it’s up, run “systemctl restart serverosd” on it.',
+            'machine.offline' => 'Check the machine in '.($machine?->provider ? "{$machine->provider}’s" : 'the provider’s').' console; if it’s up, run “systemctl restart athelnosd” on it.',
             'machine.disk' => 'Free space'.($disk !== null ? " on {$disk['mount']} (".WorkspaceHealth::bytes((int) $disk['total'] - (int) $disk['used']).' left)' : '').': call get_disk_usage to see the biggest folders and what’s safe to clear, show the person, and let them choose; or resize the disk with the provider.',
             'machine.memory' => 'See which service uses the most memory, then give it a limit or move to a bigger machine.',
             'service.crash_loop' => 'Read its logs just before a restart for the error: often a missing setting, a database it can’t reach, or running out of memory. Fix that rather than restarting it again.',

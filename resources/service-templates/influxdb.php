@@ -14,7 +14,7 @@ return [
     'env' => [
         ['key' => 'INFLUX_USER', 'label' => 'Admin user', 'default' => 'admin'],
         ['key' => 'INFLUX_PASSWORD', 'label' => 'Password', 'default' => '{random:24}', 'secret' => true],
-        ['key' => 'INFLUX_ORG', 'label' => 'Organisation', 'default' => 'serveros'],
+        ['key' => 'INFLUX_ORG', 'label' => 'Organisation', 'default' => 'athelnos'],
         ['key' => 'INFLUX_BUCKET', 'label' => 'Bucket', 'default' => 'default'],
         ['key' => 'INFLUX_TOKEN', 'label' => 'Admin token', 'default' => '{random:48}', 'secret' => true, 'hint' => 'Clients write and query with it.'],
     ],

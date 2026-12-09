@@ -17,7 +17,7 @@ use PragmaRX\Google2FA\Google2FA;
 require_once __DIR__.'/../../SsoHelpers.php';
 
 beforeEach(function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     ssoFakeOidc();
 });
 
@@ -99,7 +99,7 @@ test('proving the account with its password links it, signs in through SSO, and 
     expect($line->user_id)->toBe($owner->id)
         ->and($line->subject)->toBe('Acme IdP')
         ->and($line->meta)->toMatchArray(['email' => 'boss@acme.com', 'proof' => 'password'])
-        ->and(ActivityLine::describe($line, true)['verb'])->toBe('linked their ServerOS account to');
+        ->and(ActivityLine::describe($line, true)['verb'])->toBe('linked their AthelnOS account to');
     $event = AccountEvent::query()->where('user_id', $owner->id)->where('event', 'sso.linked')->sole();
     expect(AccountEventLine::text($event))->toBe('Linked your account to Acme IdP at '.$workspace->name);
     auth()->logout();

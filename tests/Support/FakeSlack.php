@@ -7,7 +7,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
 /**
- * A stand-in for Slack: the Web API methods ServerOS calls (oauth.v2.access,
+ * A stand-in for Slack: the Web API methods AthelnOS calls (oauth.v2.access,
  * auth.test, conversations.list, chat.postMessage, chat.update, users.info)
  * and the response_url webhooks. It keeps messages by channel and ts,
  * records every call and can fail the next call to a method.
@@ -165,7 +165,7 @@ final class FakeSlack
         }
 
         return Http::response(match ($method) {
-            'auth.test' => ['ok' => true, 'url' => 'https://acme-fake.slack.com/', 'team' => 'Acme Slack', 'user' => 'serveros', 'team_id' => self::TEAM, 'user_id' => 'U0BOT0001', 'bot_id' => 'B0BOT0001'],
+            'auth.test' => ['ok' => true, 'url' => 'https://acme-fake.slack.com/', 'team' => 'Acme Slack', 'user' => 'athelnos', 'team_id' => self::TEAM, 'user_id' => 'U0BOT0001', 'bot_id' => 'B0BOT0001'],
             'conversations.list' => ['ok' => true, 'channels' => $this->channels, 'response_metadata' => ['next_cursor' => '']],
             'users.info' => isset($this->users[$args['user'] ?? '']) ? ['ok' => true, 'user' => $this->users[$args['user']]] : ['ok' => false, 'error' => 'user_not_found'],
             'chat.postMessage' => $this->post($args),

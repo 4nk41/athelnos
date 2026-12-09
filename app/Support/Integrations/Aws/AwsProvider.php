@@ -34,15 +34,15 @@ use LogicException;
  */
 final class AwsProvider extends Provider implements ChoosesRegions, ManagesServers
 {
-    public const string SECURITY_GROUP = 'serveros';
+    public const string SECURITY_GROUP = 'athelnos';
 
     public const string TAG = 'ManagedBy';
 
-    public const string TAG_VALUE = 'ServerOS';
+    public const string TAG_VALUE = 'AthelnOS';
 
     public const int DISK_GB = 20;
 
-    /** The instance families ServerOS offers: burstable, then general purpose, compute and memory, Intel, AMD and Graviton. */
+    /** The instance families AthelnOS offers: burstable, then general purpose, compute and memory, Intel, AMD and Graviton. */
     public const array FAMILIES = ['t3', 't3a', 't4g', 'm7i', 'm7i-flex', 'm7a', 'm7g', 'c7i', 'c7g', 'r7i', 'r7g'];
 
     private const int LARGEST = 64;
@@ -55,7 +55,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesServe
 
     private const array LISTED_STATES = ['pending', 'running', 'shutting-down', 'stopping', 'stopped'];
 
-    /** The EC2 and SSM actions ServerOS uses, for the policy on the connect form. */
+    /** The EC2 and SSM actions AthelnOS uses, for the policy on the connect form. */
     public const array ACTIONS = [
         'ec2:DescribeRegions',
         'ec2:DescribeInstances',
@@ -100,7 +100,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesServe
                 key: 'access_key_id',
                 label: self::t('Access key ID'),
                 secret: false,
-                help: self::t('In the IAM console, add a user for ServerOS with this policy as its only permissions, then make an access key for it under Security credentials (an application running outside AWS).'),
+                help: self::t('In the IAM console, add a user for AthelnOS with this policy as its only permissions, then make an access key for it under Security credentials (an application running outside AWS).'),
                 link: 'https://console.aws.amazon.com/iam/home#/users',
                 linkLabel: self::t('Open IAM'),
                 placeholder: 'AKIA…',
@@ -118,7 +118,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesServe
                 key: 'region',
                 label: self::t('Default region'),
                 secret: false,
-                help: self::t('New instances go here first, and ServerOS looks for instances here. Add more regions on the account page.'),
+                help: self::t('New instances go here first, and AthelnOS looks for instances here. Add more regions on the account page.'),
                 rules: ['required', 'string', 'in:'.implode(',', AwsRegions::codes())],
                 value: 'us-east-1',
                 options: AwsRegions::options(),
@@ -147,8 +147,8 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesServe
     public function describe(Capability $capability): string
     {
         return match ($capability) {
-            Capability::Servers => self::t('Matches EC2 instances in the regions you pick to your machines by public IP address, and lists the ones that aren’t in ServerOS yet.'),
-            Capability::CreateServers => self::t('Makes an EC2 instance from the latest Ubuntu 24.04 LTS, with a public IP address and a “serveros” security group for SSH, HTTP and HTTPS. It installs ServerOS as it starts, so it joins on its own.'),
+            Capability::Servers => self::t('Matches EC2 instances in the regions you pick to your machines by public IP address, and lists the ones that aren’t in AthelnOS yet.'),
+            Capability::CreateServers => self::t('Makes an EC2 instance from the latest Ubuntu 24.04 LTS, with a public IP address and a “athelnos” security group for SSH, HTTP and HTTPS. It installs AthelnOS as it starts, so it joins on its own.'),
             Capability::Resize => self::t('Stops a linked instance, changes its instance type and starts it again. Its EBS disk stays as it is.'),
             Capability::Power => self::t('Restarts a linked instance, or stops it and starts it again, even when its daemon is offline.'),
             Capability::Snapshots => self::t('Takes, lists and deletes EBS snapshots of a linked instance’s root volume, without stopping it.'),
@@ -294,7 +294,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesServe
     {
         $region = $server->location;
         if (! in_array($region, $this->chosenRegions($integration), true)) {
-            throw new IntegrationFailed(self::t('Pick one of the regions ServerOS looks in.'));
+            throw new IntegrationFailed(self::t('Pick one of the regions AthelnOS looks in.'));
         }
         $type = $this->plans($integration)->type($server->type) ?? throw new IntegrationFailed(self::t('That instance type can’t be made here. Pick another.'));
         $client = $this->client($integration);
@@ -639,7 +639,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesServe
     }
 
     /**
-     * The instance types ServerOS offers in a region, kept for a day.
+     * The instance types AthelnOS offers in a region, kept for a day.
      *
      * @return array<string, array{name: string, vcpus: int, memoryGb: float, architecture: string, cpu: string}>
      */
@@ -771,7 +771,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesServe
     {
         $vpc = AwsClient::items($client->ec2($region, 'DescribeVpcs', AwsClient::filters(['is-default' => 'true']))['vpcSet'] ?? null)[0]['vpcId'] ?? null;
         if (! is_string($vpc) || $vpc === '') {
-            throw new IntegrationFailed(self::t(':region has no default VPC, so ServerOS has nowhere to put the instance. Make one in the VPC console (Actions › Create default VPC), or pick another region.', ['region' => AwsRegions::label($region)]));
+            throw new IntegrationFailed(self::t(':region has no default VPC, so AthelnOS has nowhere to put the instance. Make one in the VPC console (Actions › Create default VPC), or pick another region.', ['region' => AwsRegions::label($region)]));
         }
 
         return $vpc;
@@ -807,7 +807,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesServe
         if ($id === null) {
             $made = $client->ec2($region, 'CreateSecurityGroup', [
                 'GroupName' => self::SECURITY_GROUP,
-                'GroupDescription' => 'ServerOS machines: SSH, HTTP and HTTPS',
+                'GroupDescription' => 'AthelnOS machines: SSH, HTTP and HTTPS',
                 'VpcId' => $vpc,
                 'TagSpecification' => [['ResourceType' => 'security-group', 'Tag' => [['Key' => 'Name', 'Value' => self::SECURITY_GROUP], ['Key' => self::TAG, 'Value' => self::TAG_VALUE]]]],
             ]);

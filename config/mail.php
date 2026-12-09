@@ -79,11 +79,11 @@ return [
 
     'support' => [
         'address' => env('MAIL_SUPPORT_ADDRESS'),
-        'name' => env('MAIL_SUPPORT_NAME', 'ServerOS Support'),
+        'name' => env('MAIL_SUPPORT_NAME', 'AthelnOS Support'),
     ],
 
     'markdown' => [
-        'theme' => env('MAIL_MARKDOWN_THEME', 'serveros'),
+        'theme' => env('MAIL_MARKDOWN_THEME', 'athelnos'),
         'paths' => [
             resource_path('views/vendor/mail'),
         ],

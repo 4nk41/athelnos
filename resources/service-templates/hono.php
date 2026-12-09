@@ -11,10 +11,10 @@ return [
     'port_editable' => true,
     'health' => '/',
     'notes' => 'Made for the nodejs starter. Pass port: Number(process.env.PORT) to serve() so it follows the port you pick, and make sure package.json has a start script (node dist/index.js).',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM node:22-alpine
 WORKDIR /app
 COPY package*.json ./

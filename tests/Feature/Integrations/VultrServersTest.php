@@ -119,7 +119,7 @@ test('a key Vultr turns down is never saved, and one limited to other addresses 
     expect(Integration::query()->count())->toBe(0);
 });
 
-test('making an instance sends base64 cloud-init that installs ServerOS, waits for it to boot, and links it when it joins', function () {
+test('making an instance sends base64 cloud-init that installs AthelnOS, waits for it to boot, and links it when it joins', function () {
     config()->set('daemon.install_ready', true);
     Queue::fake([AdvanceIntegrationOperation::class]);
     $vultr = FakeVultr::install();
@@ -144,7 +144,7 @@ test('making an instance sends base64 cloud-init that installs ServerOS, waits f
     ])->assertCreated();
 
     $body = $vultr->bodyOf('POST', 'instances');
-    expect($body)->toMatchArray(['region' => 'ams', 'plan' => 'vc2-1c-2gb', 'os_id' => 2284, 'label' => 'web-3', 'hostname' => 'web-3', 'sshkey_id' => [$key], 'enable_ipv6' => true, 'backups' => 'disabled', 'tags' => ['serveros']]);
+    expect($body)->toMatchArray(['region' => 'ams', 'plan' => 'vc2-1c-2gb', 'os_id' => 2284, 'label' => 'web-3', 'hostname' => 'web-3', 'sshkey_id' => [$key], 'enable_ipv6' => true, 'backups' => 'disabled', 'tags' => ['athelnos']]);
     $userData = (string) base64_decode((string) $body['user_data'], true);
     expect($userData)->toStartWith("#cloud-config\nhostname: web-3\n")->toContain('get.docker.com');
     preg_match('/--token=\x27([a-f0-9]{64})\x27/', $userData, $match);

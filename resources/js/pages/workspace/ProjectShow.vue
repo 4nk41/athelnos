@@ -1186,7 +1186,7 @@ const pullRequestUrl = computed(() =>
                     {{
                         addFilter === 'resource'
                             ? $t(
-                                  'No databases, caches or storage deployed from ServerOS are left to add. Use New in the bar to deploy one.',
+                                  'No databases, caches or storage deployed from AthelnOS are left to add. Use New in the bar to deploy one.',
                               )
                             : $t(
                                   'No deployed apps are left to add. Deploy one from Services first.',
@@ -1804,7 +1804,7 @@ const pullRequestUrl = computed(() =>
                 >
                     {{
                         $t(
-                            'ServerOS hears about pull requests through its GitHub App.',
+                            'AthelnOS hears about pull requests through its GitHub App.',
                         )
                     }}
                     <a

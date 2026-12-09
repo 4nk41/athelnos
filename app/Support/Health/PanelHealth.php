@@ -51,7 +51,7 @@ final class PanelHealth
 
     public static function behindTunnel(): bool
     {
-        return config('serveros.tunnel') === 'cloudflare';
+        return config('athelnos.tunnel') === 'cloudflare';
     }
 
     /** @return array{status: 'ok'|'expiring'|'expired'|'local'|'cloudflare'|'plain'|'unreachable', host: string, expiresAt: string|null, daysLeft: int|null, issuer: string|null, checkedAt: string} */
@@ -101,7 +101,7 @@ final class PanelHealth
         try {
             // cloudflared's metrics server: 200 once it has a connection to
             // Cloudflare, 503 while it has none.
-            $response = Http::timeout(3)->connectTimeout(2)->acceptJson()->get((string) config('serveros.tunnel_ready_url'));
+            $response = Http::timeout(3)->connectTimeout(2)->acceptJson()->get((string) config('athelnos.tunnel_ready_url'));
         } catch (ConnectionException) {
             return ['status' => 'unknown', 'connections' => null, 'checkedAt' => $checkedAt];
         }

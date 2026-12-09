@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 beforeEach(function () {
-    $this->releases = sys_get_temp_dir().'/serveros-releases-'.uniqid();
+    $this->releases = sys_get_temp_dir().'/athelnos-releases-'.uniqid();
     config()->set('daemon.releases_path', $this->releases);
 });
 
@@ -16,7 +16,7 @@ afterEach(fn () => File::deleteDirectory($this->releases));
 
 function releaseBinary(string $version, string $arch): string
 {
-    return "serverosd {$version} {$arch}";
+    return "athelnosd {$version} {$arch}";
 }
 
 function releasePayload(array $overrides = []): array
@@ -49,7 +49,7 @@ test('CI registers releases with the deploy token, and daemons read the latest f
 
     $this->getJson('/api/daemon/releases/latest?channel=stable&arch=x86_64')
         ->assertOk()
-        ->assertJson(['version' => 'v0.1.0', 'url' => 'https://serveros.com/releases/daemon/v0.1.0/serverosd-v0.1.0-linux-amd64']);
+        ->assertJson(['version' => 'v0.1.0', 'url' => 'https://serveros.com/releases/daemon/v0.1.0/athelnosd-v0.1.0-linux-amd64']);
     $this->getJson('/api/daemon/releases/latest?channel=canary&arch=x86_64')->assertJson(['version' => 'v0.1.1-pre.1']);
     $this->getJson('/api/daemon/releases/latest?channel=stable&arch=aarch64')->assertNotFound();
 });
@@ -87,18 +87,18 @@ test('CI uploads the files first, and a release whose binary isn’t served is r
         ->assertUnprocessable()
         ->assertJsonValidationErrors('sha256');
 
-    $upload('serverosd-v0.2.0-pre.1-linux-amd64', releaseBinary('v0.2.0-pre.1', 'amd64'), null)->assertUnauthorized();
+    $upload('athelnosd-v0.2.0-pre.1-linux-amd64', releaseBinary('v0.2.0-pre.1', 'amd64'), null)->assertUnauthorized();
     $upload('../../.env', 'x')->assertNotFound();
     $upload('install.sh', 'x')->assertStatus(422);
-    $upload('serverosd-v0.2.0-pre.1-linux-amd64', 'not the signed binary')->assertCreated();
+    $upload('athelnosd-v0.2.0-pre.1-linux-amd64', 'not the signed binary')->assertCreated();
     $this->withToken('ci-secret')->postJson('/api/daemon/releases', releasePayload(['version' => 'v0.2.0-pre.1', 'channel' => 'stable']))
         ->assertUnprocessable();
 
-    $upload('serverosd-v0.2.0-pre.1-linux-amd64', releaseBinary('v0.2.0-pre.1', 'amd64'))
+    $upload('athelnosd-v0.2.0-pre.1-linux-amd64', releaseBinary('v0.2.0-pre.1', 'amd64'))
         ->assertCreated()
         ->assertJson(['sha256' => hash('sha256', releaseBinary('v0.2.0-pre.1', 'amd64'))]);
-    $upload('SHA256SUMS', "abc  serverosd-v0.2.0-pre.1-linux-amd64\n")->assertCreated();
-    expect(file_get_contents("{$this->releases}/v0.2.0-pre.1/SHA256SUMS"))->toContain('serverosd-v0.2.0-pre.1-linux-amd64');
+    $upload('SHA256SUMS', "abc  athelnosd-v0.2.0-pre.1-linux-amd64\n")->assertCreated();
+    expect(file_get_contents("{$this->releases}/v0.2.0-pre.1/SHA256SUMS"))->toContain('athelnosd-v0.2.0-pre.1-linux-amd64');
 
     $this->withToken('ci-secret')->postJson('/api/daemon/releases', releasePayload(['version' => 'v0.2.0-pre.1', 'channel' => 'stable']))
         ->assertCreated();

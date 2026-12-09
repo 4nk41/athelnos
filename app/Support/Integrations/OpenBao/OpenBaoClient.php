@@ -200,7 +200,7 @@ final class OpenBaoClient extends ProviderClient
         $token = is_array($info) ? ($info['token'] ?? null) : null;
         // A proxy that drops X-Vault-Wrap-TTL gets the plain secret here instead: it's refused, never kept, logged or put in the message.
         if (! is_string($token) || $token === '') {
-            throw new IntegrationFailed($this->t('OpenBao answered without a one-time token for the secret. Check nothing between ServerOS and OpenBao drops the X-Vault-Wrap-TTL header.'), IntegrationFailed::UNAVAILABLE);
+            throw new IntegrationFailed($this->t('OpenBao answered without a one-time token for the secret. Check nothing between AthelnOS and OpenBao drops the X-Vault-Wrap-TTL header.'), IntegrationFailed::UNAVAILABLE);
         }
         $created = $info['creation_time'] ?? null;
         $lasts = $info['ttl'] ?? null;
@@ -253,7 +253,7 @@ final class OpenBaoClient extends ProviderClient
     protected function headers(): array
     {
         return array_filter([
-            'User-Agent' => 'ServerOS',
+            'User-Agent' => 'AthelnOS',
             'X-Vault-Token' => $this->token,
             'X-Vault-Namespace' => (string) $this->namespace,
             'X-Vault-Wrap-TTL' => $this->wrapTtl > 0 ? (string) $this->wrapTtl : '',
@@ -364,7 +364,7 @@ final class OpenBaoClient extends ProviderClient
             return parent::send($method, $path, $options);
         } catch (IntegrationFailed $e) {
             throw match (true) {
-                $e->reason === IntegrationFailed::UNAVAILABLE && $e->status === null && $this->transportError !== null && self::untrusted($this->transportError) => new IntegrationFailed($this->t('ServerOS doesn’t trust the certificate at :host. Use an address whose certificate is from a public authority, like Let’s Encrypt, and names that host.', ['host' => PinnedAddress::host($this->address)]), IntegrationFailed::INVALID, null, 'url'),
+                $e->reason === IntegrationFailed::UNAVAILABLE && $e->status === null && $this->transportError !== null && self::untrusted($this->transportError) => new IntegrationFailed($this->t('AthelnOS doesn’t trust the certificate at :host. Use an address whose certificate is from a public authority, like Let’s Encrypt, and names that host.', ['host' => PinnedAddress::host($this->address)]), IntegrationFailed::INVALID, null, 'url'),
                 // A call cut short by the deadline says so, not that OpenBao couldn't be reached.
                 $e->reason === IntegrationFailed::UNAVAILABLE && $e->status === null && $this->deadline !== null && self::now() >= $this->deadline => $this->late(),
                 default => $e,

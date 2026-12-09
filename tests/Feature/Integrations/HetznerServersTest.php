@@ -58,7 +58,7 @@ test('servers link to machines by public IPv4 or an address in their IPv6 networ
     $hetzner = FakeHetzner::install()
         ->server(42, 'web-1', '198.51.100.7')
         ->server(43, 'v6-only', null, '2001:db8:43::/64')
-        ->server(44, 'not-in-serveros', '198.51.100.9');
+        ->server(44, 'not-in-athelnos', '198.51.100.9');
     $workspace = Workspace::factory()->create();
     $web = Machine::factory()->for($workspace)->create(['name' => 'web-1', 'ip_address' => '198.51.100.7']);
     $v6 = Machine::factory()->for($workspace)->create(['name' => 'db-1', 'ip_address' => '10.0.0.4']);
@@ -89,7 +89,7 @@ test('servers link to machines by public IPv4 or an address in their IPv6 networ
         ->assertInertia(fn (Assert $page) => $page->where('cloudServer.server.id', '42'));
 });
 
-test('making a server sends Hetzner a cloud-init that installs ServerOS with a fresh join token, and links the machine when it says hello', function () {
+test('making a server sends Hetzner a cloud-init that installs AthelnOS with a fresh join token, and links the machine when it says hello', function () {
     config()->set('daemon.install_ready', true);
     Queue::fake([AdvanceIntegrationOperation::class]);
     $hetzner = FakeHetzner::install();
@@ -133,10 +133,10 @@ test('making a server sends Hetzner a cloud-init that installs ServerOS with a f
         ->and($operation->fresh()->step)->toBe('install')
         ->and($operations->advance($operation->fresh()))->toBe(20);
 
-    $dir = sys_get_temp_dir().'/serveros-ca-test-'.bin2hex(random_bytes(5));
+    $dir = sys_get_temp_dir().'/athelnos-ca-test-'.bin2hex(random_bytes(5));
     config()->set('daemon.ca_cert', $dir.'/ca.crt');
     config()->set('daemon.ca_key', $dir.'/ca.key');
-    config()->set('daemon.gateway_host', 'gateway.serveros.test');
+    config()->set('daemon.gateway_host', 'gateway.athelnos.test');
     Artisan::call('daemon:ca', ['action' => 'init']);
     try {
         $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp384r1', 'private_key_bits' => 384]);
@@ -252,7 +252,7 @@ test('when Hetzner can’t change the type, the resize fails with its reason and
 
     $operation = IntegrationOperation::query()->sole();
     expect($operation->state)->toBe('failed')
-        ->and($operation->error)->toBe('The type wasn’t changed: cannot change to this server type. ServerOS turned it back on.')
+        ->and($operation->error)->toBe('The type wasn’t changed: cannot change to this server type. AthelnOS turned it back on.')
         ->and(array_slice($hetzner->called('POST'), -2))->toBe(['POST servers/42/actions/change_type', 'POST servers/42/actions/poweron'])
         ->and($hetzner->servers[42]['server_type']['name'])->toBe('cx22')
         ->and(ServerOperations::props($operation)['steps'][1]['state'])->toBe('failed');
@@ -373,7 +373,7 @@ test('a change whose job was lost stops counting as in progress, so the machine 
 
     $this->actingAs($workspace->owner)->getJson($workspace->url("/integrations/{$integration->id}/operations/{$lost->id}"))->assertOk()
         ->assertJsonPath('operation.state', 'failed')
-        ->assertJsonPath('operation.error', 'ServerOS lost track of this change. Check the server in the provider’s console.');
+        ->assertJsonPath('operation.error', 'AthelnOS lost track of this change. Check the server in the provider’s console.');
     expect(ServerOperations::busy($machine))->toBeFalse();
 
     $other = hzProject(Workspace::factory()->create());

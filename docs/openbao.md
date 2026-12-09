@@ -1,12 +1,12 @@
 # OpenBao: from the catalog to a connected account
 
-OpenBao is in the app catalog (Infrastructure). Deploying it gives you one node with its data on disk, behind the machine's proxy. This page is the rest: getting from that fresh install to an account under Integrations that ServerOS can sign in to. It is step 1 of [#158](https://github.com/serveroshq/panel/issues/158) written down; [integrations.md](integrations.md#secrets-openbao) has how the account works.
+OpenBao is in the app catalog (Infrastructure). Deploying it gives you one node with its data on disk, behind the machine's proxy. This page is the rest: getting from that fresh install to an account under Integrations that AthelnOS can sign in to. It is step 1 of [#158](https://github.com/serveroshq/panel/issues/158) written down; [integrations.md](integrations.md#secrets-openbao) has how the account works.
 
 Give the app a domain when you deploy it. The proxy then serves it over HTTPS with its own certificate, which is the address you connect. Inside the machine OpenBao listens without TLS on `127.0.0.1` only.
 
 ## 1. Initialise and unseal
 
-Open `https://<your domain>/ui`. OpenBao asks how many key shares to make and how many unseal it, then shows the unseal keys and the root token once. Save them somewhere safe. ServerOS never sees or stores them, so nobody can recover them for you.
+Open `https://<your domain>/ui`. OpenBao asks how many key shares to make and how many unseal it, then shows the unseal keys and the root token once. Save them somewhere safe. AthelnOS never sees or stores them, so nobody can recover them for you.
 
 OpenBao starts sealed after every restart of the app or the machine. Unseal it again from `/ui` with the keys. While it is sealed nothing can sign in to it, and Check again on its account under Integrations says "That OpenBao is sealed".
 
@@ -19,7 +19,7 @@ Run these once with the `bao` command, signed in with the root token (`bao login
 bao secrets enable -path=secret -version=2 kv
 
 # A policy that only reads that mount.
-bao policy write serveros - <<'EOF'
+bao policy write athelnos - <<'EOF'
 path "secret/data/*"     { capabilities = ["read"] }
 path "secret/metadata/*" { capabilities = ["read"] }
 EOF
@@ -27,16 +27,16 @@ EOF
 # An AppRole with that policy. Its tokens are short-lived.
 # The secret ID has no use limit, since every check signs in with it.
 bao auth enable approle
-bao write auth/approle/role/serveros \
-    token_policies=serveros token_ttl=10m token_max_ttl=30m \
+bao write auth/approle/role/athelnos \
+    token_policies=athelnos token_ttl=10m token_max_ttl=30m \
     secret_id_num_uses=0
 
 # The two values to connect with.
-bao read -field=role_id auth/approle/role/serveros/role-id
-bao write -f -field=secret_id auth/approle/role/serveros/secret-id
+bao read -field=role_id auth/approle/role/athelnos/role-id
+bao write -f -field=secret_id auth/approle/role/athelnos/secret-id
 ```
 
-Don't connect the root token. ServerOS refuses a sign-in with the `root` policy.
+Don't connect the root token. AthelnOS refuses a sign-in with the `root` policy.
 
 ## 3. Connect it
 
@@ -46,7 +46,7 @@ Under Integrations, choose OpenBao and fill in:
 - **AppRole role ID** and **secret ID**: the two values from step 2
 - **Secrets mount**: `secret`
 
-ServerOS signs in, checks it can see the mount, and gives the sign-in's token back. From then on the account's page shows the version, the policies and whether it still connects.
+AthelnOS signs in, checks it can see the mount, and gives the sign-in's token back. From then on the account's page shows the version, the policies and whether it still connects.
 
 ## Good to know
 

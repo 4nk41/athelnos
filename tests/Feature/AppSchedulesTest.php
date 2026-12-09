@@ -21,7 +21,7 @@ function scheduledApp(array $spec = []): array
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
     $machine->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'daemon_version' => '0.1.1-pre.51', 'inventory' => ['services' => [
-        ['key' => 'docker:abc123', 'name' => 'serveros-shop-aaaaaaaaaaaa', 'status' => 'running', 'details' => ['managed' => 'true']],
+        ['key' => 'docker:abc123', 'name' => 'athelnos-shop-aaaaaaaaaaaa', 'status' => 'running', 'details' => ['managed' => 'true']],
     ]]])->save();
     DaemonJob::query()->create([
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner_id, 'kind' => 'deploy', 'service' => 'shop', 'state' => 'succeeded',

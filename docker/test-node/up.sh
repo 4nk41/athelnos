@@ -7,13 +7,13 @@
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
-NAME="${SERVEROS_NODE_NAME:-serveros-test-node}"
-PORT="${SERVEROS_NODE_PORT:-8088}"
-IMAGE=serveros-test-node
+NAME="${ATHELNOS_NODE_NAME:-athelnos-test-node}"
+PORT="${ATHELNOS_NODE_PORT:-8088}"
+IMAGE=athelnos-test-node
 HERD_CA="$HOME/Library/Application Support/Herd/config/valet/CA/LaravelValetCASelfSigned.pem"
 
 if [ ! -f "$HERD_CA" ]; then
-  echo "Herd's CA isn't at $HERD_CA. Is Herd installed, with serveros.test secured (herd secure serveros)?" >&2
+  echo "Herd's CA isn't at $HERD_CA. Is Herd installed, with athelnos.test secured (herd secure athelnos)?" >&2
   exit 1
 fi
 cp "$HERD_CA" "$DIR/herd-ca.pem"

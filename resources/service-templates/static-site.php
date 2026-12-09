@@ -10,10 +10,10 @@ return [
     'web' => true,
     'port_editable' => false,
     'health' => '/',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM nginx:1.27-alpine
 COPY . /tmp/site
 RUN if [ -d /tmp/site/dist ]; then cp -r /tmp/site/dist/. /usr/share/nginx/html/; \

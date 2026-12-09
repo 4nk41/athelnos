@@ -27,7 +27,7 @@ test('without the packages, the admin sidebar has only the pages the panel serve
 
     Route::middleware('web')->get('admin/nav-test', fn () => Inertia::render('errors/Error'))->name('admin.nav-test');
     $this->actingAs($admin)->get('/oauth/authorize?client_id=none')->assertInertia(fn (Assert $page) => $page->missing('adminNav'));
-    $this->actingAs($admin)->get('https://serveros.test/admin/nav-test')->assertOk()->assertInertia(fn (Assert $page) => $page
+    $this->actingAs($admin)->get('https://athelnos.test/admin/nav-test')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('adminNav.0.key', 'platform')
         ->where('adminNav.0.items.0', [
             'key' => 'pulse', 'label' => 'Pulse', 'icon' => 'heart-pulse', 'href' => '/admin/pulse',

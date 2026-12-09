@@ -55,7 +55,7 @@ function choicesFor(
         {
             value: '',
             label: trans('Automatic'),
-            hint: trans('The first key connected, or ServerOS’s own model'),
+            hint: trans('The first key connected, or AthelnOS’s own model'),
         },
         ...groups,
     ];

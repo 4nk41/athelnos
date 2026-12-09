@@ -9,9 +9,9 @@ export type Consent = {
 
 export const CONSENT_VERSION = 2;
 
-export const CONSENT_EVENT = 'serveros:consent';
+export const CONSENT_EVENT = 'athelnos:consent';
 
-export const OPEN_SETTINGS_EVENT = 'serveros:cookie-settings';
+export const OPEN_SETTINGS_EVENT = 'athelnos:cookie-settings';
 
 const COOKIE = 'cookie_consent';
 

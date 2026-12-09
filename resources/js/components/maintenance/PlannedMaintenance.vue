@@ -16,8 +16,8 @@ const page = usePage<{ workspace: { slug: string } }>();
 
 const doing: Record<PlannedMaintenance['action'], string> = {
     none: '',
-    reboot: trans('ServerOS restarts it'),
-    updates: trans('ServerOS installs updates'),
+    reboot: trans('AthelnOS restarts it'),
+    updates: trans('AthelnOS installs updates'),
 };
 
 const phase: Record<NonNullable<PlannedMaintenance['phase']>, string> = {

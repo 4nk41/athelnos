@@ -157,7 +157,7 @@ test('clearing services forgets what discovery found but keeps what people set u
         ->and(Activity::query()->where('action', 'machine.data_clear')->sole()->meta)->toBe(['services' => 2]);
 });
 
-test('a version of an app ServerOS deployed counts as set up, even without the managed label', function () {
+test('a version of an app AthelnOS deployed counts as set up, even without the managed label', function () {
     $workspace = Workspace::factory()->create();
     $machine = clearDataMachine($workspace);
     DaemonJob::query()->forceCreate([
@@ -166,7 +166,7 @@ test('a version of an app ServerOS deployed counts as set up, even without the m
     ]);
     $machine->forceFill(['inventory' => [...$machine->inventory, 'services' => [
         ...$machine->inventory['services'],
-        ['key' => 'docker:ccc', 'name' => 'serveros-blog-aaaaaaaaaaaa', 'kind' => 'app', 'status' => 'running', 'details' => []],
+        ['key' => 'docker:ccc', 'name' => 'athelnos-blog-aaaaaaaaaaaa', 'kind' => 'app', 'status' => 'running', 'details' => []],
     ]]])->save();
 
     app(MachineDataEraser::class)->clear(Machine::query()->find($machine->id), ['services']);

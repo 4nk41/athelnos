@@ -168,7 +168,7 @@ final class SiteTraffic
     }
 
     /**
-     * Every site the machine counts, ServerOS's apps and the sites of its
+     * Every site the machine counts, AthelnOS's apps and the sites of its
      * own web server, with their last 24 hours: what the machine's traffic
      * table and list_site_traffic show. `url` is the path of the page that
      * shows the site.
@@ -183,7 +183,7 @@ final class SiteTraffic
 
         $apps = [];
         foreach ((array) ($machine->inventory['services'] ?? []) as $service) {
-            if (is_array($service) && preg_match('/^\/?serveros-(.+)-[0-9a-f]{12}(?:-b)?$/', (string) ($service['name'] ?? ''), $match)) {
+            if (is_array($service) && preg_match('/^\/?athelnos-(.+)-[0-9a-f]{12}(?:-b)?$/', (string) ($service['name'] ?? ''), $match)) {
                 $apps[$match[1]] = true;
             }
         }
@@ -198,7 +198,7 @@ final class SiteTraffic
                 'site' => $site,
                 'kind' => 'app',
                 'name' => $app,
-                'server' => 'ServerOS',
+                'server' => 'AthelnOS',
                 'container' => null,
                 'names' => $domains,
                 'logs' => [],

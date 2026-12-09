@@ -255,7 +255,7 @@ const focusRing =
             class="flex h-13 shrink-0 items-center gap-2.5 border-b border-(--ds-divider) pr-2 pl-4"
         >
             <img
-                src="/images/landing/serveros-logo.svg"
+                src="/images/landing/athelnos-logo.svg"
                 alt=""
                 class="size-4 shrink-0 object-contain invert dark:invert-0"
             />

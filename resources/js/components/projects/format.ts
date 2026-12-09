@@ -77,7 +77,7 @@ export function nodeLogo(node: ProjectNode): string {
 }
 
 export function version(image: string | null): string | null {
-    if (!image || image.startsWith('serveros/')) return null;
+    if (!image || image.startsWith('athelnos/')) return null;
     const tag = image.split(':')[1] ?? '';
     const match = tag.match(/^v?(\d+(?:\.\d+)?)(?:[.-]|$)/);
 

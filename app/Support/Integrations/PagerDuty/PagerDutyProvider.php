@@ -150,17 +150,17 @@ final class PagerDutyProvider extends Provider implements RoutesIncidents
         $key = $integration->credential('routing_key');
 
         if ($event->action === 'test') {
-            $dedup = 'serveros-test-'.$integration->id.'-'.$event->id;
+            $dedup = 'athelnos-test-'.$integration->id.'-'.$event->id;
             $client->enqueue([
                 'routing_key' => $key,
                 'event_action' => 'trigger',
                 'dedup_key' => $dedup,
                 'payload' => [
-                    'summary' => 'Test from ServerOS: pages for '.$integration->workspace->name.' will arrive here',
-                    'source' => 'ServerOS',
+                    'summary' => 'Test from AthelnOS: pages for '.$integration->workspace->name.' will arrive here',
+                    'source' => 'AthelnOS',
                     'severity' => 'info',
                 ],
-                'client' => 'ServerOS',
+                'client' => 'AthelnOS',
                 'client_url' => $integration->workspace->url('/integrations/'.$integration->id),
             ]);
             $client->enqueue(['routing_key' => $key, 'event_action' => 'resolve', 'dedup_key' => $dedup]);
@@ -168,7 +168,7 @@ final class PagerDutyProvider extends Provider implements RoutesIncidents
             return ['dedup' => $dedup];
         }
 
-        $dedup = (string) ($event->incident !== null ? 'serveros:'.$integration->workspace_id.':'.$event->incident->key : $event->input('dedup'));
+        $dedup = (string) ($event->incident !== null ? 'athelnos:'.$integration->workspace_id.':'.$event->incident->key : $event->input('dedup'));
 
         if ($event->action === 'resolve') {
             $client->enqueue(['routing_key' => $key, 'event_action' => 'resolve', 'dedup_key' => $dedup]);
@@ -188,7 +188,7 @@ final class PagerDutyProvider extends Provider implements RoutesIncidents
             'dedup_key' => $dedup,
             'payload' => array_filter([
                 'summary' => mb_substr((string) ($p['title'] ?? $event->subject), 0, 1024),
-                'source' => mb_substr((string) ($p['source'] ?? 'ServerOS'), 0, 255) ?: 'ServerOS',
+                'source' => mb_substr((string) ($p['source'] ?? 'AthelnOS'), 0, 255) ?: 'AthelnOS',
                 'severity' => ($p['critical'] ?? true) ? 'critical' : 'error',
                 'timestamp' => $p['since'] ?? null,
                 'component' => match ($p['kind'] ?? null) {
@@ -200,8 +200,8 @@ final class PagerDutyProvider extends Provider implements RoutesIncidents
                 'class' => (string) ($p['kind'] ?? 'problem'),
                 'custom_details' => ['details' => array_values((array) ($p['lines'] ?? [])), 'workspace' => $p['workspace'] ?? null],
             ], fn ($v) => $v !== null),
-            'links' => [['href' => $url, 'text' => 'Open in ServerOS']],
-            'client' => 'ServerOS',
+            'links' => [['href' => $url, 'text' => 'Open in AthelnOS']],
+            'client' => 'AthelnOS',
             'client_url' => $url,
         ]);
 
@@ -214,7 +214,7 @@ final class PagerDutyProvider extends Provider implements RoutesIncidents
         $resolved = 0;
         foreach ($open as $incident) {
             try {
-                (new PagerDutyClient)->enqueue(['routing_key' => $integration->credential('routing_key'), 'event_action' => 'resolve', 'dedup_key' => 'serveros:'.$integration->workspace_id.':'.$incident->key]);
+                (new PagerDutyClient)->enqueue(['routing_key' => $integration->credential('routing_key'), 'event_action' => 'resolve', 'dedup_key' => 'athelnos:'.$integration->workspace_id.':'.$incident->key]);
                 $resolved++;
             } catch (IntegrationFailed) {
             }

@@ -11,12 +11,12 @@ return [
     'port_editable' => true,
     'health' => '/',
     'notes' => 'Call launch() without a fixed server_name or server_port so Gradio picks up the address and port set here.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [
         ['key' => 'GRADIO_APP', 'label' => 'App file', 'default' => 'app.py'],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 GRADIO_SERVER_NAME=0.0.0.0 GRADIO_ANALYTICS_ENABLED=False
 WORKDIR /app

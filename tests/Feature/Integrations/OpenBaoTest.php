@@ -62,7 +62,7 @@ test('connecting OpenBao with a token checks the mount, keeps the token encrypte
         ->and(DB::table('integrations')->value('credentials'))->not->toContain(FakeOpenBao::TOKEN)
         ->and($integration->meta)->toMatchArray([
             'address' => 'https://bao.example.com:8200', 'version' => '2.4.1', 'cluster' => 'bao-prod', 'auth' => 'token',
-            'mount' => 'secret', 'kv' => 2, 'namespace' => null, 'policies' => 'default, serveros-read', 'expires' => '2027-01-15T10:00:00Z',
+            'mount' => 'secret', 'kv' => 2, 'namespace' => null, 'policies' => 'default, athelnos-read', 'expires' => '2027-01-15T10:00:00Z',
         ])
         ->and($bao->called())->toBe(['GET sys/health', 'GET auth/token/lookup-self', 'GET sys/internal/ui/mounts/secret'])
         ->and($bao->calls[0]['token'])->toBeNull();
@@ -165,7 +165,7 @@ test('an OpenBao address in a private network, or one that isn’t https, is ref
 ]);
 
 test('a self-hosted panel can reach its own OpenBao on a private address when it allows that', function () {
-    config()->set('serveros.edition', 'self-hosted');
+    config()->set('athelnos.edition', 'self-hosted');
     config()->set('monitors.allow_private', true);
     $bao = FakeOpenBao::install();
     $workspace = Workspace::factory()->create();
@@ -334,12 +334,12 @@ test('a performance standby is an OpenBao like any other', function () {
     Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/sys/health?') && str_contains($r->url(), 'perfstandbyok=true'));
 });
 
-test('a certificate ServerOS doesn’t trust is said in words about the certificate, without trying again', function () {
+test('a certificate AthelnOS doesn’t trust is said in words about the certificate, without trying again', function () {
     $bao = FakeOpenBao::install();
     $bao->untrusted = true;
     $workspace = Workspace::factory()->create();
 
-    openBaoConnect($workspace)->assertSessionHasErrors(['credentials.url' => 'ServerOS doesn’t trust the certificate at bao.example.com. Use an address whose certificate is from a public authority, like Let’s Encrypt, and names that host.']);
+    openBaoConnect($workspace)->assertSessionHasErrors(['credentials.url' => 'AthelnOS doesn’t trust the certificate at bao.example.com. Use an address whose certificate is from a public authority, like Let’s Encrypt, and names that host.']);
 
     expect($bao->called())->toBe(['GET sys/health']);
 });

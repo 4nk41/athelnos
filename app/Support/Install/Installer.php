@@ -19,7 +19,7 @@ final class Installer
 {
     public const STEPS = ['code', 'check', 'database', 'address', 'mail', 'owner', 'done'];
 
-    public const SESSION_COOKIE = 'serveros_install';
+    public const SESSION_COOKIE = 'athelnos_install';
 
     private const CACHE_KEY = 'install:set-up';
 
@@ -40,7 +40,7 @@ final class Installer
 
     public static function docker(): bool
     {
-        return (bool) config('serveros.install.docker');
+        return (bool) config('athelnos.install.docker');
     }
 
     public function isSetUp(): bool

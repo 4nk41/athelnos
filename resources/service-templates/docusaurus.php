@@ -11,10 +11,10 @@ return [
     'port_editable' => false,
     'health' => '/',
     'notes' => 'Set url and baseUrl in docusaurus.config to the address you serve it on.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./
@@ -23,10 +23,10 @@ COPY . .
 RUN npm run build
 
 FROM nginx:1.27-alpine
-COPY .serveros/nginx.conf /etc/nginx/conf.d/default.conf
+COPY .athelnos/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/build /usr/share/nginx/html
 DOCKERFILE,
-        '.serveros/nginx.conf' => <<<'NGINX'
+        '.athelnos/nginx.conf' => <<<'NGINX'
 server {
     listen 80;
     root /usr/share/nginx/html;

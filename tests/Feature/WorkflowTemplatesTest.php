@@ -149,7 +149,7 @@ test('an alert just to specific people leaves the team out, and checks the addre
 });
 
 test('alerts can only email so many people outside the workspace a day', function () {
-    config()->set('serveros.workflow_outside_emails_per_day', 3);
+    config()->set('athelnos.workflow_outside_emails_per_day', 3);
     [$workspace] = tplWorkspace();
     $member = User::factory()->create(['email' => 'teammate@example.com']);
     $workspace->members()->attach($member, ['role' => 'viewer']);
@@ -166,14 +166,14 @@ test('alerts can only email so many people outside the workspace a day', functio
         ->and($second->steps['a']['message'])->toContain('up to 3 people outside the workspace a day');
     Notification::assertSentOnDemandTimes(WorkflowMessage::class, 1);
 
-    config()->set('serveros.edition', 'self-hosted');
+    config()->set('athelnos.edition', 'self-hosted');
     expect(app(WorkflowEngine::class)->start($workflow, 'manual', 'Test', [], $workspace->owner)->state)->toBe('succeeded');
 });
 
 test('alert emails say which workspace sent them', function () {
-    $mail = (new WorkflowMessage('Verify your payout', 'Click [here](https://evil.test)', 'Stripe Billing', 'o@example.com', true, 'https://serveros.test/'))->toMail(new AnonymousNotifiable);
+    $mail = (new WorkflowMessage('Verify your payout', 'Click [here](https://evil.test)', 'Stripe Billing', 'o@example.com', true, 'https://athelnos.test/'))->toMail(new AnonymousNotifiable);
 
-    expect(implode("\n", $mail->introLines))->toContain('Sent by the workspace “Stripe Billing” with a [ServerOS](https://serveros.test/) workflow. ServerOS didn’t write this message.');
+    expect(implode("\n", $mail->introLines))->toContain('Sent by the workspace “Stripe Billing” with a [AthelnOS](https://athelnos.test/) workflow. AthelnOS didn’t write this message.');
 });
 
 test('backing up every server skips the ones that are offline', function () {

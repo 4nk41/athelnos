@@ -19,8 +19,8 @@ class SendInstallPing extends Command
             $this->line((string) json_encode(InstallPing::payload(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
             $this->line(match (true) {
                 ! Edition::selfHosted() => 'Only self-hosted installs send it, so this one never does.',
-                ! InstallPing::enabled() => 'It\'s off (SERVEROS_TELEMETRY=false), so this install never sends it.',
-                default => 'Sent once a day at '.InstallPing::dailyAt().'. Turn it off with SERVEROS_TELEMETRY=false.',
+                ! InstallPing::enabled() => 'It\'s off (ATHELNOS_TELEMETRY=false), so this install never sends it.',
+                default => 'Sent once a day at '.InstallPing::dailyAt().'. Turn it off with ATHELNOS_TELEMETRY=false.',
             });
 
             return self::SUCCESS;
@@ -28,7 +28,7 @@ class SendInstallPing extends Command
 
         if (! InstallPing::enabled()) {
             $this->info(Edition::selfHosted()
-                ? 'The install ping is off (SERVEROS_TELEMETRY=false), so nothing was sent.'
+                ? 'The install ping is off (ATHELNOS_TELEMETRY=false), so nothing was sent.'
                 : 'Only self-hosted installs send the install ping, so nothing was sent.');
 
             return self::SUCCESS;

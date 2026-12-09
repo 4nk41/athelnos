@@ -26,7 +26,7 @@ final class HetznerProvider extends Provider implements ManagesServers
 {
     private const array SYSTEMS = ['ubuntu', 'debian'];
 
-    private const array LABELS = ['managed-by' => 'serveros'];
+    private const array LABELS = ['managed-by' => 'athelnos'];
 
     public function key(): string
     {

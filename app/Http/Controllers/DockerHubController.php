@@ -106,7 +106,7 @@ class DockerHubController extends Controller
         $image = ImageReference::parse($repository.':'.$data['tag']) ?? throw ValidationException::withMessages(['tag' => __('That isn’t a tag name.')]);
         $login = DockerHubApps::login($machine, $image);
         if ($login !== null && ! DaemonJobQueue::canUseRegistryLogins($machine)) {
-            throw ValidationException::withMessages(['form' => __(':machine’s daemon is too old to pull private images. It updates itself, or run “sudo serverosd update” on the server, then deploy again.', ['machine' => $machine->name])]);
+            throw ValidationException::withMessages(['form' => __(':machine’s daemon is too old to pull private images. It updates itself, or run “sudo athelnosd update” on the server, then deploy again.', ['machine' => $machine->name])]);
         }
         try {
             $digest = $registry->digest($image, $login, fresh: true);

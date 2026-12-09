@@ -11,7 +11,7 @@ const props = defineProps<{
 
 // Dismissed for a few months, in this browser. Storage can be blocked or
 // empty (a private window), and then the card simply shows again.
-const KEY = `serveros:support-ask:${props.workspaceId}`;
+const KEY = `athelnos:support-ask:${props.workspaceId}`;
 const AWAY_DAYS = 90;
 
 function dismissedRecently(): boolean {
@@ -39,7 +39,7 @@ function dismiss(): void {
     <section
         v-if="shown"
         class="ds-tile relative flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center"
-        :aria-label="$t('Support ServerOS')"
+        :aria-label="$t('Support AthelnOS')"
     >
         <span
             class="flex size-10 shrink-0 items-center justify-center rounded-lg border border-(--ds-border) bg-(--ds-field) text-(--ds-text-secondary)"
@@ -49,7 +49,7 @@ function dismiss(): void {
         </span>
         <div class="min-w-0 flex-1 pr-6 sm:pr-0">
             <h2 class="text-[14px]/5 font-medium">
-                {{ $t('Enjoying ServerOS? Help keep it going.') }}
+                {{ $t('Enjoying AthelnOS? Help keep it going.') }}
             </h2>
             <p class="mt-0.5 text-[13px]/5 text-(--ds-text-muted)">
                 {{

@@ -223,7 +223,7 @@ const row =
                                 github.repositories.length
                                     ? $t('No repository matches.')
                                     : $t(
-                                          'GitHub hasn’t shared any repositories with ServerOS yet.',
+                                          'GitHub hasn’t shared any repositories with AthelnOS yet.',
                                       )
                             }}
                         </p>

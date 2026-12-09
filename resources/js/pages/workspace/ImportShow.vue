@@ -445,7 +445,7 @@ function discard(): void {
                               'Opening an export takes a few seconds. This page updates when it’s done.',
                           )
                         : $t(
-                              'ServerOS asks Dokploy for each project and service. This page updates when it’s done.',
+                              'AthelnOS asks Dokploy for each project and service. This page updates when it’s done.',
                           )
                 }}
             </p>
@@ -458,7 +458,7 @@ function discard(): void {
         >
             <div class="flex flex-col gap-1">
                 <p class="text-[15px]/6 font-medium text-fg-primary">
-                    {{ $t('ServerOS couldn’t read it') }}
+                    {{ $t('AthelnOS couldn’t read it') }}
                 </p>
                 <p class="max-w-prose text-[13px]/5 text-fg-secondary">
                     {{ summary.error }}
@@ -794,7 +794,7 @@ function discard(): void {
                     >
                         {{
                             $t(
-                                'Each moved database’s copy on ServerOS is emptied and filled with Dokploy’s data. Anything written to those copies on ServerOS is lost. A database whose apps have a domain on ServerOS is skipped. The rows are then checked against the dump, as it was when it was taken, not against Dokploy’s live database: Dokploy keeps taking writes, so copy again right before switching domains.',
+                                'Each moved database’s copy on AthelnOS is emptied and filled with Dokploy’s data. Anything written to those copies on AthelnOS is lost. A database whose apps have a domain on AthelnOS is skipped. The rows are then checked against the dump, as it was when it was taken, not against Dokploy’s live database: Dokploy keeps taking writes, so copy again right before switching domains.',
                             )
                         }}
                     </DialogDescription>
@@ -831,10 +831,10 @@ function discard(): void {
                         {{
                             canCopyData
                                 ? $t(
-                                      'ServerOS makes the projects and deploys each ready service next to Dokploy, with its env but not its domains. Dokploy keeps serving, and nothing in Dokploy changes. Databases start empty: copy their data once they’ve moved.',
+                                      'AthelnOS makes the projects and deploys each ready service next to Dokploy, with its env but not its domains. Dokploy keeps serving, and nothing in Dokploy changes. Databases start empty: copy their data once they’ve moved.',
                                   )
                                 : $t(
-                                      'ServerOS makes the projects and deploys each ready service next to Dokploy, with its env but not its domains. Dokploy keeps serving, and nothing in Dokploy changes. Databases start empty: their data moves in a later step.',
+                                      'AthelnOS makes the projects and deploys each ready service next to Dokploy, with its env but not its domains. Dokploy keeps serving, and nothing in Dokploy changes. Databases start empty: their data moves in a later step.',
                                   )
                         }}
                     </DialogDescription>
@@ -875,7 +875,7 @@ function discard(): void {
                     >
                         {{
                             $t(
-                                'ServerOS forgets what it read from Dokploy. Dokploy and your apps stay as they are.',
+                                'AthelnOS forgets what it read from Dokploy. Dokploy and your apps stay as they are.',
                             )
                         }}
                     </DialogDescription>

@@ -13,7 +13,7 @@ function githubAppConfigured(): void
     $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
     openssl_pkey_export($key, $pem);
     config()->set('services.github_app', [
-        'id' => '12345', 'slug' => 'serveros', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh',
+        'id' => '12345', 'slug' => 'athelnos', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh',
         'private_key' => base64_encode($pem),
     ]);
 }
@@ -138,7 +138,7 @@ test('what the dialog sends for a scanned Laravel 10 app keeps its PHP, checks /
     $job = json_decode($request->body(), true)['command']['job'];
 
     expect($job['health'])->toMatchArray(['path' => '/', 'expected_status' => 0, 'start_period_secs' => 120])
-        ->and($job['files']['.serveros/Dockerfile'])->toContain('serversideup/php:8.1-')
+        ->and($job['files']['.athelnos/Dockerfile'])->toContain('serversideup/php:8.1-')
         ->and($job['volumes'])->toBe([['name' => 'storage', 'path' => '/var/www/html/storage']])
         ->and($job['release_command'])->toBe('php artisan migrate --force')
         ->and($job['domains'])->toBe(['shop.203-0-113-7.sslip.io'])

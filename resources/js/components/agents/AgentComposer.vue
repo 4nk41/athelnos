@@ -51,7 +51,7 @@ const props = defineProps<{
     planAllows: boolean;
     canManage: boolean;
     context?: StartContext | null;
-    /** ServerOS's own machines, when the workspace can run agents there. */
+    /** AthelnOS's own machines, when the workspace can run agents there. */
     hosting?: Hosting | null;
 }>();
 
@@ -129,7 +129,7 @@ function pickDefaultPlace(): void {
     } else if (props.context?.machineId) {
         form.machine_id = props.context.machineId;
     } else if (props.hosting) {
-        // No machine of their own with an agent container: ServerOS's,
+        // No machine of their own with an agent container: AthelnOS's,
         // which asks for agent time first if there's none.
         form.hosted = true;
     }
@@ -148,7 +148,7 @@ watch(mode, (next) => {
 
 const placeLabel = computed(() => {
     if (form.hosted && mode.value === 'code')
-        return props.hosting?.label ?? 'ServerOS';
+        return props.hosting?.label ?? 'AthelnOS';
     if (!chosenBox.value) return null;
     const container = chosenContainer.value;
     if (mode.value === 'server') return chosenBox.value.name;
@@ -253,12 +253,12 @@ const fits = computed(() => {
 const problem = computed(() => {
     if (!props.canManage)
         return trans('Only people who manage machines start agents.');
-    // ServerOS's machines need neither: they're paid for in agent time.
+    // AthelnOS's machines need neither: they're paid for in agent time.
     if (!props.planAllows && !props.hosting)
         return trans('Agents come with Pro.');
     if (!props.planAllows && !form.hosted && mode.value === 'code')
         return trans(
-            'Agents on your own machines come with Pro. Choose ServerOS’s machines, or a plan in Billing.',
+            'Agents on your own machines come with Pro. Choose AthelnOS’s machines, or a plan in Billing.',
         );
     if (!props.twoFactor && !form.hosted)
         return trans('Turn on two-factor authentication to run agents.');
@@ -526,7 +526,7 @@ const field =
                         class="min-w-0 flex-1 truncate text-(--ds-text-faint)"
                         >{{
                             $t(
-                                'ServerOS opens it; the agent never sees the token.',
+                                'AthelnOS opens it; the agent never sees the token.',
                             )
                         }}</span
                     >
@@ -865,7 +865,7 @@ const field =
                     hosting.hasTime
                         ? hosting.refusal
                         : $t(
-                              'Runs on ServerOS’s machines, so there’s no server to set up. :price to start.',
+                              'Runs on AthelnOS’s machines, so there’s no server to set up. :price to start.',
                               { price: hosting.price ?? '' },
                           )
                 }}
@@ -919,7 +919,7 @@ const field =
             >
             {{
                 $t(
-                    'Run agents on ServerOS’s machines instead, with nothing to set up. :price.',
+                    'Run agents on AthelnOS’s machines instead, with nothing to set up. :price.',
                     { price: hosting.price ?? '' },
                 )
             }}

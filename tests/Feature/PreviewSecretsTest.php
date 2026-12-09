@@ -29,7 +29,7 @@ const PVW_DAEMON = '0.1.1-pre.60';
 
 function pvwGateway(array $more = []): void
 {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -112,7 +112,7 @@ function pvwPreviewProject(array $spec = [], bool $sameMachine = false): array
     pvwGateway();
     $workspace = Workspace::factory()->create();
     $web = pvwMachine($workspace, 'web-1', '203.0.113.10', [
-        ['key' => 'docker:shop', 'name' => 'serveros-shop-aaaaaaaaaaaa', 'kind' => 'app', 'status' => 'running', 'details' => []],
+        ['key' => 'docker:shop', 'name' => 'athelnos-shop-aaaaaaaaaaaa', 'kind' => 'app', 'status' => 'running', 'details' => []],
     ]);
     $stage = $sameMachine ? $web : pvwMachine($workspace, 'stage-1', '203.0.113.30');
     $base = $workspace->url();

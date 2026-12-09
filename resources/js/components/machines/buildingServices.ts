@@ -28,8 +28,8 @@ export function buildingServices(
     const inScan = new Set<string>();
     for (const service of services) {
         const project = service.details?.compose_project;
-        if (project?.startsWith('serveros-')) {
-            inScan.add(project.slice('serveros-'.length));
+        if (project?.startsWith('athelnos-')) {
+            inScan.add(project.slice('athelnos-'.length));
         }
         if (service.app) {
             inScan.add(service.app);

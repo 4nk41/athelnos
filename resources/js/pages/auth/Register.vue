@@ -44,7 +44,7 @@ if (props.selfHosted) {
             ? trans(
                   'This panel is invite only. Use the email your invite went to.',
               )
-            : trans('Your own ServerOS panel. No card, no trial.'),
+            : trans('Your own AthelnOS panel. No card, no trial.'),
     });
 }
 

@@ -11,10 +11,10 @@ return [
     'port_editable' => true,
     'health' => '/',
     'notes' => 'Expects the executable target to be called App, like the Vapor template. Public/ and Resources/ are copied in if you have them.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM swift:6.2-noble AS build
 WORKDIR /build
 COPY Package.* ./

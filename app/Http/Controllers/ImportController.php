@@ -23,7 +23,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Moving another platform's projects into ServerOS, starting with reading
+ * Moving another platform's projects into AthelnOS, starting with reading
  * them: a Dokploy install through its API, or a project it exported. For
  * now an import shows what would move and changes nothing on any machine.
  * Reading takes a workspace admin, since it brings in every app's secrets.
@@ -140,7 +140,7 @@ class ImportController extends Controller
         }
 
         if ($import->source === 'api') {
-            $url = DokployApi::normalise($import->label) ?? throw ValidationException::withMessages(['import' => __('ServerOS can’t read that address again. Import it again from the Projects page.')]);
+            $url = DokployApi::normalise($import->label) ?? throw ValidationException::withMessages(['import' => __('AthelnOS can’t read that address again. Import it again from the Projects page.')]);
             $credentials = ['url' => $url, 'key' => trim((string) $data['api_key'])];
         } else {
             /** @var UploadedFile $file */
@@ -219,11 +219,11 @@ class ImportController extends Controller
     {
         $this->owned($workspace, $import);
         Gate::authorize('manageSettings', $workspace);
-        // Its items are what lets go of a Dokploy container a copy adopted: deleted, it would stay ServerOS's.
+        // Its items are what lets go of a Dokploy container a copy adopted: deleted, it would stay AthelnOS's.
         // Without its machine, there's nothing left to let go of.
         if ($import->items()->where(fn ($q) => $q->whereIn('data_state', DokployData::BUSY)
             ->when($import->machine_id !== null, fn ($q) => $q->orWhereNotNull('data_adopted')))->exists()) {
-            throw ValidationException::withMessages(['import' => __('Wait until its data has copied and ServerOS has let go of Dokploy’s database containers, then discard it.')]);
+            throw ValidationException::withMessages(['import' => __('Wait until its data has copied and AthelnOS has let go of Dokploy’s database containers, then discard it.')]);
         }
 
         $import->delete();

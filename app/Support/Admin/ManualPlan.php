@@ -41,7 +41,7 @@ class ManualPlan
         ])->save();
 
         AdminAction::record($admin, 'workspace.plan_set', $workspace, ['before' => $before, 'after' => self::snapshot($workspace), 'note' => $note]);
-        Activity::system($workspace, 'plan.set_by_serveros', $plan?->label(), null, array_filter([
+        Activity::system($workspace, 'plan.set_by_athelnos', $plan?->label(), null, array_filter([
             'interval' => $plan ? $workspace->billing_interval?->value : null,
             'until' => $workspace->manual_plan_until?->format('j M Y'),
         ]));

@@ -25,14 +25,14 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     unset($GLOBALS['agentHeadRef'], $GLOBALS['agentHeadRepo']);
-    config()->set('serveros.agents', true);
+    config()->set('athelnos.agents', true);
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
     openssl_pkey_export($key, $pem);
     config()->set('services.github_app', [
-        'id' => '12345', 'slug' => 'serveros', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh',
+        'id' => '12345', 'slug' => 'athelnos', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh',
         'private_key' => base64_encode($pem),
     ]);
     Http::fake([
@@ -94,7 +94,7 @@ function agentTaskInput(Machine $machine, array $extra = []): array
 
 test('the Agents page is hidden unless the preview is on', function () {
     [$workspace] = agentTaskWorkspace();
-    config()->set('serveros.agents', false);
+    config()->set('athelnos.agents', false);
 
     $this->actingAs($workspace->owner)->get(agentsUrl($workspace))->assertNotFound();
 });
@@ -118,10 +118,10 @@ test('a task starts its agents side by side, each on its own branch, and stays o
         ->and($jobs->pluck('service')->unique()->all())->toBe(['docker:agent1']);
 
     $envs = $jobs->map(fn (DaemonJob $job) => $job->command['job']['env']);
-    expect($envs->pluck('SERVEROS_AGENT_REPO')->unique()->all())->toBe(['acme/shop'])
-        ->and($envs->pluck('SERVEROS_AGENT_BRANCH')->unique()->all())->toBe(['main'])
-        ->and($envs->pluck('SERVEROS_AGENT_PR_BRANCH')->unique())->toHaveCount(2)
-        ->and($envs->first()['SERVEROS_AGENT_PROMPT'])->toContain('Fix the coupon total at checkout.')
+    expect($envs->pluck('ATHELNOS_AGENT_REPO')->unique()->all())->toBe(['acme/shop'])
+        ->and($envs->pluck('ATHELNOS_AGENT_BRANCH')->unique()->all())->toBe(['main'])
+        ->and($envs->pluck('ATHELNOS_AGENT_PR_BRANCH')->unique())->toHaveCount(2)
+        ->and($envs->first()['ATHELNOS_AGENT_PROMPT'])->toContain('Fix the coupon total at checkout.')
         ->toContain('from the Agents page')
         ->not->toContain('What the trigger carried');
 
@@ -151,8 +151,8 @@ test('a follow-up starts a new agent on the earlier pull request’s branch, wit
         ->assertRedirect();
 
     $env = DaemonJob::query()->latest('created_at')->where('workflow_run_id', '!=', $first->id)->sole()->command['job']['env'];
-    expect($env['SERVEROS_AGENT_BRANCH'])->toBe(AgentSpec::pullRequestBranch($first, 'agent'))
-        ->and($env['SERVEROS_AGENT_PROMPT'])->toContain('Keep the old field for the receipt email.')
+    expect($env['ATHELNOS_AGENT_BRANCH'])->toBe(AgentSpec::pullRequestBranch($first, 'agent'))
+        ->and($env['ATHELNOS_AGENT_PROMPT'])->toContain('Keep the old field for the receipt email.')
         ->toContain('Moved the discount into the cart.')
         ->toContain('https://github.com/acme/shop/pull/7');
 
@@ -264,7 +264,7 @@ test('a task can start from a failed deploy, with its log handed to the agent', 
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 1, 'context' => "job:{$failed->id}"]))->assertRedirect();
 
     $task = AgentTask::query()->sole();
-    $prompt = DaemonJob::query()->where('kind', 'service_exec')->sole()->command['job']['env']['SERVEROS_AGENT_PROMPT'];
+    $prompt = DaemonJob::query()->where('kind', 'service_exec')->sole()->command['job']['env']['ATHELNOS_AGENT_PROMPT'];
     expect($task->context['kind'])->toBe('job')
         ->and($prompt)->toContain('Error: Cannot find module ./cart')
         ->toContain('The task started from this');
@@ -391,11 +391,11 @@ test('OpenCode on a local model gets no key, so nothing leaves the machine', fun
         ->assertRedirect();
     $env = DaemonJob::query()->sole()->command['job']['env'];
 
-    expect($env['SERVEROS_AGENT_KIND'])->toBe('opencode')
-        ->and($env['SERVEROS_AGENT_MODEL'])->toBe('ollama/qwen3-coder:30b')
+    expect($env['ATHELNOS_AGENT_KIND'])->toBe('opencode')
+        ->and($env['ATHELNOS_AGENT_MODEL'])->toBe('ollama/qwen3-coder:30b')
         ->and($env)->not->toHaveKey('ANTHROPIC_API_KEY')
         ->and($env)->not->toHaveKey('OPENAI_API_KEY')
-        ->and($env['SERVEROS_AGENT_SCRIPT'])->toContain('opencode run');
+        ->and($env['ATHELNOS_AGENT_SCRIPT'])->toContain('opencode run');
 });
 
 test('the agent’s steps and plan show as it works, from the machine’s output', function () {
@@ -405,10 +405,10 @@ test('the agent’s steps and plan show as it works, from the machine’s output
     $job = DaemonJob::query()->sole();
     $job->forceFill(['state' => 'running', 'log' => [
         'Cloning acme/shop at main',
-        '::serveros-step:: {"k":"read","t":"app/Cart.php"}',
-        '::serveros-step:: {"k":"plan","todos":[{"t":"Find the bug","s":"completed"},{"t":"Fix it","s":"in_progress"}]}',
-        '::serveros-step:: {"k":"run","t":"php artisan test","d":"Run the tests"}',
-        '::serveros-step:: not json',
+        '::athelnos-step:: {"k":"read","t":"app/Cart.php"}',
+        '::athelnos-step:: {"k":"plan","todos":[{"t":"Find the bug","s":"completed"},{"t":"Fix it","s":"in_progress"}]}',
+        '::athelnos-step:: {"k":"run","t":"php artisan test","d":"Run the tests"}',
+        '::athelnos-step:: not json',
     ]])->save();
 
     $this->actingAs($workspace->owner)->get(agentsUrl($workspace, "/{$task->id}"))
@@ -421,7 +421,7 @@ test('the agent’s steps and plan show as it works, from the machine’s output
             ->where('task.agents.0.log', ['Cloning acme/shop at main'])
             ->has('tasks', 1));
 
-    expect(AgentSpec::script())->toContain('--output-format stream-json')->toContain('::serveros-step::');
+    expect(AgentSpec::script())->toContain('--output-format stream-json')->toContain('::athelnos-step::');
 });
 
 test('a pull request the agent prints for another repository is ignored, never merged', function () {
@@ -447,7 +447,7 @@ test('people who can only view see a task, but not what ran on the machine', fun
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 1]));
     $task = AgentTask::query()->sole();
-    DaemonJob::query()->sole()->forceFill(['log' => ['DB_PASSWORD=hunter2', '::serveros-step:: {"k":"run","t":"cat .env"}']])->save();
+    DaemonJob::query()->sole()->forceFill(['log' => ['DB_PASSWORD=hunter2', '::athelnos-step:: {"k":"run","t":"cat .env"}']])->save();
     agentRunWithPr($task);
 
     $this->actingAs($viewer)->get(agentsUrl($workspace, "/{$task->id}"))
@@ -469,9 +469,9 @@ test('stopping a working agent ends its processes on the machine', function () {
 
     $kill = DaemonJob::query()->whereNull('workflow_run_id')->where('kind', 'service_exec')->sole();
     expect($kill->service)->toBe('docker:agent1')
-        ->and($kill->command['job']['command'])->toContain("/tmp/serveros-agent-run-{$run->id}.pid")
+        ->and($kill->command['job']['command'])->toContain("/tmp/athelnos-agent-run-{$run->id}.pid")
         ->toContain('kill -TERM')
-        ->and(DaemonJob::query()->where('workflow_run_id', $run->id)->sole()->command['job']['env']['SERVEROS_AGENT_RUN_ID'])->toBe((string) $run->id)
+        ->and(DaemonJob::query()->where('workflow_run_id', $run->id)->sole()->command['job']['env']['ATHELNOS_AGENT_RUN_ID'])->toBe((string) $run->id)
         ->and($run->fresh()->state)->toBe('cancelled');
 });
 
@@ -492,10 +492,10 @@ test('merging one agent’s pull request closes the others from the same message
         ->assertInertia(fn (Assert $page) => $page->where('task.agents.0.prState', 'merged')->where('task.agents.1.prState', 'closed'));
 });
 
-test('output that isn’t ServerOS’s can’t pass for its markers', function () {
+test('output that isn’t AthelnOS’s can’t pass for its markers', function () {
     $script = AgentSpec::script();
 
-    expect($script)->toContain("sed 's/::serveros-/:: serveros-/g'")
+    expect($script)->toContain("sed 's/::athelnos-/:: athelnos-/g'")
         ->and($script)->not->toMatch('/^\s*tail -n/m')
         ->and($script)->toContain('tr \'\r\n\' \'  \'');
 });
@@ -570,7 +570,7 @@ test('a follow-up to a merged pull request starts from the task’s branch, not 
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace, "/{$task->id}/runs"), ['agents' => 1, 'after' => $first->id, 'notes' => 'Now the receipt.']);
 
     $env = DaemonJob::query()->where('workflow_run_id', '!=', $first->id)->latest('created_at')->first()->command['job']['env'];
-    expect($env['SERVEROS_AGENT_BRANCH'])->toBe('main');
+    expect($env['ATHELNOS_AGENT_BRANCH'])->toBe('main');
 });
 
 test('a member’s follow-up runs as them, without the key only admins may hand out', function () {
@@ -587,7 +587,7 @@ test('a member’s follow-up runs as them, without the key only admins may hand 
 
     $job = DaemonJob::query()->where('workflow_run_id', '!=', $first->id)->latest('created_at')->first();
     expect($job->command['job']['env'])->not->toHaveKey('ANTHROPIC_API_KEY')
-        ->and($job->command['job']['env']['SERVEROS_AGENT_KEY_WITHHELD'])->toBe('1')
+        ->and($job->command['job']['env']['ATHELNOS_AGENT_KEY_WITHHELD'])->toBe('1')
         ->and($job->user_id)->toBe($member->id);
 });
 
@@ -595,7 +595,7 @@ test('an agent task keeps {{ }} in what it was asked, and its workflow stays out
     [$workspace, $machine] = agentTaskWorkspace();
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 1, 'prompt' => 'Fix the {{ total }} label']));
 
-    expect(DaemonJob::query()->sole()->command['job']['env']['SERVEROS_AGENT_PROMPT'])->toContain('Fix the {{ total }} label')
+    expect(DaemonJob::query()->sole()->command['job']['env']['ATHELNOS_AGENT_PROMPT'])->toContain('Fix the {{ total }} label')
         ->and($workspace->workflows()->count())->toBe(0)
         ->and(AgentTask::query()->sole()->workflow->internal)->toBeTrue();
 });
@@ -605,7 +605,7 @@ test('the step feed is kept on the run as the machine’s log rolls over', funct
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 1]));
     $task = AgentTask::query()->sole();
     $job = DaemonJob::query()->sole();
-    $step = fn (string $file) => '::serveros-step:: {"k":"read","t":"'.$file.'"}';
+    $step = fn (string $file) => '::athelnos-step:: {"k":"read","t":"'.$file.'"}';
     $job->forceFill(['state' => 'running', 'log' => [$step('a.php'), $step('b.php')]])->save();
     $this->actingAs($workspace->owner)->get(agentsUrl($workspace, "/{$task->id}"));
 

@@ -347,7 +347,7 @@ function lookAt(path: string): void {
                     />
                 </RailSection>
 
-                <RailSection :title="$t('Stays in ServerOS')">
+                <RailSection :title="$t('Stays in AthelnOS')">
                     <RailNote
                         icon="key-fill"
                         :title="

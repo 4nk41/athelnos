@@ -9,9 +9,9 @@ test('the installer points at this panel and its release feed', function () {
 
     expect($script)->toStartWith("#!/usr/bin/env bash\n")
         ->toContain('curl -fsSL https://panel.example.com/install.sh | sudo bash -s -- --token=ENROL_TOKEN')
-        ->toContain('PANEL="${SERVEROS_PANEL:-https://panel.example.com}"')
-        ->toContain('RELEASES="${SERVEROS_RELEASES:-https://releases.example.com}"')
-        ->not->toContain('__SERVEROS_')
+        ->toContain('PANEL="${ATHELNOS_PANEL:-https://panel.example.com}"')
+        ->toContain('RELEASES="${ATHELNOS_RELEASES:-https://releases.example.com}"')
+        ->not->toContain('__ATHELNOS_')
         ->not->toContain('serveros.com');
 });
 
@@ -19,7 +19,7 @@ test('an address that could break out of the script is left out, so it asks for 
     config()->set('daemon.panel_url', 'https://x.example.com/"; rm -rf / #');
 
     expect($this->get('/install.sh')->assertOk()->getContent())
-        ->toContain('PANEL="${SERVEROS_PANEL:-}"')
+        ->toContain('PANEL="${ATHELNOS_PANEL:-}"')
         ->toContain('[ -n "$PANEL" ] || fail "no panel address.');
 });
 

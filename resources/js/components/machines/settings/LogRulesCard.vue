@@ -105,13 +105,13 @@ function optionsFor(row: Row): FieldOption<Choice>[] {
             {
                 value: 'keep',
                 label: trans('Keep'),
-                hint: trans('Lines it already sent stay in ServerOS'),
+                hint: trans('Lines it already sent stay in AthelnOS'),
             },
             {
                 value: 'delete',
                 label: trans('Delete'),
                 hint: trans(
-                    'Lines matching a pattern can’t be picked out of what ServerOS has. Clear the machine’s logs to remove them.',
+                    'Lines matching a pattern can’t be picked out of what AthelnOS has. Clear the machine’s logs to remove them.',
                 ),
                 disabled: true,
             },
@@ -133,12 +133,12 @@ function optionsFor(row: Row): FieldOption<Choice>[] {
             label: trans('Keep'),
             hint:
                 stored === null
-                    ? trans('Lines it already sent stay in ServerOS')
+                    ? trans('Lines it already sent stay in AthelnOS')
                     : stored.lines
                       ? trans('Keep the :count lines it already sent', {
                             count: String(count),
                         })
-                      : trans('ServerOS has none of its lines'),
+                      : trans('AthelnOS has none of its lines'),
         },
         {
             value: 'delete',
@@ -287,7 +287,7 @@ const editable = computed(() => props.canManage && props.logSkip.available);
             :label="$t('Needs a newer daemon')"
             :hint="
                 $t(
-                    'Needs daemon :version or newer. It updates itself, or run “sudo serverosd update” on the server.',
+                    'Needs daemon :version or newer. It updates itself, or run “sudo athelnosd update” on the server.',
                     { version: logSkip.since },
                 )
             "
@@ -297,7 +297,7 @@ const editable = computed(() => props.canManage && props.logSkip.available);
             :label="$t('Nothing stays yet')"
             :hint="
                 $t(
-                    'Lines and services you add here never leave the machine, so ServerOS doesn’t store, show or tail them.',
+                    'Lines and services you add here never leave the machine, so AthelnOS doesn’t store, show or tail them.',
                 )
             "
         />
@@ -420,7 +420,7 @@ const editable = computed(() => props.canManage && props.logSkip.available);
                 <DialogDescription>
                     {{
                         $t(
-                            'They’re gone from ServerOS for good. New lines from it already stay on :machine.',
+                            'They’re gone from AthelnOS for good. New lines from it already stay on :machine.',
                             { machine: machineName },
                         )
                     }}

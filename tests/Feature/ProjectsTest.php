@@ -38,11 +38,11 @@ function projectSetup(bool $sameMachine = false): array
 
     $workspace = Workspace::factory()->create();
     $web = projectMachine($workspace, 'web-1', '203.0.113.10', [
-        ['key' => 'docker:shop', 'name' => 'serveros-shop-aaaaaaaaaaaa', 'kind' => 'app', 'status' => 'running', 'details' => []],
-        ...($sameMachine ? [['key' => 'docker:pg', 'name' => 'serveros-shop-db-postgres-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'serveros-shop-db']]] : []),
+        ['key' => 'docker:shop', 'name' => 'athelnos-shop-aaaaaaaaaaaa', 'kind' => 'app', 'status' => 'running', 'details' => []],
+        ...($sameMachine ? [['key' => 'docker:pg', 'name' => 'athelnos-shop-db-postgres-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'athelnos-shop-db']]] : []),
     ]);
     $db = $sameMachine ? $web : projectMachine($workspace, 'db-1', '203.0.113.20', [
-        ['key' => 'docker:pg', 'name' => 'serveros-shop-db-postgres-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'serveros-shop-db']],
+        ['key' => 'docker:pg', 'name' => 'athelnos-shop-db-postgres-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'athelnos-shop-db']],
     ]);
 
     projectDeploy($web, 'shop', ['type' => 'deploy', 'service' => 'shop', 'repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('a', 40), 'env' => ['APP_ENV' => 'production'], 'port' => 3000]);
@@ -157,7 +157,7 @@ test('a copy whose original signs in with a secret in OpenBao is refused, since 
     ])->assertSessionHasNoErrors();
     $copy = ProjectNode::query()->where('name', 'shop-db-staging')->sole();
     DaemonJob::query()->where('service', 'shop-db-staging')->sole()->forceFill(['state' => 'succeeded'])->save();
-    $web->forceFill(['inventory' => ['services' => [...$web->inventory['services'], ['key' => 'docker:copy1', 'name' => 'serveros-shop-db-staging-postgres-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'serveros-shop-db-staging']]]]])->save();
+    $web->forceFill(['inventory' => ['services' => [...$web->inventory['services'], ['key' => 'docker:copy1', 'name' => 'athelnos-shop-db-staging-postgres-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'athelnos-shop-db-staging']]]]])->save();
     $source = DaemonJob::query()->where('service', 'shop-db')->sole();
     $source->forceFill(['command' => ['job' => [...$source->command['job'], 'env' => [...$source->command['job']['env'], 'POSTGRES_PASSWORD' => 'bao://secret/shop-db#password']]]])->save();
     projectOpenBao($workspace);
@@ -165,7 +165,7 @@ test('a copy whose original signs in with a secret in OpenBao is refused, since 
     app(ProjectData::class)->start($copy->fresh(), $workspace->owner);
 
     expect($copy->fresh()->data_state)->toBe('failed')
-        ->and($copy->fresh()->data_error)->toBe('POSTGRES_PASSWORD on shop-db points at a secret in OpenBao, which ServerOS never reads, so it can’t sign in to copy the data. Copy it yourself, or give shop-db plain values.')
+        ->and($copy->fresh()->data_error)->toBe('POSTGRES_PASSWORD on shop-db points at a secret in OpenBao, which AthelnOS never reads, so it can’t sign in to copy the data. Copy it yourself, or give shop-db plain values.')
         ->and(DaemonJob::query()->where('kind', 'service_exec')->exists())->toBeFalse();
 });
 
@@ -244,7 +244,7 @@ test('linking a MongoDB whose login is in OpenBao is refused, since its only set
     $spec = json_decode(json_encode($spec), true);
     $spec['env']['MONGO_PASSWORD'] = 'bao://secret/docs-db#password';
     projectDeploy($web, 'docs-db', $spec);
-    $web->forceFill(['inventory' => ['services' => [...$web->inventory['services'], ['key' => 'docker:mongo', 'name' => 'serveros-docs-db-mongodb-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'serveros-docs-db']]]]])->save();
+    $web->forceFill(['inventory' => ['services' => [...$web->inventory['services'], ['key' => 'docker:mongo', 'name' => 'athelnos-docs-db-mongodb-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'athelnos-docs-db']]]]])->save();
     projectOpenBao($workspace);
     $project = $workspace->projects()->create(['name' => 'Docs']);
     foreach (['shop', 'docs-db'] as $name) {
@@ -256,7 +256,7 @@ test('linking a MongoDB whose login is in OpenBao is refused, since its only set
     $this->actingAs($workspace->owner)->post($base."/projects/{$project->uid}/links", ['app' => $nodes['shop']->id, 'resource' => $nodes['docs-db']->id])->assertRedirect();
 
     expect(ProjectLink::query()->sole())->state->toBe('failed')
-        ->error->toBe('The database’s login (MONGO_PASSWORD) is kept in OpenBao, which ServerOS never reads, so it can’t build MONGODB_URI for the app. Store the whole MONGODB_URI in OpenBao and give the app a reference to it, or give the database a plain login.')
+        ->error->toBe('The database’s login (MONGO_PASSWORD) is kept in OpenBao, which AthelnOS never reads, so it can’t build MONGODB_URI for the app. Store the whole MONGODB_URI in OpenBao and give the app a reference to it, or give the database a plain login.')
         ->and(collect(projectCommands())->slice($before)->where('job.type', 'deploy')->all())->toBe([]);
 });
 
@@ -267,7 +267,7 @@ test('linking a MongoDB whose login is in OpenBao applies once the app holds the
     $spec = json_decode(json_encode($spec), true);
     $spec['env']['MONGO_PASSWORD'] = 'bao://secret/docs-db#password';
     projectDeploy($web, 'docs-db', $spec);
-    $web->forceFill(['inventory' => ['services' => [...$web->inventory['services'], ['key' => 'docker:mongo', 'name' => 'serveros-docs-db-mongodb-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'serveros-docs-db']]]]])->save();
+    $web->forceFill(['inventory' => ['services' => [...$web->inventory['services'], ['key' => 'docker:mongo', 'name' => 'athelnos-docs-db-mongodb-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'athelnos-docs-db']]]]])->save();
     projectOpenBao($workspace);
     $project = $workspace->projects()->create(['name' => 'Docs']);
     foreach (['shop', 'docs-db'] as $name) {
@@ -459,7 +459,7 @@ test('the copy is filled from production over the network, with the password kep
 
     $deploy = DaemonJob::query()->where('service', 'shop-db-staging')->sole();
     $deploy->forceFill(['state' => 'succeeded'])->save();
-    $stage->forceFill(['inventory' => ['services' => [['key' => 'docker:abc123', 'name' => 'serveros-shop-db-staging-postgres-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'serveros-shop-db-staging']]]]])->save();
+    $stage->forceFill(['inventory' => ['services' => [['key' => 'docker:abc123', 'name' => 'athelnos-shop-db-staging-postgres-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'athelnos-shop-db-staging']]]]])->save();
     app(ProjectData::class)->deployFinished($deploy->fresh());
     expect($copy->fresh()->data_state)->toBe('waiting');
 
@@ -632,7 +632,7 @@ test('on the same machine a copy is filled through Docker’s bridge without wai
     $copy = ProjectNode::query()->where('name', 'shop-db-staging')->sole();
     expect($copy->machine_id)->toBe($web->id);
     DaemonJob::query()->where('service', 'shop-db-staging')->sole()->forceFill(['state' => 'succeeded'])->save();
-    $web->forceFill(['inventory' => ['services' => [...$web->inventory['services'], ['key' => 'docker:copy1', 'name' => 'serveros-shop-db-staging-postgres-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'serveros-shop-db-staging']]]]])->save();
+    $web->forceFill(['inventory' => ['services' => [...$web->inventory['services'], ['key' => 'docker:copy1', 'name' => 'athelnos-shop-db-staging-postgres-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'athelnos-shop-db-staging']]]]])->save();
     app(ProjectData::class)->start($copy->fresh(), $workspace->owner);
 
     $exec = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'service_exec')['job'];
@@ -646,7 +646,7 @@ test('a copy on an old daemon, or one that exits badly, says why', function () {
     makeStaging($workspace, $project, $web, $db, $stage, $base, copyData: true);
     $copy = ProjectNode::query()->where('name', 'shop-db-staging')->sole();
     DaemonJob::query()->where('service', 'shop-db-staging')->sole()->forceFill(['state' => 'succeeded'])->save();
-    $stage->forceFill(['inventory' => ['services' => [['key' => 'docker:abc', 'name' => 'serveros-shop-db-staging-postgres-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'serveros-shop-db-staging']]]]])->save();
+    $stage->forceFill(['inventory' => ['services' => [['key' => 'docker:abc', 'name' => 'athelnos-shop-db-staging-postgres-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'athelnos-shop-db-staging']]]]])->save();
     networkUp($stage, 'stage-key');
 
     $stage->forceFill(['daemon_version' => '0.1.1-pre.30'])->save();
@@ -715,8 +715,8 @@ test('deleting an environment with its services removes only its containers, dat
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
     $staging = makeStaging($workspace, $project, $web, $db, $stage, $base);
     $stage->forceFill(['inventory' => ['services' => [
-        ['key' => 'docker:s1', 'name' => 'serveros-shop-db-staging-postgres-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'serveros-shop-db-staging']],
-        ['key' => 'docker:s2', 'name' => 'serveros-shop-staging-'.str_repeat('a', 12), 'kind' => 'app', 'status' => 'running', 'details' => []],
+        ['key' => 'docker:s1', 'name' => 'athelnos-shop-db-staging-postgres-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'athelnos-shop-db-staging']],
+        ['key' => 'docker:s2', 'name' => 'athelnos-shop-staging-'.str_repeat('a', 12), 'kind' => 'app', 'status' => 'running', 'details' => []],
         ['key' => 'docker:other', 'name' => 'something-else', 'kind' => 'container', 'status' => 'running', 'details' => []],
     ]]])->save();
 
@@ -818,7 +818,7 @@ test('new commits deploy the preview again, and closing removes it with its serv
         ->and($preview->fresh()->head)->toBe(str_repeat('d', 40));
 
     $stage->forceFill(['inventory' => ['services' => [
-        ['key' => 'docker:pr1', 'name' => 'serveros-shop-pr-12-'.str_repeat('d', 12), 'kind' => 'app', 'status' => 'running', 'details' => []],
+        ['key' => 'docker:pr1', 'name' => 'athelnos-shop-pr-12-'.str_repeat('d', 12), 'kind' => 'app', 'status' => 'running', 'details' => []],
     ]]])->save();
     pullRequest('closed', 12, str_repeat('d', 40))->assertStatus(202);
     expect($preview->fresh()->removing_at)->not->toBeNull()
@@ -902,11 +902,11 @@ test('a preview of an app built from its repository’s Compose file isn’t dep
 test('containers are matched by their exact deploy, never by a name that merely starts the same', function () {
     $machine = Machine::factory()->create();
     $machine->forceFill(['inventory' => ['services' => [
-        ['key' => 'docker:a', 'name' => 'serveros-shop-'.str_repeat('a', 12), 'details' => []],
-        ['key' => 'docker:b', 'name' => 'serveros-shop-db-postgres-1', 'details' => ['compose_project' => 'serveros-shop-db']],
-        ['key' => 'docker:c', 'name' => 'serveros-shop-staging-'.str_repeat('b', 12), 'details' => []],
-        ['key' => 'docker:d', 'name' => 'serveros-shop-staging-2-'.str_repeat('c', 12), 'details' => []],
-        ['key' => 'docker:e', 'name' => 'serveros-shop-db-staging-postgres-1', 'details' => ['compose_project' => 'serveros-shop-db-staging']],
+        ['key' => 'docker:a', 'name' => 'athelnos-shop-'.str_repeat('a', 12), 'details' => []],
+        ['key' => 'docker:b', 'name' => 'athelnos-shop-db-postgres-1', 'details' => ['compose_project' => 'athelnos-shop-db']],
+        ['key' => 'docker:c', 'name' => 'athelnos-shop-staging-'.str_repeat('b', 12), 'details' => []],
+        ['key' => 'docker:d', 'name' => 'athelnos-shop-staging-2-'.str_repeat('c', 12), 'details' => []],
+        ['key' => 'docker:e', 'name' => 'athelnos-shop-db-staging-postgres-1', 'details' => ['compose_project' => 'athelnos-shop-db-staging']],
     ]]])->save();
 
     $keys = fn (string $name) => array_column(Placement::containers($machine, $name), 'key');
@@ -975,7 +975,7 @@ test('an environment whose machine is offline is removed once it’s back, and g
     $staging = makeStaging($workspace, $project, $web, $db, $stage, $base);
     DaemonJob::query()->where('machine_id', $stage->id)->update(['state' => 'succeeded']);
     $stage->forceFill(['last_seen_at' => now()->subDay(), 'inventory' => ['services' => [
-        ['key' => 'docker:s1', 'name' => 'serveros-shop-db-staging-postgres-1', 'details' => ['compose_project' => 'serveros-shop-db-staging']],
+        ['key' => 'docker:s1', 'name' => 'athelnos-shop-db-staging-postgres-1', 'details' => ['compose_project' => 'athelnos-shop-db-staging']],
     ]]])->save();
 
     $this->actingAs($workspace->owner)->delete($base."/projects/{$project->uid}/environments/{$staging->id}", ['remove_services' => true]);
@@ -1084,7 +1084,7 @@ test('an AI app can set up a project: create it, put deploys on it, connect the 
     $project = $workspace->projects()->sole();
 
     expect(mcpCall($workspace, $key, 'add_to_project', ['project' => 'shop', 'machine' => 'web-1', 'service' => 'nope'])['text'])->toContain('What can be added: shop-db, shop');
-    foreach (['Shop', 'serveros-shop-db-postgres-1'] as $name) {
+    foreach (['Shop', 'athelnos-shop-db-postgres-1'] as $name) {
         $added = mcpCall($workspace, $key, 'add_to_project', ['project' => $project->uid, 'machine' => 'web-1', 'service' => $name]);
         expect($added['error'])->toBeFalse($added['text']);
     }
@@ -1160,7 +1160,7 @@ test('an app whose deploys all failed shows as failed, keeps its settings to fix
 test('deleting an app from a project removes every version of it from the machine, without deploying it again', function () {
     [$workspace, $project, $web, , , $base] = projectWithProduction();
     $inventory = $web->inventory;
-    $inventory['services'][] = ['key' => 'docker:shop-old', 'name' => 'serveros-shop-bbbbbbbbbbbb', 'kind' => 'app', 'status' => 'stopped', 'origin' => 'created', 'details' => ['managed' => 'true']];
+    $inventory['services'][] = ['key' => 'docker:shop-old', 'name' => 'athelnos-shop-bbbbbbbbbbbb', 'kind' => 'app', 'status' => 'stopped', 'origin' => 'created', 'details' => ['managed' => 'true']];
     $web->forceFill(['inventory' => $inventory])->save();
     $app = $project->nodes()->where('name', 'shop')->sole();
     $url = $base."/projects/{$project->uid}/nodes/{$app->id}";
@@ -1221,7 +1221,7 @@ test('a project shows as deploying while a deploy runs, stopped when its app is 
     expect($state())->toBe('deploying');
 
     $running->forceFill(['state' => 'succeeded'])->save();
-    $web->forceFill(['inventory' => ['services' => [['key' => 'docker:shop', 'name' => 'serveros-shop-aaaaaaaaaaaa', 'kind' => 'app', 'status' => 'exited', 'details' => []]]]])->save();
+    $web->forceFill(['inventory' => ['services' => [['key' => 'docker:shop', 'name' => 'athelnos-shop-aaaaaaaaaaaa', 'kind' => 'app', 'status' => 'exited', 'details' => []]]]])->save();
     expect($state())->toBe('stopped');
 
     $failed = projectDeploy($web, 'vote', ['type' => 'deploy', 'service' => 'vote', 'repo' => 'https://github.com/acme/vote', 'commit' => str_repeat('c', 40)]);

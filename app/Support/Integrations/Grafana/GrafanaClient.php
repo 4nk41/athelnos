@@ -43,7 +43,7 @@ final class GrafanaClient extends ProviderClient
 
     protected function headers(): array
     {
-        return $this->token === '' ? ['User-Agent' => 'ServerOS'] : ['Authorization' => 'Bearer '.$this->token, 'User-Agent' => 'ServerOS'];
+        return $this->token === '' ? ['User-Agent' => 'AthelnOS'] : ['Authorization' => 'Bearer '.$this->token, 'User-Agent' => 'AthelnOS'];
     }
 
     protected function providerMessage(Response $response): ?string

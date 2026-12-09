@@ -30,7 +30,7 @@ function wsToolsWorkspace(): array
         'backup_schedule' => 'daily',
         'last_backup_at' => now(),
         'inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
-            ['key' => 'docker:abc123def456', 'name' => 'serveros-umami-umami-1', 'kind' => 'web', 'manager' => 'compose', 'status' => 'exited', 'ports' => [3000], 'details' => ['managed' => 'true']],
+            ['key' => 'docker:abc123def456', 'name' => 'athelnos-umami-umami-1', 'kind' => 'web', 'manager' => 'compose', 'status' => 'exited', 'ports' => [3000], 'details' => ['managed' => 'true']],
             ['key' => 'nginx.service', 'name' => 'nginx.service', 'kind' => 'proxy', 'manager' => 'systemd', 'status' => 'activating', 'ports' => [80, 443]],
         ]],
         'alert_state' => ['services' => [
@@ -101,7 +101,7 @@ test('search finds machines, services, monitors and workflows like ⌘K, with id
         ->and($umami['data']['services'][0])->toMatchArray([
             'key' => 'docker:abc123def456',
             'machine' => ['id' => $machine->id, 'name' => 'web-1'],
-            'foundAs' => 'serveros-umami-umami-1',
+            'foundAs' => 'athelnos-umami-umami-1',
             'shownAs' => 'Umami',
             'status' => 'exited',
             'url' => $workspace->url()."/machines/{$machine->id}/services/docker%3Aabc123def456",
@@ -204,11 +204,11 @@ test('list_issues gives what the Home shows, with what each is about and what to
 
     expect($byKind['service.down'])->toMatchArray([
         'id' => "service-{$machine->id}-docker:abc123def456-down",
-        'title' => 'serveros-umami-umami-1 stopped on web-1',
-        'service' => ['key' => 'docker:abc123def456', 'name' => 'serveros-umami-umami-1', 'url' => $workspace->url()."/machines/{$machine->id}/services/docker%3Aabc123def456"],
+        'title' => 'athelnos-umami-umami-1 stopped on web-1',
+        'service' => ['key' => 'docker:abc123def456', 'name' => 'athelnos-umami-umami-1', 'url' => $workspace->url()."/machines/{$machine->id}/services/docker%3Aabc123def456"],
         'machine' => ['id' => $machine->id, 'name' => 'web-1'],
         'action' => 'See its logs',
-    ])->and($byKind['service.down']['url'])->toBe($workspace->url().'/logs?'.http_build_query(['machine' => $machine->id, 'service' => 'serveros-umami-umami-1']));
+    ])->and($byKind['service.down']['url'])->toBe($workspace->url().'/logs?'.http_build_query(['machine' => $machine->id, 'service' => 'athelnos-umami-umami-1']));
 
     expect($byKind['service.crash_loop']['service']['key'])->toBe('nginx.service')
         ->and($byKind['machine.disk']['fix'])->toContain('on / (4 GB left)')
@@ -231,7 +231,7 @@ test('list_issues filters by severity and machine', function () {
 
     $staging = mcpCall($workspace, $key, 'list_issues', ['machine' => 'staging-1'])['data'];
     expect(array_column($staging['issues'], 'kind'))->toBe(['machine.offline'])
-        ->and($staging['issues'][0]['fix'])->toContain('systemctl restart serverosd');
+        ->and($staging['issues'][0]['fix'])->toContain('systemctl restart athelnosd');
 
     $web = mcpCall($workspace, $key, 'list_issues', ['machine' => $machine->id])['data'];
     expect(array_column($web['issues'], 'id'))->toContain("monitor-{$monitor->id}-down")

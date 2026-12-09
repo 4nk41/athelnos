@@ -92,7 +92,7 @@ test('limits are checked against what the machine has', function () {
 test('an older daemon, or a Compose app, can’t take limits, and none are sent to it', function () {
     [$workspace, $machine, $url] = limitedApp('0.1.1-pre.45');
     $this->actingAs($workspace->owner)->putJson($url, ['cpus' => 1, 'memory_mb' => null])->assertUnprocessable()
-        ->assertJsonValidationErrors(['limits' => 'web-1’s daemon is too old to limit an app’s CPU and memory. It updates itself, or run “sudo serverosd update” on the server.']);
+        ->assertJsonValidationErrors(['limits' => 'web-1’s daemon is too old to limit an app’s CPU and memory. It updates itself, or run “sudo athelnosd update” on the server.']);
 
     // Saved while it was up to date, then deployed by an older daemon: left off.
     AppLimits::store($machine, 'shop', ['cpus' => 1.0, 'memory_mb' => null]);
@@ -143,7 +143,7 @@ test('the app page shows the limits the container runs with beside its usage', f
     $this->withoutVite();
     [$workspace, $machine, , $live] = limitedApp();
     $machine->forceFill(['inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
-        ['key' => 'docker:abc123def456', 'name' => 'serveros-shop-aaaaaaaaaaaa', 'kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'origin' => 'created', 'details' => ['managed' => 'true']],
+        ['key' => 'docker:abc123def456', 'name' => 'athelnos-shop-aaaaaaaaaaaa', 'kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'origin' => 'created', 'details' => ['managed' => 'true']],
     ]]])->save();
     AppLimits::store($machine, 'shop', ['cpus' => 1.0, 'memory_mb' => 256]);
     $live->forceFill(['result' => ['limits' => ['cpu_millis' => 500]]])->save();

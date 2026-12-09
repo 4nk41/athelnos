@@ -32,7 +32,7 @@ final class VultrProvider extends Provider implements ManagesServers
 
     private const array DEDICATED = ['vdc', 'voc'];
 
-    private const array TAGS = ['serveros'];
+    private const array TAGS = ['athelnos'];
 
     public function key(): string
     {

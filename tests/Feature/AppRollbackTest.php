@@ -32,13 +32,13 @@ function rollbackSetup(bool $snapshot = true): array
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
     $machine->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'inventory' => ['services' => [
-        ['key' => 'docker:old', 'name' => 'serveros-shop-aaaaaaaaaaaa', 'kind' => 'app', 'status' => 'stopped', 'details' => ['managed' => 'true', 'backup' => 'tar']],
-        ['key' => 'docker:new', 'name' => 'serveros-shop-bbbbbbbbbbbb', 'kind' => 'app', 'status' => 'running', 'details' => ['managed' => 'true', 'backup' => 'tar']],
+        ['key' => 'docker:old', 'name' => 'athelnos-shop-aaaaaaaaaaaa', 'kind' => 'app', 'status' => 'stopped', 'details' => ['managed' => 'true', 'backup' => 'tar']],
+        ['key' => 'docker:new', 'name' => 'athelnos-shop-bbbbbbbbbbbb', 'kind' => 'app', 'status' => 'running', 'details' => ['managed' => 'true', 'backup' => 'tar']],
     ]]])->save();
 
     rollbackDeploy($machine, ROLLBACK_OLD, [], now()->subDay());
     $second = rollbackDeploy($machine, ROLLBACK_NEW, $snapshot ? [
-        ['service' => 'docker:old', 'name' => 'serveros-shop-aaaaaaaaaaaa', 'snapshot' => '1760000000-predeploy', 'bytes' => 2048],
+        ['service' => 'docker:old', 'name' => 'athelnos-shop-aaaaaaaaaaaa', 'snapshot' => '1760000000-predeploy', 'bytes' => 2048],
     ] : [], now()->subHour());
     BackupRunner::recordPreDeploy($second);
 
@@ -100,7 +100,7 @@ test('a deploy’s snapshots show in the backups history once', function () {
 
     $row = Backup::query()->sole();
     expect($row)->trigger->toBe('pre-deploy')->service->toBe('docker:old')->snapshot->toBe('1760000000-predeploy')
-        ->service_name->toBe('serveros-shop-aaaaaaaaaaaa')->bytes->toBe(2048)->state->toBe('succeeded');
+        ->service_name->toBe('athelnos-shop-aaaaaaaaaaaa')->bytes->toBe(2048)->state->toBe('succeeded');
 });
 
 test('the versions list says which is live and which can take their data back', function () {
@@ -147,15 +147,15 @@ test('a finished rollback makes the old version live, and its restore can be und
     BackupRunner::recordRollback($job);
 
     expect(AppReleases::live($machine->fresh())['shop'])->toBe('aaaaaaaaaaaa')
-        ->and(Backup::query()->where('trigger', 'pre-restore')->sole())->snapshot->toBe('1760009999-prerestore')->service_name->toBe('serveros-shop-aaaaaaaaaaaa');
+        ->and(Backup::query()->where('trigger', 'pre-restore')->sole())->snapshot->toBe('1760009999-prerestore')->service_name->toBe('athelnos-shop-aaaaaaaaaaaa');
 });
 
 test('pre-deploy snapshots are kept apart from backups when working out what can be restored', function () {
     [, $machine] = rollbackSetup();
-    $backup = $machine->backups()->create(['service' => 'docker:old', 'service_name' => 'serveros-shop-aaaaaaaaaaaa', 'trigger' => 'manual', 'state' => 'succeeded']);
+    $backup = $machine->backups()->create(['service' => 'docker:old', 'service_name' => 'athelnos-shop-aaaaaaaaaaaa', 'trigger' => 'manual', 'state' => 'succeeded']);
     $backup->forceFill(['snapshot' => 'manual-1'])->save();
     foreach (range(1, 4) as $i) {
-        $row = $machine->backups()->create(['service' => 'docker:old', 'service_name' => 'serveros-shop-aaaaaaaaaaaa', 'trigger' => 'pre-deploy', 'state' => 'succeeded']);
+        $row = $machine->backups()->create(['service' => 'docker:old', 'service_name' => 'athelnos-shop-aaaaaaaaaaaa', 'trigger' => 'pre-deploy', 'state' => 'succeeded']);
         $row->forceFill(['snapshot' => "pd-{$i}"])->save();
     }
 
@@ -184,8 +184,8 @@ test('AI apps roll back with the name typed back', function () {
 function withDatabase(Machine $machine): void
 {
     $inventory = $machine->inventory;
-    $inventory['services'][] = ['key' => 'docker:pg', 'name' => 'serveros-shopdb-postgres-1', 'kind' => 'database', 'ports' => [5433], 'details' => ['managed' => 'true', 'backup' => 'pg_dumpall']];
-    $inventory['services'][] = ['key' => 'docker:cache', 'name' => 'serveros-cache-redis-1', 'kind' => 'cache', 'ports' => [6379], 'details' => ['managed' => 'true', 'backup' => 'tar']];
+    $inventory['services'][] = ['key' => 'docker:pg', 'name' => 'athelnos-shopdb-postgres-1', 'kind' => 'database', 'ports' => [5433], 'details' => ['managed' => 'true', 'backup' => 'pg_dumpall']];
+    $inventory['services'][] = ['key' => 'docker:cache', 'name' => 'athelnos-cache-redis-1', 'kind' => 'cache', 'ports' => [6379], 'details' => ['managed' => 'true', 'backup' => 'tar']];
     $machine->forceFill(['inventory' => $inventory])->save();
 }
 
@@ -195,7 +195,7 @@ test('an app’s database is found from its settings', function () {
     $detect = fn (array $env) => AppDatabase::detect($machine, $env)['key'] ?? null;
 
     expect($detect(['DATABASE_URL' => 'postgres://shop:secret@127.0.0.1:5433/shop']))->toBe('docker:pg')
-        ->and($detect(['DB_CONNECTION' => 'pgsql', 'DB_HOST' => 'serveros-shopdb-postgres-1']))->toBe('docker:pg')
+        ->and($detect(['DB_CONNECTION' => 'pgsql', 'DB_HOST' => 'athelnos-shopdb-postgres-1']))->toBe('docker:pg')
         ->and($detect(['PGHOST' => 'host.docker.internal', 'PGPORT' => '5433']))->toBe('docker:pg')
         ->and($detect(['DATABASE_URL' => 'postgres://db.example.com:5432/shop']))->toBeNull()
         ->and($detect(['REDIS_URL' => 'redis://127.0.0.1:6379']))->toBeNull();
@@ -215,7 +215,7 @@ test('deploys snapshot the app’s database too, unless it’s set to none', fun
     $queue->deploy($machine->fresh(), $workspace->owner, $job);
     expect(rollbackCommands()[1]['snapshot_also'])->toBe([]);
 
-    $this->actingAs($workspace->owner)->putJson($settings, ['database' => 'container:serveros-shopdb-postgres-1'])->assertOk();
+    $this->actingAs($workspace->owner)->putJson($settings, ['database' => 'container:athelnos-shopdb-postgres-1'])->assertOk();
     $queue->deploy($machine->fresh(), $workspace->owner, ['type' => 'deploy', 'service' => 'shop', 'commit' => 'e']);
     expect(rollbackCommands()[2]['snapshot_also'])->toBe(['docker:pg']);
 
@@ -229,8 +229,8 @@ test('rolling back with data puts the database back too', function () {
     [$workspace, $machine] = rollbackSetup(snapshot: false);
     withDatabase($machine);
     $third = rollbackDeploy($machine, 'cccccccccccc3333333333333333333333333333', [
-        ['service' => 'docker:new', 'name' => 'serveros-shop-bbbbbbbbbbbb', 'snapshot' => 'app-snap', 'bytes' => 10],
-        ['service' => 'docker:pg', 'name' => 'serveros-shopdb-postgres-1', 'snapshot' => 'db-snap', 'bytes' => 99],
+        ['service' => 'docker:new', 'name' => 'athelnos-shop-bbbbbbbbbbbb', 'snapshot' => 'app-snap', 'bytes' => 10],
+        ['service' => 'docker:pg', 'name' => 'athelnos-shopdb-postgres-1', 'snapshot' => 'db-snap', 'bytes' => 99],
     ], now());
     $third->forceFill(['command' => ['job' => [...$third->command['job'], 'snapshot_also' => ['docker:pg']]]])->save();
     BackupRunner::recordPreDeploy($third->fresh()->load('machine'));
@@ -276,11 +276,11 @@ test('a Compose app rolls back by deploying the earlier version again', function
 });
 
 test('an app redeployed beside itself is still recognised by its container', function () {
-    expect(AppReleases::parse('serveros-shop-aaaaaaaaaaaa-b'))->toBe(['app' => 'shop', 'commit' => 'aaaaaaaaaaaa', 'copy' => 1])
-        ->and(AppReleases::parse('/serveros-my-shop-aaaaaaaaaaaa'))->toBe(['app' => 'my-shop', 'commit' => 'aaaaaaaaaaaa', 'copy' => 1])
-        ->and(AppReleases::parse('serveros-shop-aaaaaaaaaaaa-c'))->toBeNull();
+    expect(AppReleases::parse('athelnos-shop-aaaaaaaaaaaa-b'))->toBe(['app' => 'shop', 'commit' => 'aaaaaaaaaaaa', 'copy' => 1])
+        ->and(AppReleases::parse('/athelnos-my-shop-aaaaaaaaaaaa'))->toBe(['app' => 'my-shop', 'commit' => 'aaaaaaaaaaaa', 'copy' => 1])
+        ->and(AppReleases::parse('athelnos-shop-aaaaaaaaaaaa-c'))->toBeNull();
 
     [, $machine] = rollbackSetup();
-    expect(AppVersionController::lastDeploy($machine, 'serveros-shop-bbbbbbbbbbbb-b')?->service)->toBe('shop')
+    expect(AppVersionController::lastDeploy($machine, 'athelnos-shop-bbbbbbbbbbbb-b')?->service)->toBe('shop')
         ->and(Placement::containers($machine, 'shop'))->not->toBeEmpty();
 });

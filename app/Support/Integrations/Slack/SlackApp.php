@@ -9,13 +9,13 @@ namespace App\Support\Integrations\Slack;
  */
 final class SlackApp
 {
-    /** What the bot token may do: post and edit its own messages, take /serveros, and list channels to pick from. */
+    /** What the bot token may do: post and edit its own messages, take /athelnos, and list channels to pick from. */
     public const array SCOPES = ['chat:write', 'commands', 'channels:read', 'groups:read'];
 
     /** Only to link Slack people to members by their email; without them people link with a one-time link instead. */
     public const array EMAIL_SCOPES = ['users:read', 'users:read.email'];
 
-    public const string COMMAND = '/serveros';
+    public const string COMMAND = '/athelnos';
 
     public static function configured(): bool
     {
@@ -71,12 +71,12 @@ final class SlackApp
     {
         return [
             'display_information' => [
-                'name' => 'ServerOS',
-                'description' => 'Alerts, deploys and /serveros for your machines.',
+                'name' => 'AthelnOS',
+                'description' => 'Alerts, deploys and /athelnos for your machines.',
                 'background_color' => '#02030e',
             ],
             'features' => [
-                'bot_user' => ['display_name' => 'ServerOS', 'always_online' => false],
+                'bot_user' => ['display_name' => 'AthelnOS', 'always_online' => false],
                 'slash_commands' => [[
                     'command' => self::COMMAND,
                     'url' => self::commandsUrl(),

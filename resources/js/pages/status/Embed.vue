@@ -116,7 +116,7 @@ function postHeight(): void {
     if (!root.value || window.parent === window) return;
     window.parent.postMessage(
         {
-            type: 'serveros:status-height',
+            type: 'athelnos:status-height',
             height: Math.ceil(root.value.getBoundingClientRect().height),
         },
         '*',
@@ -228,7 +228,7 @@ onBeforeUnmount(() => {
                         $t('Status page')
                     }}</a>
                     <a :href="poweredByUrl" target="_blank" rel="noopener">{{
-                        $t('ServerOS')
+                        $t('AthelnOS')
                     }}</a>
                 </span>
             </footer>

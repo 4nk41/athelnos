@@ -80,7 +80,7 @@ class TailnetController extends Controller
             ->when($request->filled('integration'), fn ($query) => $query->where('integration_id', $request->integer('integration')))
             ->with(['integration', 'machine'])->latest('id')->first();
         if ($device === null) {
-            return response()->json(['error' => __(':name isn’t on a tailnet ServerOS knows about.', ['name' => $machine->name])], 404);
+            return response()->json(['error' => __(':name isn’t on a tailnet AthelnOS knows about.', ['name' => $machine->name])], 404);
         }
 
         try {
@@ -128,7 +128,7 @@ class TailnetController extends Controller
         $data = $request->validate([
             'tags' => ['present', 'array', 'max:10'],
             'tags.*' => ['string', 'distinct', 'regex:'.TailscaleProvider::TAG_PATTERN],
-        ], ['tags.*.regex' => __('Each tag starts with tag: and has only letters, numbers and dashes, like tag:serveros.')]);
+        ], ['tags.*.regex' => __('Each tag starts with tag: and has only letters, numbers and dashes, like tag:athelnos.')]);
         $tags = array_values(array_unique(array_map('trim', $data['tags'])));
         if (($integration->meta['oauth'] ?? false) && $tags === []) {
             throw ValidationException::withMessages(['tags' => __('Keys made by an OAuth client need at least one tag.')]);

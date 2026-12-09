@@ -2,9 +2,9 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "serveroshq/panel",
     "type": "project",
-    "description": "ServerOS: one panel for the servers you already own. The open source panel.",
+    "description": "AthelnOS: one panel for the servers you already own. The open source panel.",
     "keywords": [
-        "serveros",
+        "athelnos",
         "server",
         "panel",
         "vps",

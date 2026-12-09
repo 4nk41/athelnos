@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 
 beforeEach(function () {
-    config()->set('serveros.agents', true);
+    config()->set('athelnos.agents', true);
     config()->set('mcp.groups', [AgentTools::class]);
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
@@ -24,7 +24,7 @@ beforeEach(function () {
     $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
     openssl_pkey_export($key, $pem);
     config()->set('services.github_app', [
-        'id' => '12345', 'slug' => 'serveros', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh',
+        'id' => '12345', 'slug' => 'athelnos', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh',
         'private_key' => base64_encode($pem),
     ]);
     Http::fake([
@@ -82,7 +82,7 @@ test('agent tools are listed only while Agents is on, and by what the connection
     $viewed = collect(mcpRequest($workspace, mcpKey($workspace, $viewer), 'tools/list')->json('result.tools'))->pluck('name');
     expect($viewed->all())->toEqualCanonicalizing(AGENT_TOOLS_READ);
 
-    config()->set('serveros.agents', false);
+    config()->set('athelnos.agents', false);
     expect(mcpRequest($workspace, $key, 'tools/list')->json('result.tools'))->toBe([]);
 });
 
@@ -130,8 +130,8 @@ test('start_agents works on an open pull request: agents start from its branch',
     expect($result['error'])->toBeFalse()
         ->and($result['data']['task'])->toMatchArray(['repo' => 'acme/shop', 'branch' => 'feature/coupons', 'pullRequest' => 'https://github.com/acme/shop/pull/12']);
     $env = DaemonJob::query()->first()->command['job']['env'];
-    expect($env['SERVEROS_AGENT_BRANCH'])->toBe('feature/coupons')
-        ->and($env['SERVEROS_AGENT_PROMPT'])->toContain('https://github.com/acme/shop/pull/12')->toContain('Review this and fix what you find.');
+    expect($env['ATHELNOS_AGENT_BRANCH'])->toBe('feature/coupons')
+        ->and($env['ATHELNOS_AGENT_PROMPT'])->toContain('https://github.com/acme/shop/pull/12')->toContain('Review this and fix what you find.');
 
     expect(mcpCall($workspace, $key, 'start_agents', ['prompt' => 'x', 'pull_request' => 'acme/shop#13'])['text'])->toContain('comes from a fork')
         ->and(mcpCall($workspace, $key, 'start_agents', ['prompt' => 'x', 'pull_request' => '14', 'repo' => 'acme/shop'])['text'])->toContain('is closed')

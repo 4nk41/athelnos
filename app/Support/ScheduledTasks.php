@@ -42,7 +42,7 @@ final class ScheduledTasks
                 'nextRun' => self::time($task['next_run'] ?? null),
                 'lastRun' => self::time($task['last_run'] ?? null),
                 'service' => $service === null ? null : ['key' => (string) $service['key'], 'name' => ServiceLabels::display($machine, $service)],
-                'ours' => str_contains($task['command'], 'serverosd') || str_contains((string) ($task['source'] ?? ''), 'serveros'),
+                'ours' => str_contains($task['command'], 'athelnosd') || str_contains((string) ($task['source'] ?? ''), 'athelnos'),
             ];
         }
 

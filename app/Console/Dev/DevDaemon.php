@@ -29,7 +29,7 @@ class DevDaemon extends Command
         }
 
         $built = file_exists(public_path('releases/daemon/stable/VERSION'))
-            && is_executable(storage_path('app/private/gateway/serveros-gateway'));
+            && is_executable(storage_path('app/private/gateway/athelnos-gateway'));
 
         if ($built && ! $this->option('rebuild')) {
             $this->components->info('Using the existing local daemon release. Pass --rebuild to build it again.');
@@ -50,7 +50,7 @@ class DevDaemon extends Command
     {
         $source = getenv('HOME').'/Library/Application Support/Herd/config/valet/CA/LaravelValetCASelfSigned.pem';
         if (! is_readable($source)) {
-            throw new RuntimeException("Herd's CA was not found at {$source}. Is Herd installed and serving serveros.test over HTTPS?");
+            throw new RuntimeException("Herd's CA was not found at {$source}. Is Herd installed and serving athelnos.test over HTTPS?");
         }
 
         $target = base_path('docker/test-node/herd-ca.pem');

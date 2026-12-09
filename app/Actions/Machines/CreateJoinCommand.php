@@ -130,9 +130,9 @@ final class CreateJoinCommand
         // then trusts it, for the script and (through it) the daemon.
         $hash = hash('sha256', $ca);
 
-        return 'curl -fsSLk -o serveros-panel-ca.crt '.escapeshellarg(rtrim($panel, '/').'/panel-ca.crt')
-            .' && echo '.escapeshellarg($hash.'  serveros-panel-ca.crt').' | sha256sum -c'
-            .' && curl -fsSL --cacert serveros-panel-ca.crt '.$installer.' | sudo bash -s -- '.$args.' --panel-ca-sha256='.$hash
-            .' && rm -f serveros-panel-ca.crt';
+        return 'curl -fsSLk -o athelnos-panel-ca.crt '.escapeshellarg(rtrim($panel, '/').'/panel-ca.crt')
+            .' && echo '.escapeshellarg($hash.'  athelnos-panel-ca.crt').' | sha256sum -c'
+            .' && curl -fsSL --cacert athelnos-panel-ca.crt '.$installer.' | sudo bash -s -- '.$args.' --panel-ca-sha256='.$hash
+            .' && rm -f athelnos-panel-ca.crt';
     }
 }

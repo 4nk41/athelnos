@@ -19,7 +19,7 @@ beforeEach(function () {
 function installMcp(string $method, array $params = [], string $ip = '198.51.100.7'): TestResponse
 {
     return test()->withServerVariables(['REMOTE_ADDR' => $ip])
-        ->postJson('https://serveros.test/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => $method, 'params' => $params]);
+        ->postJson('https://athelnos.test/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => $method, 'params' => $params]);
 }
 
 /**
@@ -41,7 +41,7 @@ function installTool(string $name, array $arguments = []): array
 function fakeInstallNetwork(array $dns = [], array $ports = [], array $up = ['status' => 200, 'error' => null]): void
 {
     app()->instance(InstallChecks::class, new InstallChecks(
-        resolver: fn (string $host) => $dns[$host] ?? (str_starts_with($host, 'serveros-check-') ? ($dns['*.'.substr($host, strpos($host, '.') + 1)] ?? []) : []),
+        resolver: fn (string $host) => $dns[$host] ?? (str_starts_with($host, 'athelnos-check-') ? ($dns['*.'.substr($host, strpos($host, '.') + 1)] ?? []) : []),
         connector: fn (string $address, int $port) => $ports[$port] ?? 'open',
         fetcher: fn (string $domain, string $address) => $up,
     ));
@@ -58,7 +58,7 @@ $goodReport = <<<'TXT'
     root=yes
     sudo=yes
     systemd=yes
-    dir=/opt/serveros
+    dir=/opt/athelnos
     installed=no
     port_80=free
     port_443=free
@@ -70,7 +70,7 @@ $goodReport = <<<'TXT'
 test('it introduces itself with instructions, six tools and an install prompt', function () {
     installMcp('initialize', ['protocolVersion' => '2025-06-18'])
         ->assertOk()
-        ->assertJsonPath('result.serverInfo.name', 'serveros')
+        ->assertJsonPath('result.serverInfo.name', 'athelnos')
         ->assertJsonPath('result.protocolVersion', '2025-06-18')
         ->assertJsonPath('result.capabilities.prompts.listChanged', false);
 
@@ -99,16 +99,16 @@ test('the plan asks where first, then what a server install needs', function () 
         ->and($plan['steps'][3]['run'])->toBe("ssh -t root@203.0.113.10 'curl -fsSL https://raw.githubusercontent.com/serveroshq/panel/main/docker/self-hosted/install.sh | sudo bash -s -- --domain=panel.example.com --email=me@example.com --version=1.9.0'")
         ->and($plan['steps'][3]['confirm_first'])->toContain('only after they say yes')
         ->and(array_column($plan['steps'], 'tool'))->toBe(['check_dns', 'check_ports', 'check_panel'])
-        ->and($plan['afterwards']['upgrade'])->toBe("ssh root@203.0.113.10 'sudo serveros-panel upgrade'");
+        ->and($plan['afterwards']['upgrade'])->toBe("ssh root@203.0.113.10 'sudo athelnos-panel upgrade'");
 });
 
 test('a local install needs no questions past where', function () {
     $plan = installTool('plan_install', ['target' => 'local']);
 
     expect($plan['ready'])->toBeTrue()
-        ->and($plan['answers']['domain'])->toBe('serveros.localhost')
+        ->and($plan['answers']['domain'])->toBe('athelnos.localhost')
         ->and($plan['steps'][1]['run'])->toBe('curl -fsSL https://raw.githubusercontent.com/serveroshq/panel/main/docker/self-hosted/install.sh | bash -s -- --local --version=1.9.0')
-        ->and($plan['steps'][2]['tell_the_person'])->toContain('https://serveros.localhost');
+        ->and($plan['steps'][2]['tell_the_person'])->toContain('https://athelnos.localhost');
 });
 
 test('behind a tunnel it asks for the gateway name and keeps the token out of the chat', function () {
@@ -198,9 +198,9 @@ test('network checks are limited per address', function () {
 });
 
 test('it isn’t there on self-hosted panels, and answers POST only', function () {
-    config()->set('serveros.edition', 'self-hosted');
+    config()->set('athelnos.edition', 'self-hosted');
     expect(installMcp('initialize')->status())->toBeIn([404, 503]);
 
-    config()->set('serveros.edition', 'cloud');
-    test()->getJson('https://serveros.test/mcp')->assertStatus(405);
+    config()->set('athelnos.edition', 'cloud');
+    test()->getJson('https://athelnos.test/mcp')->assertStatus(405);
 });

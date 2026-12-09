@@ -10,10 +10,10 @@ return [
     'web' => true,
     'port_editable' => true,
     'health' => '/',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM oven/bun:1
 WORKDIR /app
 COPY . .

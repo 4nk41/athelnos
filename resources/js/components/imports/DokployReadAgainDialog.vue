@@ -90,11 +90,11 @@ function submit(): void {
                         {{
                             api
                                 ? $t(
-                                      'ServerOS reads :address again, so what you changed in Dokploy shows here. It doesn’t keep the key, so it needs one again.',
+                                      'AthelnOS reads :address again, so what you changed in Dokploy shows here. It doesn’t keep the key, so it needs one again.',
                                       { address: summary.label },
                                   )
                                 : $t(
-                                      'ServerOS reads a new export of the project, so what you changed in Dokploy shows here.',
+                                      'AthelnOS reads a new export of the project, so what you changed in Dokploy shows here.',
                                   )
                         }}
                     </DialogDescription>
@@ -113,7 +113,7 @@ function submit(): void {
                     />
                     <span class="text-[12px]/4 text-(--ds-text-muted)">{{
                         $t(
-                            'In Dokploy, go to Settings, Profile, API keys and make one as an owner or admin. ServerOS only reads with it.',
+                            'In Dokploy, go to Settings, Profile, API keys and make one as an owner or admin. AthelnOS only reads with it.',
                         )
                     }}</span>
                     <span

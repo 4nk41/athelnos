@@ -87,7 +87,7 @@ class BackupDestination extends Model
             'type' => 'sftp',
             'host' => $this->machine?->ip_address,
             'port' => 22,
-            'user' => 'serveros-backups',
+            'user' => 'athelnos-backups',
             'private_key' => $this->private_key,
             'host_key' => $this->host_key,
         ];

@@ -20,7 +20,7 @@ test('a key is sent as it is when it is one line, and as its type and body when 
 });
 
 test('removing access whose stored key has a second line sends the machine one line', function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -33,7 +33,7 @@ test('removing access whose stored key has a second line sends the machine one l
     $access = new MachineSshAccess;
     $access->forceFill([
         'workspace_id' => $workspace->id, 'machine_id' => $machine->id, 'user_id' => $workspace->owner_id,
-        'email' => $workspace->owner->email, 'name' => $workspace->owner->name, 'external' => false, 'login' => 'serveros',
+        'email' => $workspace->owner->email, 'name' => $workspace->owner->name, 'external' => false, 'login' => 'athelnos',
         'public_key' => ONE_LINE_KEY." a\nssh-ed25519 AAAAsecond planted", 'key_type' => $parsed['type'], 'fingerprint' => $parsed['fingerprint'], 'key_comment' => null,
         'state' => MachineSshAccess::ACTIVE,
     ])->save();
@@ -41,5 +41,5 @@ test('removing access whose stored key has a second line sends the machine one l
     $this->actingAs($workspace->owner)->delete($workspace->url()."/machines/{$machine->id}/access/{$access->id}")->assertRedirect();
 
     expect(DaemonJob::query()->where('kind', 'ssh_key')->sole()->command['job'])
-        ->toMatchArray(['user' => 'serveros', 'action' => 'remove', 'public_key' => ONE_LINE_KEY]);
+        ->toMatchArray(['user' => 'athelnos', 'action' => 'remove', 'public_key' => ONE_LINE_KEY]);
 });

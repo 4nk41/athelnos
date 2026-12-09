@@ -23,7 +23,7 @@ const LABELS = {
   [MAINTAINER]: { color: 'd4a72c', description: 'Changes a path only a maintainer signs off.' },
   [TRUSTED]: { color: '0969da', description: 'The author is a trusted contributor.' },
 };
-// Maintainers, by GitHub user id (ids survive renames): liamdevss, HarryServerOS, subwayserveros.
+// Maintainers, by GitHub user id (ids survive renames): liamdevss, HarryAthelnOS, subwayathelnos.
 const MAINTAINER_IDS = new Set([213730082, 310306208, 232139384]);
 
 /** The entries of a list file: one per line, # starts a comment. */

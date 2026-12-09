@@ -6,13 +6,13 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
 test -f public/releases/daemon/stable/VERSION || { echo 'Run docker/daemon-local/build.sh first.' >&2; exit 1; }
-test -x storage/app/private/gateway/serveros-gateway || { echo 'Local gateway binary is missing.' >&2; exit 1; }
+test -x storage/app/private/gateway/athelnos-gateway || { echo 'Local gateway binary is missing.' >&2; exit 1; }
 
 if [ ! -f storage/app/private/daemon-ca.crt ]; then
   php artisan daemon:ca init
 fi
 if [ ! -f storage/app/private/gateway/gateway.crt ]; then
-  php artisan daemon:ca issue-server --host=gateway.serveros.test --out=storage/app/private/gateway
+  php artisan daemon:ca issue-server --host=gateway.athelnos.test --out=storage/app/private/gateway
 fi
 
 php -r '
@@ -23,10 +23,10 @@ php -r '
   $secret = $found[1] ?? bin2hex(random_bytes(32));
   foreach ([
     "DAEMON_GATEWAY_SECRET" => $secret,
-    "DAEMON_GATEWAY_HOST" => "gateway.serveros.test:8443",
-    "DAEMON_PANEL_URL" => "https://serveros.test",
-    "DAEMON_INSTALL_URL" => "https://serveros.test/install.sh",
-    "DAEMON_RELEASES_URL" => "https://serveros.test/releases/daemon",
+    "DAEMON_GATEWAY_HOST" => "gateway.athelnos.test:8443",
+    "DAEMON_PANEL_URL" => "https://athelnos.test",
+    "DAEMON_INSTALL_URL" => "https://athelnos.test/install.sh",
+    "DAEMON_RELEASES_URL" => "https://athelnos.test/releases/daemon",
     "DAEMON_INSTALL_READY" => "true",
     "DAEMON_COMMANDS_ENABLED" => "true",
     "DAEMON_GATEWAY_INTERNAL_URL" => "http://127.0.0.1:8090",
@@ -41,7 +41,7 @@ php -r '
   }
   file_put_contents($path, $body);
   $gateway = "storage/app/private/gateway/local.env";
-  file_put_contents($gateway, "GATEWAY_LISTEN=0.0.0.0:8443\nGATEWAY_INTERNAL=0.0.0.0:8090\nGATEWAY_CA=/certs/ca.crt\nGATEWAY_CERT=/certs/gateway.crt\nGATEWAY_KEY=/certs/gateway.key\nGATEWAY_PANEL_URL=https://serveros.test\nGATEWAY_PANEL_CA=/tmp/herd-ca.pem\nGATEWAY_SECRET=$secret\n");
+  file_put_contents($gateway, "GATEWAY_LISTEN=0.0.0.0:8443\nGATEWAY_INTERNAL=0.0.0.0:8090\nGATEWAY_CA=/certs/ca.crt\nGATEWAY_CERT=/certs/gateway.crt\nGATEWAY_KEY=/certs/gateway.key\nGATEWAY_PANEL_URL=https://athelnos.test\nGATEWAY_PANEL_CA=/tmp/herd-ca.pem\nGATEWAY_SECRET=$secret\n");
   chmod($gateway, 0600);
 ' 
 

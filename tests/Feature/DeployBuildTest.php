@@ -41,7 +41,7 @@ function lastSentDeploy(): array
     return json_decode($request->body(), true)['command']['job'];
 }
 
-test('a repository with nothing ServerOS knows builds with Railpack, with a working address and a forgiving health check', function () {
+test('a repository with nothing AthelnOS knows builds with Railpack, with a working address and a forgiving health check', function () {
     [$workspace, $machine, $url] = buildMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -57,7 +57,7 @@ test('a repository with nothing ServerOS knows builds with Railpack, with a work
         'repo' => 'https://github.com/acme/shop',
         'commit' => str_repeat('c', 40),
         'port' => 3000,
-        'network' => 'serveros',
+        'network' => 'athelnos',
         'domains' => ['shop.203-0-113-7.sslip.io'],
         'health' => ['path' => '/', 'expected_status' => 0, 'timeout_secs' => 10, 'retries' => 5, 'start_period_secs' => 60, 'interval_secs' => 3],
     ])->and($job)->not->toHaveKey('dockerfile')
@@ -112,7 +112,7 @@ test('a framework’s known health route still has to answer 200, with time to b
     ])->assertAccepted();
 
     expect(lastSentDeploy()['health'])->toMatchArray(['path' => '/up', 'expected_status' => 200, 'start_period_secs' => 60])
-        ->and(lastSentDeploy()['dockerfile'])->toBe('.serveros/Dockerfile');
+        ->and(lastSentDeploy()['dockerfile'])->toBe('.athelnos/Dockerfile');
 });
 
 test('an older daemon gets the deploy it always did, and is told to update for what’s new', function () {
@@ -137,7 +137,7 @@ test('two apps on one machine can’t share a domain, and a Compose file with no
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'deploy', 'service' => 'shop', 'state' => 'succeeded',
         'command' => ['job' => ['type' => 'deploy', 'service' => 'shop', 'repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('a', 40), 'domains' => ['shop.example.com']]],
     ]);
-    $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:abc', 'name' => 'serveros-shop-aaaaaaaaaaaa', 'status' => 'running', 'details' => []]]]])->save();
+    $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:abc', 'name' => 'athelnos-shop-aaaaaaaaaaaa', 'status' => 'running', 'details' => []]]]])->save();
 
     $this->actingAs($workspace->owner)->postJson($url, ['template' => 'custom-dockerfile', 'service' => 'other', 'repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('d', 40), 'domain' => 'shop.example.com'])
         ->assertUnprocessable()->assertJsonValidationErrors(['domain' => 'already shop’s domain']);

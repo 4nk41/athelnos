@@ -112,8 +112,8 @@ class AppDeployController extends Controller
         $noCache = (bool) ($data['no_cache'] ?? false);
         if ($noCache && (! DaemonJobQueue::canDeployBuild($machine) || ! in_array($settings->method, [BuildSettings::RAILPACK, BuildSettings::DOCKERFILE, BuildSettings::TEMPLATE], true))) {
             throw ValidationException::withMessages(['no_cache' => DaemonJobQueue::canDeployBuild($machine)
-                ? 'Only an app ServerOS builds can be built from scratch.'
-                : $machine->name.'’s daemon is too old to build from scratch. It updates itself, or run “sudo serverosd update” on the server.']);
+                ? 'Only an app AthelnOS builds can be built from scratch.'
+                : $machine->name.'’s daemon is too old to build from scratch. It updates itself, or run “sudo athelnosd update” on the server.']);
         }
 
         $repo = (string) ($spec['repo'] ?? '');
@@ -254,7 +254,7 @@ class AppDeployController extends Controller
         abort_unless($machine->workspace_id === $workspace->id, 404);
         Gate::authorize('manageMachines', $workspace);
 
-        return AppDeploys::spec($machine, $service) ?? abort(404, 'This app wasn’t deployed by ServerOS.');
+        return AppDeploys::spec($machine, $service) ?? abort(404, 'This app wasn’t deployed by AthelnOS.');
     }
 
     /**

@@ -173,7 +173,7 @@ test('moving makes the projects and deploys each ready service next to Dokploy, 
         ->and($moves['postgres:pg_shop']['project'])->toBe($project->uid);
 
     // The preview doesn't count the import's own new apps as taken.
-    $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:1', 'name' => 'serveros-storefront-1', 'details' => ['compose_project' => 'serveros-storefront']]]]])->save();
+    $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:1', 'name' => 'athelnos-storefront-1', 'details' => ['compose_project' => 'athelnos-storefront']]]]])->save();
     $row = collect(Imports::preview($import->fresh())['rows'])->firstWhere('key', 'application:app_store');
     expect($row['target'])->toBe('storefront')
         ->and(array_column($row['notes'], 'text'))->not->toContain('Named storefront-2, since that name is taken.');
@@ -406,7 +406,7 @@ test('a service tried again never takes the name another service of the import m
     expect($items['postgres:pg1']->service)->toBe('db')->and($items['postgres:pg2']->service)->toBe('db-2');
 
     // The first fails, the second moves; the failed one is still on the machine while it's taken off.
-    $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:old', 'name' => 'db', 'details' => ['compose_project' => 'serveros-db']]]]])->save();
+    $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:old', 'name' => 'db', 'details' => ['compose_project' => 'athelnos-db']]]]])->save();
     $first = DaemonJob::query()->findOrFail($items['postgres:pg1']->daemon_job_id);
     $first->forceFill(['state' => 'failed', 'finished_at' => now()])->save();
     Imports::jobFinished($first);
@@ -466,7 +466,7 @@ test('a move that stops before anything goes out says why on the import, until t
     $machine->forceFill(['last_seen_at' => now()->subMinutes(5)])->save();
     Queue::pushed(MoveImport::class)->sole()->handle(app(DokployMove::class));
 
-    $offline = 'old-box is offline, so it can’t take work right now. Check the machine is on and the ServerOS daemon is running.';
+    $offline = 'old-box is offline, so it can’t take work right now. Check the machine is on and the AthelnOS daemon is running.';
     expect(Project::query()->count())->toBe(0)
         ->and(Imports::present($import->fresh()))->toMatchArray(['status' => Import::READY, 'error' => $offline, 'errorField' => Import::MOVE_FAILED]);
     $this->get($workspace->url()."/imports/{$import->id}")->assertOk()
@@ -531,8 +531,8 @@ test('a move’s deploy cancelled and retried from its job page is settled from 
     $web->forceFill(['state' => 'succeeded', 'finished_at' => now()])->save();
     Imports::jobFinished($web);
     $machine->forceFill(['inventory' => ['services' => [
-        ['key' => 'docker:web1', 'name' => 'serveros-web-1', 'details' => ['compose_project' => 'serveros-web']],
-        ['key' => 'docker:store1', 'name' => 'serveros-storefront-1', 'details' => ['compose_project' => 'serveros-storefront']],
+        ['key' => 'docker:web1', 'name' => 'athelnos-web-1', 'details' => ['compose_project' => 'athelnos-web']],
+        ['key' => 'docker:store1', 'name' => 'athelnos-storefront-1', 'details' => ['compose_project' => 'athelnos-storefront']],
     ]]])->save();
     ImportItem::query()->whereIn('id', $items->pluck('id'))->update(['updated_at' => now()->subMinutes(20)]);
 
@@ -564,7 +564,7 @@ test('a move’s retry cancelled moments ago isn’t taken off until its time is
     $retry = DaemonJob::query()->findOrFail($id);
     $retry->forceFill(['state' => 'cancelled', 'finished_at' => now(), 'error' => ['phase' => 'panel', 'stopped' => true, 'message' => DaemonJob::STOPPED_WAITING]])->save();
     $machine->forceFill(['inventory' => ['services' => [
-        ['key' => 'docker:store1', 'name' => 'serveros-storefront-1', 'details' => ['compose_project' => 'serveros-storefront']],
+        ['key' => 'docker:store1', 'name' => 'athelnos-storefront-1', 'details' => ['compose_project' => 'athelnos-storefront']],
     ]]])->save();
     ImportItem::query()->whereKey($item->id)->update(['updated_at' => now()->subMinutes(20)]);
 
@@ -599,7 +599,7 @@ test('a deploy whose worker stopped before noting it is settled from it, and try
     // web's failed, and is on the machine; storefront's is still going; shop-db's moved.
     $web->forceFill(['state' => 'failed', 'finished_at' => now(), 'error' => ['message' => 'health check failed']])->save();
     $db->forceFill(['state' => 'succeeded', 'finished_at' => now()])->save();
-    $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:web1', 'name' => 'serveros-web-1', 'details' => ['compose_project' => 'serveros-web']]]]])->save();
+    $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:web1', 'name' => 'athelnos-web-1', 'details' => ['compose_project' => 'athelnos-web']]]]])->save();
 
     $this->artisan('imports:tidy')->assertSuccessful();
 
@@ -711,7 +711,7 @@ test('a service stuck moving isn’t settled from someone’s own deploy of a se
         'command' => ['job' => ['type' => 'deploy', 'service' => 'web']], 'state' => 'failed', 'finished_at' => now(),
         'error' => ['message' => 'health check failed'], 'created_at' => now()->subMinutes(10),
     ]);
-    $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:web1', 'name' => 'serveros-web-1', 'details' => ['compose_project' => 'serveros-web']]]]])->save();
+    $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:web1', 'name' => 'athelnos-web-1', 'details' => ['compose_project' => 'athelnos-web']]]]])->save();
 
     $this->artisan('imports:tidy')->assertSuccessful();
 
@@ -785,7 +785,7 @@ test('a Compose app that keeps files in its Compose folder waits, since every de
 
     $row = collect(Imports::preview($import)['rows'])->firstWhere('key', 'compose:cmp_edge');
     expect($row['state'])->toBe('input')
-        ->and($row['notes'][0])->toBe(['tone' => 'input', 'text' => "Its Compose file keeps files in {$paths}, in the folder ServerOS empties on every deploy. Give it a named volume in Dokploy, then read it again."]);
+        ->and($row['notes'][0])->toBe(['tone' => 'input', 'text' => "Its Compose file keeps files in {$paths}, in the folder AthelnOS empties on every deploy. Give it a named volume in Dokploy, then read it again."]);
 
     $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/move")->assertSessionHasNoErrors();
     expect(collect(movedDeploys())->pluck('service')->all())->toBe(['shop-db', 'storefront', 'web'])
@@ -831,7 +831,7 @@ test('a Compose app that can control the machine isn’t deployed, and says to c
 
 test('a Compose app with volumes and folders of its own moves, and says they start empty', function () {
     [$workspace, $machine] = moveMachine();
-    // The daemon runs it from /var/lib/serveros/apps/edge/compose: ../files and ../../edge/… are edge's own, and last.
+    // The daemon runs it from /var/lib/athelnos/apps/edge/compose: ../files and ../../edge/… are edge's own, and last.
     $file = "services:\n  db:\n    image: postgres:16\n    volumes:\n      - pg:/var/lib/postgresql/data\n      - ../files/conf:/etc/conf\n      - type: bind\n        source: ../../edge/uploads\n        target: /srv/uploads\n      - /tmp/scratch\nvolumes:\n  pg:\n    driver: local\n";
     $import = withCompose(movableImport($workspace, $machine), $file);
 
@@ -1077,7 +1077,7 @@ test('a database on an image that isn’t its engine’s official one waits, nam
 
     $row = collect(Imports::preview($import)['rows'])->firstWhere('key', "{$kind}:pg_shop");
     expect($row['state'])->toBe('input')
-        ->and($row['notes'][0])->toBe(['tone' => 'input', 'text' => "It runs {$image}, not the official {$engine} image ServerOS uses, so its data might not load here. Move it yourself, or use the official image in Dokploy and read it again."]);
+        ->and($row['notes'][0])->toBe(['tone' => 'input', 'text' => "It runs {$image}, not the official {$engine} image AthelnOS uses, so its data might not load here. Move it yourself, or use the official image in Dokploy and read it again."]);
 
     $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/move")->assertSessionHasNoErrors();
     expect(collect(movedDeploys())->pluck('service')->all())->not->toContain('shop-db')

@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# ServerOS daemon installer, as this panel serves it at /install.sh, with
+# AthelnOS daemon installer, as this panel serves it at /install.sh, with
 # its own addresses filled in (App\Http\Controllers\DaemonInstallScriptController).
 #
-#   curl -fsSL __SERVEROS_INSTALL_URL__ | sudo bash -s -- --token=ENROL_TOKEN
+#   curl -fsSL __ATHELNOS_INSTALL_URL__ | sudo bash -s -- --token=ENROL_TOKEN
 #
 # This script is short on purpose. Read it. It:
 #   1. checks this is Linux with systemd, root, and a supported CPU
-#   2. downloads the serverosd binary for this machine and verifies its
+#   2. downloads the athelnosd binary for this machine and verifies its
 #      checksum and, when this panel has a release key, its signature
-#   3. installs it to /usr/local/bin/serverosd
-#   4. runs `serverosd enrol`, which does the rest and prints each step
+#   3. installs it to /usr/local/bin/athelnosd
+#   4. runs `athelnosd enrol`, which does the rest and prints each step
 #
 # On a panel with its own certificate (like on a home network), the command
 # from the panel adds --panel-ca-sha256: the panel's CA has to match it, and
 # is then the only one trusted for the panel, here and by the daemon.
 #
 # It does not touch any service, package, firewall rule, or file outside
-# /usr/local/bin, /etc/serveros, /var/lib/serveros, /var/log/serveros and
-# the serverosd systemd unit. Remove everything with `serverosd uninstall`.
+# /usr/local/bin, /etc/athelnos, /var/lib/athelnos, /var/log/athelnos and
+# the athelnosd systemd unit. Remove everything with `athelnosd uninstall`.
 #
 # What the daemon can and can't do, and what leaves your server:
 # https://github.com/serveroshq/daemon
@@ -25,13 +25,13 @@
 set -euo pipefail
 
 INSTALLER_VERSION="1"
-PANEL="${SERVEROS_PANEL:-__SERVEROS_PANEL_URL__}"
-RELEASES="${SERVEROS_RELEASES:-__SERVEROS_RELEASES_URL__}"
-RELEASE_KEY="__SERVEROS_RELEASE_PUBKEY__"
-VERSION="${SERVEROS_VERSION:-latest}"
+PANEL="${ATHELNOS_PANEL:-__ATHELNOS_PANEL_URL__}"
+RELEASES="${ATHELNOS_RELEASES:-__ATHELNOS_RELEASES_URL__}"
+RELEASE_KEY="__ATHELNOS_RELEASE_PUBKEY__"
+VERSION="${ATHELNOS_VERSION:-latest}"
 TOKEN=""
 PANEL_CA_SHA256=""
-BIN=/usr/local/bin/serverosd
+BIN=/usr/local/bin/athelnosd
 
 for arg in "$@"; do
   case "$arg" in
@@ -49,7 +49,7 @@ done
 say()  { printf '  %s\n' "$*"; }
 fail() { printf '\nerror: %s\n' "$*" >&2; exit 1; }
 
-echo "ServerOS daemon installer (v$INSTALLER_VERSION)"
+echo "AthelnOS daemon installer (v$INSTALLER_VERSION)"
 echo
 
 [ "$(id -u)" -eq 0 ] || fail "run this as root (sudo). The daemon manages services, so it installs as root."
@@ -64,8 +64,8 @@ case "$(uname -m)" in
   *) fail "unsupported CPU architecture $(uname -m); amd64 and arm64 are supported." ;;
 esac
 
-if [ -x "$BIN" ] && [ -f /etc/serveros/daemon.toml ]; then
-  fail "ServerOS is already installed on this machine ($("$BIN" version 2>/dev/null || echo unknown)). Run 'serverosd disconnect --yes' first to enrol it again."
+if [ -x "$BIN" ] && [ -f /etc/athelnos/daemon.toml ]; then
+  fail "AthelnOS is already installed on this machine ($("$BIN" version 2>/dev/null || echo unknown)). Run 'athelnosd disconnect --yes' first to enrol it again."
 fi
 
 command -v curl >/dev/null || fail "curl is required; install it and re-run."
@@ -75,7 +75,7 @@ if [ "$VERSION" = "latest" ]; then
   [ -n "$VERSION" ] || fail "could not read the latest version from $RELEASES (check outbound HTTPS on port 443)."
 fi
 
-ASSET="serverosd-${VERSION}-linux-${ARCH}"
+ASSET="athelnosd-${VERSION}-linux-${ARCH}"
 URL="$RELEASES/${VERSION}/${ASSET}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -162,7 +162,7 @@ PY
   else
     fail "checking the release signature needs OpenSSL 3 or python3, and this machine has neither. Install python3 and re-run."
   fi
-  [ -n "$SIGNED" ] || fail "signature check failed for $ASSET. The download is tampered with, or not a ServerOS release; nothing was installed."
+  [ -n "$SIGNED" ] || fail "signature check failed for $ASSET. The download is tampered with, or not a AthelnOS release; nothing was installed."
   say "signature verified"
 else
   say "signature not checked (this panel has no release key set)"

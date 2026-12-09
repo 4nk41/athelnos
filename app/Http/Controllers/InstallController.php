@@ -71,7 +71,7 @@ class InstallController extends Controller
             'current' => $current,
             'progress' => $progress,
             'docker' => Installer::docker(),
-            'codeCommand' => Installer::docker() ? 'serveros-panel setup-code' : 'php artisan install:code',
+            'codeCommand' => Installer::docker() ? 'athelnos-panel setup-code' : 'php artisan install:code',
             'guideUrl' => DocsUrl::page('guides', 'self-hosting'),
             ...match ($step) {
                 'check' => ['checks' => $checks->run()],
@@ -578,7 +578,7 @@ class InstallController extends Controller
             'url' => $url,
             'suggested' => in_array($url, ['', 'http://localhost', 'http://localhost:8000'], true) ? $visiting : $url,
             'editable' => $this->addressEditable(),
-            'tunnel' => config('serveros.tunnel') === 'cloudflare',
+            'tunnel' => config('athelnos.tunnel') === 'cloudflare',
         ];
     }
 
@@ -596,7 +596,7 @@ class InstallController extends Controller
             'username' => $saved ? ($smtp['username'] ?? null) : null,
             'hasPassword' => $saved && filled($smtp['password'] ?? null),
             'fromAddress' => $saved ? config('mail.from.address') : null,
-            'fromName' => config('mail.from.name') ?: 'ServerOS',
+            'fromName' => config('mail.from.name') ?: 'AthelnOS',
         ];
     }
 

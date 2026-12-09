@@ -283,7 +283,7 @@ final class WorkspaceIntegrations
             'setup' => $setup,
             'ability' => self::MACHINES,
             ...($setup === null && Edition::selfHosted() ? ['hint' => [
-                'text' => self::t('Whoever runs this ServerOS install can set up the GitHub App first.'),
+                'text' => self::t('Whoever runs this AthelnOS install can set up the GitHub App first.'),
                 'href' => null,
                 'label' => null,
             ]] : []),

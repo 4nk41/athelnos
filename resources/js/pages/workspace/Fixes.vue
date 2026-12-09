@@ -741,7 +741,7 @@ const field =
                                 {{ $t('Agent') }}
                             </dt>
                             <dd class="text-(--ds-text-secondary)">
-                                ServerOS<span v-if="selected.model">
+                                AthelnOS<span v-if="selected.model">
                                     ·
                                     <code class="font-ui-mono text-[12.5px]">{{
                                         selected.model
@@ -1056,7 +1056,7 @@ const field =
                             :title="
                                 allowance.ownKey
                                     ? $t('On your own AI key')
-                                    : $t('On ServerOS’s AI')
+                                    : $t('On AthelnOS’s AI')
                             "
                         >
                             <span

@@ -130,7 +130,7 @@ const statusLabel: Record<string, string> = {
                     >
                         {{
                             $t(
-                                'ServerOS reads your Dokploy projects and shows what each one becomes here. Nothing moves and nothing on your machines changes yet.',
+                                'AthelnOS reads your Dokploy projects and shows what each one becomes here. Nothing moves and nothing on your machines changes yet.',
                             )
                         }}
                     </DialogDescription>
@@ -206,7 +206,7 @@ const statusLabel: Record<string, string> = {
                         />
                         <span class="text-[12px]/4 text-(--ds-text-muted)">{{
                             $t(
-                                'In Dokploy, go to Settings, Profile, API keys and make one as an owner or admin. ServerOS only reads with it.',
+                                'In Dokploy, go to Settings, Profile, API keys and make one as an owner or admin. AthelnOS only reads with it.',
                             )
                         }}</span>
                         <span

@@ -21,8 +21,8 @@ abstract class TestCase extends BaseTestCase
 
         LogStore::flush();
 
-        $install = sys_get_temp_dir().'/serveros-install-'.getmypid().'-'.bin2hex(random_bytes(6));
-        config(['serveros.install.path' => $install]);
+        $install = sys_get_temp_dir().'/athelnos-install-'.getmypid().'-'.bin2hex(random_bytes(6));
+        config(['athelnos.install.path' => $install]);
         $this->beforeApplicationDestroyed(fn () => File::deleteDirectory($install));
 
         $this->app->instance(MailExchangers::class, new class extends MailExchangers

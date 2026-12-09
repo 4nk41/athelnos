@@ -52,6 +52,6 @@ class TrustCloudflare
      */
     private static function throughTunnel(string $from): bool
     {
-        return config('serveros.tunnel') === 'cloudflare' && $from !== '' && IpUtils::checkIp($from, self::TUNNEL_RANGES);
+        return config('athelnos.tunnel') === 'cloudflare' && $from !== '' && IpUtils::checkIp($from, self::TUNNEL_RANGES);
     }
 }

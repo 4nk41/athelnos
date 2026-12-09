@@ -21,9 +21,9 @@ use Illuminate\Support\Str;
 #[Fillable(['domain'])]
 class WorkspaceEmailDomain extends Model
 {
-    public const string RECORD_PREFIX = '_serveros-verify';
+    public const string RECORD_PREFIX = '_athelnos-verify';
 
-    public const string VALUE_PREFIX = 'serveros-domain-verification=';
+    public const string VALUE_PREFIX = 'athelnos-domain-verification=';
 
     protected function casts(): array
     {

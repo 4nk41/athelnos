@@ -10,10 +10,10 @@ return [
     'web' => true,
     'port_editable' => true,
     'health' => '/',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM node:22-alpine
 WORKDIR /app
 COPY package*.json ./

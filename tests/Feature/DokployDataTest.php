@@ -27,7 +27,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 /**
  * A machine running Dokploy's Postgres, MySQL and Redis containers, and an
- * import whose databases have moved next to them, into ServerOS containers
+ * import whose databases have moved next to them, into AthelnOS containers
  * the machine reports.
  *
  * @return array{0: Workspace, 1: Machine, 2: Import}
@@ -52,9 +52,9 @@ function dokployCopyImport(bool $managed = false, bool $copy = true): array
             ['key' => 'docker:pg0', 'name' => 'shop-db-k2j8x1.1.old999', 'manager' => 'docker', 'status' => 'exited', 'details' => []],
             ['key' => 'docker:pg1', 'name' => 'shop-db-k2j8x1.1.abc123', 'manager' => 'docker', 'status' => 'running', 'details' => $managed ? ['managed' => 'true'] : []],
             ['key' => 'docker:my1', 'name' => 'blog-db-q9w8e7.1.def456', 'manager' => 'docker', 'details' => []],
-            // The moved copies, as ServerOS runs them.
-            ['key' => 'docker:aaaaaaaaaaaa', 'name' => 'serveros-shop-db-1a2b3c4', 'manager' => 'docker', 'status' => 'running', 'details' => ['managed' => 'true']],
-            ['key' => 'docker:bbbbbbbbbbbb', 'name' => 'serveros-blog-db-5d6e7f8', 'manager' => 'docker', 'status' => 'running', 'details' => ['managed' => 'true']],
+            // The moved copies, as AthelnOS runs them.
+            ['key' => 'docker:aaaaaaaaaaaa', 'name' => 'athelnos-shop-db-1a2b3c4', 'manager' => 'docker', 'status' => 'running', 'details' => ['managed' => 'true']],
+            ['key' => 'docker:bbbbbbbbbbbb', 'name' => 'athelnos-blog-db-5d6e7f8', 'manager' => 'docker', 'status' => 'running', 'details' => ['managed' => 'true']],
         ]],
     ])->save();
 
@@ -134,20 +134,20 @@ test('Copy data is off unless switched on: its route, API endpoint, MCP tool and
     expect(collect(mcpRequest($workspace, $key, 'tools/list')->json('result.tools'))->pluck('name'))->toContain('copy_import_data');
 });
 
-test('copying adopts Dokploy’s database container, copies into the ServerOS one the machine reports, checks the rows and lets go after', function () {
+test('copying adopts Dokploy’s database container, copies into the AthelnOS one the machine reports, checks the rows and lets go after', function () {
     [$workspace, $machine, $import] = dokployCopyImport();
     $owner = $workspace->owner;
 
     $this->actingAs($owner)->post($workspace->url()."/imports/{$import->id}/data")->assertSessionHasNoErrors();
 
-    // Dokploy's containers aren't ServerOS's yet: they're adopted first, which changes nothing about them.
+    // Dokploy's containers aren't AthelnOS's yet: they're adopted first, which changes nothing about them.
     expect(collect(dokployCopyJobsSent())->map(fn ($j) => [$j['type'], $j['service']])->all())->toBe([['adopt', 'docker:pg1'], ['adopt', 'docker:my1']]);
     $moves = Imports::moves($import);
     expect($moves['postgres:pg']['data']['state'])->toBe('adopting')
         ->and($moves['redis:rd']['data'])->toMatchArray(['state' => 'skipped', 'note' => 'Redis starts empty: it’s a cache. Copy it yourself if it holds more.'])
         ->and($moves['mariadb:gone']['data'])->toMatchArray(['state' => 'failed', 'note' => 'Dokploy’s old-db isn’t running on old-box, so there’s nothing to copy from.']);
 
-    // Once adopted, the copy runs in Dokploy's container, with both logins as settings, and the ServerOS container it must reach.
+    // Once adopted, the copy runs in Dokploy's container, with both logins as settings, and the AthelnOS container it must reach.
     finishCopyJob(copyJobOf('postgres:pg'), 'succeeded');
     $exec = collect(dokployCopyJobsSent())->last();
     expect($exec)->toMatchArray(['type' => 'service_exec', 'service' => 'docker:pg1', 'timeout_secs' => 3600])
@@ -159,7 +159,7 @@ test('copying adopts Dokploy’s database container, copies into the ServerOS on
         ->and($exec['command'])->toContain('pg_dump')->not->toContain('pg-secret')
         ->and(Imports::moves($import)['postgres:pg']['data']['state'])->toBe('copying');
 
-    finishCopyJob(copyJobOf('postgres:pg'), 'succeeded', ['exit_code' => 0], ['$ sh', 'serveros-copy other analytics', 'serveros-copy other logs', 'serveros-copy rows 3']);
+    finishCopyJob(copyJobOf('postgres:pg'), 'succeeded', ['exit_code' => 0], ['$ sh', 'athelnos-copy other analytics', 'athelnos-copy other logs', 'athelnos-copy rows 3']);
     $note = 'Rows match in 3 tables. Counts are from the dump: Dokploy keeps taking writes. Not copied: analytics, logs, also on Dokploy’s server. Move them yourself if apps use them.';
     expect(Imports::moves($import)['postgres:pg']['data'])->toMatchArray(['state' => 'copied', 'note' => $note])
         ->and(ActivityLine::sentence(Activity::query()->where('action', 'import.data')->sole()))->toContain("copied the data of shop-db from Dokploy ({$note})")
@@ -173,8 +173,8 @@ test('copying adopts Dokploy’s database container, copies into the ServerOS on
 
     // A copy whose rows don't match fails, saying which, and lets go too.
     finishCopyJob(copyJobOf('mysql:my'), 'succeeded');
-    finishCopyJob(copyJobOf('mysql:my'), 'succeeded', ['exit_code' => 3], ['serveros-copy other analytics', 'The row counts differ. In Dokploy’s dump:', 'posts 2', 'In ServerOS:', 'posts 1']);
-    expect(Imports::moves($import)['mysql:my']['data'])->toMatchArray(['state' => 'failed', 'note' => "The row counts differ. In Dokploy’s dump:\nposts 2\nIn ServerOS:\nposts 1\nServerOS’s blog-db may now be empty or hold only part of the data. Copy the data again."])
+    finishCopyJob(copyJobOf('mysql:my'), 'succeeded', ['exit_code' => 3], ['athelnos-copy other analytics', 'The row counts differ. In Dokploy’s dump:', 'posts 2', 'In AthelnOS:', 'posts 1']);
+    expect(Imports::moves($import)['mysql:my']['data'])->toMatchArray(['state' => 'failed', 'note' => "The row counts differ. In Dokploy’s dump:\nposts 2\nIn AthelnOS:\nposts 1\nAthelnOS’s blog-db may now be empty or hold only part of the data. Copy the data again."])
         ->and(collect(dokployCopyJobsSent())->last())->toBe(['type' => 'unadopt', 'service' => 'docker:my1']);
 
     expect(ActivityLine::sentence(Activity::query()->where('action', 'import.copy')->sole()))->toContain("{$owner->name} started copying the databases’ data from https://dokploy.example.com");
@@ -189,18 +189,18 @@ test('a copy’s note says its counts are the dump’s, and how far MySQL’s an
 
     expect(ImportItem::query()->where('key', $key)->sole())->data_state->toBe('copied')->data_note->toBe($note);
 })->with([
-    'Postgres' => ['postgres:pg', 'serveros-copy rows 4', 'Rows match in 4 tables. Counts are from the dump: Dokploy keeps taking writes.'],
-    'MySQL' => ['mysql:my', 'serveros-copy rows 4', 'Rows match in 4 tables. Counts are from the dump: Dokploy keeps taking writes. Only InnoDB tables are dumped at a single moment.'],
-    'MariaDB' => ['mariadb:gone', 'serveros-copy rows 1', 'Rows match in 1 table. Counts are from the dump: Dokploy keeps taking writes. Only InnoDB tables are dumped at a single moment.'],
-    'MongoDB' => ['mongo:mg', 'serveros-copy rows 2', 'Documents match in 2 collections. Counts are from the dump: Dokploy keeps taking writes. Each collection is dumped at its own moment.'],
+    'Postgres' => ['postgres:pg', 'athelnos-copy rows 4', 'Rows match in 4 tables. Counts are from the dump: Dokploy keeps taking writes.'],
+    'MySQL' => ['mysql:my', 'athelnos-copy rows 4', 'Rows match in 4 tables. Counts are from the dump: Dokploy keeps taking writes. Only InnoDB tables are dumped at a single moment.'],
+    'MariaDB' => ['mariadb:gone', 'athelnos-copy rows 1', 'Rows match in 1 table. Counts are from the dump: Dokploy keeps taking writes. Only InnoDB tables are dumped at a single moment.'],
+    'MongoDB' => ['mongo:mg', 'athelnos-copy rows 2', 'Documents match in 2 collections. Counts are from the dump: Dokploy keeps taking writes. Each collection is dumped at its own moment.'],
 ]);
 
-test('a container ServerOS already managed copies straight away, isn’t let go of after, and copying again replaces the data', function () {
+test('a container AthelnOS already managed copies straight away, isn’t let go of after, and copying again replaces the data', function () {
     [$workspace, , $import] = dokployCopyImport(managed: true);
 
     $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/data");
     expect(collect(dokployCopyJobsSent())->map(fn ($j) => [$j['type'], $j['service']])->all())->toBe([['service_exec', 'docker:pg1'], ['adopt', 'docker:my1']]);
-    finishCopyJob(copyJobOf('postgres:pg'), 'succeeded', ['exit_code' => 0], ['serveros-copy rows 1']);
+    finishCopyJob(copyJobOf('postgres:pg'), 'succeeded', ['exit_code' => 0], ['athelnos-copy rows 1']);
     expect(Imports::moves($import)['postgres:pg']['data']['note'])->toBe('Rows match in 1 table. Counts are from the dump: Dokploy keeps taking writes.')
         ->and(collect(dokployCopyJobsSent())->pluck('type')->all())->not->toContain('unadopt');
 
@@ -210,7 +210,7 @@ test('a container ServerOS already managed copies straight away, isn’t let go 
     expect(collect(dokployCopyJobsSent())->map(fn ($j) => [$j['type'], $j['service']])->all())->toBe([['service_exec', 'docker:pg1']]);
 });
 
-test('nothing is copied into a ServerOS copy the machine doesn’t report running, and the port is its latest deploy’s', function () {
+test('nothing is copied into a AthelnOS copy the machine doesn’t report running, and the port is its latest deploy’s', function () {
     [$workspace, $machine, $import] = dokployCopyImport(managed: true);
     $inventory = $machine->inventory;
     // Stopped, then gone.
@@ -220,8 +220,8 @@ test('nothing is copied into a ServerOS copy the machine doesn’t report runnin
 
     $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/data");
     finishCopyJob(copyJobOf('mysql:my'), 'succeeded');
-    expect(Imports::moves($import)['postgres:pg']['data'])->toMatchArray(['state' => 'failed', 'note' => 'ServerOS’s shop-db isn’t running on old-box. Start it, then copy the data again.'])
-        ->and(Imports::moves($import)['mysql:my']['data'])->toMatchArray(['state' => 'failed', 'note' => 'ServerOS’s blog-db isn’t running on old-box. Start it, then copy the data again.'])
+    expect(Imports::moves($import)['postgres:pg']['data'])->toMatchArray(['state' => 'failed', 'note' => 'AthelnOS’s shop-db isn’t running on old-box. Start it, then copy the data again.'])
+        ->and(Imports::moves($import)['mysql:my']['data'])->toMatchArray(['state' => 'failed', 'note' => 'AthelnOS’s blog-db isn’t running on old-box. Start it, then copy the data again.'])
         ->and(collect(dokployCopyJobsSent())->pluck('type')->all())->not->toContain('service_exec');
 
     // Running again, on the port it was deployed with since.
@@ -233,18 +233,18 @@ test('nothing is copied into a ServerOS copy the machine doesn’t report runnin
     expect(collect(dokployCopyJobsSent())->where('type', 'service_exec')->last()['env'])->toMatchArray(['TARGET_PORT' => '5544', 'TARGET_ID' => 'aaaaaaaaaaaa']);
 });
 
-test('a database whose apps serve from ServerOS with a domain isn’t copied over', function () {
+test('a database whose apps serve from AthelnOS with a domain isn’t copied over', function () {
     [$workspace, $machine, $import] = dokployCopyImport(managed: true);
     DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner_id, 'kind' => 'deploy', 'service' => 'web',
         'state' => 'succeeded', 'finished_at' => now(), 'created_at' => now()->addMinute(), 'command' => ['job' => ['type' => 'deploy', 'service' => 'web', 'port' => 3000, 'domains' => ['shop.example.com']]]]);
 
     $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/data")
         ->assertSessionHasErrors(['import' => 'No copy started. Each database’s row says why.']);
-    expect(Imports::moves($import)['postgres:pg']['data'])->toMatchArray(['state' => 'skipped', 'note' => 'Not copied: web serve from ServerOS with a domain, so ServerOS’s copy may hold newer data than Dokploy’s. Copying would replace it.'])
+    expect(Imports::moves($import)['postgres:pg']['data'])->toMatchArray(['state' => 'skipped', 'note' => 'Not copied: web serve from AthelnOS with a domain, so AthelnOS’s copy may hold newer data than Dokploy’s. Copying would replace it.'])
         ->and(dokployCopyJobsSent())->toBe([]);
 });
 
-test('a database an app of another project uses isn’t copied over once that app serves from ServerOS with a domain', function () {
+test('a database an app of another project uses isn’t copied over once that app serves from AthelnOS with a domain', function () {
     [$workspace, $machine, $import] = dokployCopyImport(managed: true);
     // Moving pointed "storefront" at shop-db, since its env names it; "docs" names no database.
     $store = DokploySnapshot::make([[
@@ -261,14 +261,14 @@ test('a database an app of another project uses isn’t copied over once that ap
     $other = Project::query()->forceCreate(['workspace_id' => $workspace->id, 'uid' => Str::lower(Str::random(12)), 'name' => 'Store']);
     foreach (['application:store' => 'storefront', 'application:docs' => 'docs'] as $key => $service) {
         ImportItem::query()->forceCreate(['import_id' => $import->id, 'key' => $key, 'project_id' => $other->id, 'service' => $service, 'state' => ImportItem::DONE]);
-        // Both serve from ServerOS with a domain now.
+        // Both serve from AthelnOS with a domain now.
         DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner_id, 'kind' => 'deploy', 'service' => $service,
             'state' => 'succeeded', 'finished_at' => now(), 'created_at' => now()->addMinute(), 'command' => ['job' => ['type' => 'deploy', 'service' => $service, 'port' => 3000, 'domains' => ["{$service}.example.com"]]]]);
     }
 
     app(DokployData::class)->start($import->fresh(), $workspace->owner);
 
-    expect(Imports::moves($import)['postgres:pg']['data'])->toMatchArray(['state' => 'skipped', 'note' => 'Not copied: storefront serve from ServerOS with a domain, so ServerOS’s copy may hold newer data than Dokploy’s. Copying would replace it.'])
+    expect(Imports::moves($import)['postgres:pg']['data'])->toMatchArray(['state' => 'skipped', 'note' => 'Not copied: storefront serve from AthelnOS with a domain, so AthelnOS’s copy may hold newer data than Dokploy’s. Copying would replace it.'])
         // MySQL's isn't named by either app, so it copies.
         ->and(collect(dokployCopyJobsSent())->pluck('service')->all())->toBe(['docker:my1']);
 });
@@ -277,7 +277,7 @@ test('an older daemon is told to update before copying, and a copy already claim
     [$workspace, $machine, $import] = dokployCopyImport();
     $machine->forceFill(['daemon_version' => '0.1.1-pre.30'])->save();
     $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/data")
-        ->assertSessionHasErrors(['import' => 'old-box’s daemon is too old to copy data. It updates itself, or run “sudo serverosd update” on the machine.']);
+        ->assertSessionHasErrors(['import' => 'old-box’s daemon is too old to copy data. It updates itself, or run “sudo athelnosd update” on the machine.']);
     expect(dokployCopyJobsSent())->toBe([]);
 
     $machine->forceFill(['daemon_version' => '0.1.1-pre.53'])->save();
@@ -338,7 +338,7 @@ test('a request that ends right after a copy’s job is sent leaves the item tra
         ->and(ImportItem::query()->where('key', 'postgres:pg')->sole())->data_state->toBe('copying')->data_job_id->toBe($copy)->data_adopted->toBe('docker:pg1');
 
     // The copy finished without word reaching the panel: imports:tidy settles it and lets go of Dokploy's container.
-    DaemonJob::query()->findOrFail($copy)->forceFill(['state' => 'succeeded', 'finished_at' => now(), 'result' => ['exit_code' => 0], 'log' => ['serveros-copy rows 2']])->save();
+    DaemonJob::query()->findOrFail($copy)->forceFill(['state' => 'succeeded', 'finished_at' => now(), 'result' => ['exit_code' => 0], 'log' => ['athelnos-copy rows 2']])->save();
     ImportItem::query()->where('key', 'postgres:pg')->update(['updated_at' => now()->subMinutes(20)]);
     $this->artisan('imports:tidy')->assertSuccessful();
     expect(Imports::moves($import)['postgres:pg']['data']['state'])->toBe('copied')
@@ -368,7 +368,7 @@ test('a copy’s job goes to the machine only once the item links it, and one th
     expect(Imports::moves($import)['postgres:pg']['data'])->toMatchArray(['state' => 'failed', 'note' => 'Daemon commands are not configured on this panel.']);
 });
 
-test('a copy whose adopt finishes once an app that uses the database serves from ServerOS with a domain isn’t run, and Dokploy’s container is let go of', function () {
+test('a copy whose adopt finishes once an app that uses the database serves from AthelnOS with a domain isn’t run, and Dokploy’s container is let go of', function () {
     [$workspace, $machine, $import] = dokployCopyImport();
     app(DokployData::class)->start($import, $workspace->owner);
     $adopt = copyJobOf('postgres:pg');
@@ -378,7 +378,7 @@ test('a copy whose adopt finishes once an app that uses the database serves from
 
     finishCopyJob($adopt, 'succeeded');
 
-    expect(Imports::moves($import)['postgres:pg']['data'])->toMatchArray(['state' => 'skipped', 'note' => 'Not copied: web serve from ServerOS with a domain, so ServerOS’s copy may hold newer data than Dokploy’s. Copying would replace it.'])
+    expect(Imports::moves($import)['postgres:pg']['data'])->toMatchArray(['state' => 'skipped', 'note' => 'Not copied: web serve from AthelnOS with a domain, so AthelnOS’s copy may hold newer data than Dokploy’s. Copying would replace it.'])
         ->and(collect(dokployCopyJobsSent())->pluck('type')->all())->not->toContain('service_exec')
         ->and(collect(dokployCopyJobsSent())->last())->toBe(['type' => 'unadopt', 'service' => 'docker:pg1']);
 });
@@ -402,7 +402,7 @@ test('an app isn’t deployed with a domain while a database it may use is copyi
         ->and($queue->queue(Machine::factory()->for($workspace)->create(['uid' => (string) Str::uuid(), 'last_seen_at' => now()]), $workspace->owner, 'deploy', ['type' => 'deploy', 'service' => 'web', 'port' => 3000, 'domains' => ['shop.example.com']], 'web')->state)->toBe('queued');
 
     // Once the copy has finished, so does it with a domain.
-    finishCopyJob(copyJobOf('postgres:pg'), 'succeeded', ['exit_code' => 0], ['serveros-copy rows 1']);
+    finishCopyJob(copyJobOf('postgres:pg'), 'succeeded', ['exit_code' => 0], ['athelnos-copy rows 1']);
     finishCopyJob(copyJobOf('mysql:my'), 'failed');
     expect($deploy('web', ['shop.example.com'])->state)->toBe('queued');
 });
@@ -524,7 +524,7 @@ test('a copy doesn’t start once its adopt is over on a machine moved to anothe
     expect($moves['postgres:pg']['data'])->toMatchArray(['state' => 'failed', 'note' => $moved])
         ->and($moves['mysql:my']['data'])->toMatchArray(['state' => 'failed', 'note' => $moved])
         ->and(collect(dokployCopyJobsSent())->pluck('type')->all())->not->toContain('service_exec')
-        // Letting go only undoes ServerOS's own adopt.
+        // Letting go only undoes AthelnOS's own adopt.
         ->and(collect(dokployCopyJobsSent())->where('type', 'unadopt')->pluck('service')->all())->toBe(['docker:pg1', 'docker:my1']);
 });
 
@@ -565,7 +565,7 @@ test('a copy stuck adopting or copying is settled from its job, or failed once i
         'kind' => 'service_exec', 'service' => 'docker:pg1', 'state' => $state, 'result' => $result, 'log' => $log, 'created_at' => $at ?? now(), 'updated_at' => $at ?? now(), 'command' => ['timeout_secs' => 3660, 'job' => ['type' => 'service_exec']]]);
     // Postgres's copy finished without word reaching it; MySQL's adopt never went out; MariaDB's copy is still running;
     // Redis's (as if it had one) is said to run on a machine that's said nothing for longer than it may take.
-    ImportItem::query()->where('key', 'postgres:pg')->update(['data_state' => 'copying', 'data_adopted' => 'docker:pg1', 'data_job_id' => $job('succeeded', ['exit_code' => 0], ['serveros-copy rows 2'])->id]);
+    ImportItem::query()->where('key', 'postgres:pg')->update(['data_state' => 'copying', 'data_adopted' => 'docker:pg1', 'data_job_id' => $job('succeeded', ['exit_code' => 0], ['athelnos-copy rows 2'])->id]);
     ImportItem::query()->where('key', 'mysql:my')->update(['data_state' => 'adopting', 'data_job_id' => null]);
     ImportItem::query()->where('key', 'mariadb:gone')->update(['data_state' => 'copying', 'data_job_id' => $job('running')->id]);
     ImportItem::query()->where('key', 'redis:rd')->update(['data_state' => 'copying', 'data_job_id' => $job('running', at: now()->subSeconds(3660 + 121))->id]);
@@ -577,7 +577,7 @@ test('a copy stuck adopting or copying is settled from its job, or failed once i
     expect($moves['postgres:pg']['data'])->toMatchArray(['state' => 'copied', 'note' => 'Rows match in 2 tables. Counts are from the dump: Dokploy keeps taking writes.'])
         ->and($moves['mysql:my']['data'])->toMatchArray(['state' => 'failed', 'note' => 'The copy didn’t start. Copy the data again.'])
         ->and($moves['mariadb:gone']['data']['state'])->toBe('copying')
-        ->and($moves['redis:rd']['data'])->toMatchArray(['state' => 'failed', 'note' => "old-box stopped reporting on the copy.\nServerOS’s cache may now be empty or hold only part of the data. Copy the data again."])
+        ->and($moves['redis:rd']['data'])->toMatchArray(['state' => 'failed', 'note' => "old-box stopped reporting on the copy.\nAthelnOS’s cache may now be empty or hold only part of the data. Copy the data again."])
         ->and(dokployCopyJobsSent())->toBe([['type' => 'unadopt', 'service' => 'docker:pg1']]);
 });
 
@@ -628,13 +628,13 @@ test('an unadopt that fails on the machine is asked again by imports:tidy, and o
     expect($unadopts())->toBe(2);
 });
 
-test('an import isn’t discarded while a copy is under way or ServerOS still holds a Dokploy container it adopted', function (string $state, ?string $adopted) {
+test('an import isn’t discarded while a copy is under way or AthelnOS still holds a Dokploy container it adopted', function (string $state, ?string $adopted) {
     [$workspace, $machine, $import] = dokployCopyImport();
     $url = $workspace->url()."/imports/{$import->id}";
     ImportItem::query()->where('key', 'postgres:pg')->update(['data_state' => $state, 'data_adopted' => $adopted]);
 
     $this->actingAs($workspace->owner)->delete($url)
-        ->assertSessionHasErrors(['import' => 'Wait until its data has copied and ServerOS has let go of Dokploy’s database containers, then discard it.']);
+        ->assertSessionHasErrors(['import' => 'Wait until its data has copied and AthelnOS has let go of Dokploy’s database containers, then discard it.']);
     expect(Import::query()->whereKey($import->id)->exists())->toBeTrue()
         ->and(ImportItem::query()->where('key', 'postgres:pg')->value('data_adopted'))->toBe($adopted);
 
@@ -679,23 +679,23 @@ test('how a copy stopped is said plainly', function (int $code, string $note) {
 
     expect(Imports::moves($import)['postgres:pg']['data'])->toMatchArray(['state' => 'failed', 'note' => $note]);
 })->with([
-    'not ServerOS’s container' => [4, 'Nothing changed: the database on shop-db’s port isn’t ServerOS’s shop-db, so ServerOS didn’t empty it. Check shop-db is running, then copy the data again.'],
+    'not AthelnOS’s container' => [4, 'Nothing changed: the database on shop-db’s port isn’t AthelnOS’s shop-db, so AthelnOS didn’t empty it. Check shop-db is running, then copy the data again.'],
     'an earlier copy still running' => [5, 'An earlier copy from Dokploy’s database is still running. Wait for it to finish, then copy the data again.'],
     'no timeout command' => [6, 'Nothing changed: Dokploy’s container has no timeout command that works, and without one nothing would stop the copy at its time limit.'],
-    'out of time' => [124, "The copy took longer than 60 minutes and stopped itself.\nServerOS’s shop-db may now be empty or hold only part of the data. Copy the data again."],
-    'stopped part way' => [1, "The copy stopped (exit code 1).\nServerOS’s shop-db may now be empty or hold only part of the data. Copy the data again."],
+    'out of time' => [124, "The copy took longer than 60 minutes and stopped itself.\nAthelnOS’s shop-db may now be empty or hold only part of the data. Copy the data again."],
+    'stopped part way' => [1, "The copy stopped (exit code 1).\nAthelnOS’s shop-db may now be empty or hold only part of the data. Copy the data again."],
 ]);
 
 test('a copy is copied only on an exit code of 0', function (array $result, string $note) {
     [$workspace, , $import] = dokployCopyImport(managed: true);
     app(DokployData::class)->start($import, $workspace->owner);
-    finishCopyJob(copyJobOf('postgres:pg'), 'succeeded', $result, ['serveros-copy rows 3']);
+    finishCopyJob(copyJobOf('postgres:pg'), 'succeeded', $result, ['athelnos-copy rows 3']);
 
     expect(Imports::moves($import)['postgres:pg']['data'])->toMatchArray(['state' => 'failed', 'note' => $note]);
 })->with([
-    'none' => [[], "The copy stopped without an exit code.\nServerOS’s shop-db may now be empty or hold only part of the data. Copy the data again."],
-    'null' => [['exit_code' => null], "The copy stopped without an exit code.\nServerOS’s shop-db may now be empty or hold only part of the data. Copy the data again."],
-    'a string' => [['exit_code' => '0'], "The copy stopped without an exit code.\nServerOS’s shop-db may now be empty or hold only part of the data. Copy the data again."],
+    'none' => [[], "The copy stopped without an exit code.\nAthelnOS’s shop-db may now be empty or hold only part of the data. Copy the data again."],
+    'null' => [['exit_code' => null], "The copy stopped without an exit code.\nAthelnOS’s shop-db may now be empty or hold only part of the data. Copy the data again."],
+    'a string' => [['exit_code' => '0'], "The copy stopped without an exit code.\nAthelnOS’s shop-db may now be empty or hold only part of the data. Copy the data again."],
 ]);
 
 test('a failed copy’s note keeps the errors, not the rows a client quotes', function () {
@@ -703,7 +703,7 @@ test('a failed copy’s note keeps the errors, not the rows a client quotes', fu
     app(DokployData::class)->start($import, $workspace->owner);
     // Clients stopping on a row they won't take, as psql 17 and the others print it.
     finishCopyJob(copyJobOf('postgres:pg'), 'succeeded', ['exit_code' => 1], [
-        'serveros-copy other analytics',
+        'athelnos-copy other analytics',
         'psql:<stdin>:4182: ERROR:  missing data for column "card"',
         "CONTEXT:  COPY users, line 3: \"3\tjane@example.com\t4111111111111111\"",
         'psql:<stdin>:4186: ERROR:  value too long for type character varying(5)',
@@ -727,7 +727,7 @@ test('a failed copy’s note keeps the errors, not the rows a client quotes', fu
         'ERROR 1062 (23000) at line 52: Duplicate entry \'…\' for key \'…\'',
         '2026-12-03T05:00:00.000+0000	Failed: shop.users: error restoring from archive: E11000 duplicate key error collection: shop.users index: email_1 dup key: { … }',
         'The copy stopped: the load ended with exit code 3.',
-        'ServerOS’s shop-db may now be empty or hold only part of the data. Copy the data again.',
+        'AthelnOS’s shop-db may now be empty or hold only part of the data. Copy the data again.',
     ]))->not->toContain('jane@example.com')->not->toContain('4111');
 });
 
@@ -739,7 +739,7 @@ test('a failed Postgres copy whose load rolled back says nothing changed, and My
     app(DokployData::class)->start($import, $workspace->owner);
     finishCopyJob(copyJobOf($key), 'succeeded', ['exit_code' => 1], [
         'psql:<stdin>:128: ERROR:  duplicate key value violates unique constraint "pg_largeobject_metadata_oid_index"',
-        'The load rolled back, so ServerOS’s copy is as it was.',
+        'The load rolled back, so AthelnOS’s copy is as it was.',
         'The copy stopped: the load ended with exit code 3.',
     ]);
 
@@ -749,9 +749,9 @@ test('a failed Postgres copy whose load rolled back says nothing changed, and My
         $tail,
     ])]);
 })->with([
-    'Postgres' => ['postgres:pg', 'Nothing changed in ServerOS’s shop-db: the load rolled back. Copy the data again.'],
+    'Postgres' => ['postgres:pg', 'Nothing changed in AthelnOS’s shop-db: the load rolled back. Copy the data again.'],
     // Only Postgres's load is one transaction: a line saying otherwise doesn't count for the others.
-    'MySQL' => ['mysql:my', 'ServerOS’s blog-db may now be empty or hold only part of the data. Copy the data again.'],
+    'MySQL' => ['mysql:my', 'AthelnOS’s blog-db may now be empty or hold only part of the data. Copy the data again.'],
 ]);
 
 test('a load that finds itself in another container says nothing changed', function (array $output) {
@@ -760,9 +760,9 @@ test('a load that finds itself in another container says nothing changed', funct
     finishCopyJob(copyJobOf('postgres:pg'), 'succeeded', ['exit_code' => 1], $output);
 
     expect(Imports::moves($import)['postgres:pg']['data']['note'])
-        ->toBe('Nothing changed: the database on shop-db’s port isn’t ServerOS’s shop-db, so ServerOS didn’t empty it. Check shop-db is running, then copy the data again.');
+        ->toBe('Nothing changed: the database on shop-db’s port isn’t AthelnOS’s shop-db, so AthelnOS didn’t empty it. Check shop-db is running, then copy the data again.');
 })->with([
-    'Postgres' => [['psql:<stdin>:3: ERROR:  This database isn’t in ServerOS’s container, so nothing changed.', 'CONTEXT:  PL/pgSQL function inline_code_block line 3 at RAISE', 'The copy stopped: the load ended with exit code 3.']],
+    'Postgres' => [['psql:<stdin>:3: ERROR:  This database isn’t in AthelnOS’s container, so nothing changed.', 'CONTEXT:  PL/pgSQL function inline_code_block line 3 at RAISE', 'The copy stopped: the load ended with exit code 3.']],
     'MySQL and MariaDB' => [['ERROR 1242 (21000) at line 1: Subquery returns more than 1 row', 'The copy stopped: the load ended with exit code 1.']],
 ]);
 
@@ -777,7 +777,7 @@ test('a cancelled copy counts as copying until its script has stopped itself, th
     $job->forceFill(['finished_at' => now(), 'result' => null] + $ended)->save();
     $data->jobFinished($job);
     expect(Imports::moves($import)['postgres:pg']['data'])->toMatchArray(['state' => 'copying',
-        'note' => 'ServerOS stopped waiting on the copy, but it may still be running in Dokploy’s container. It counts as copying until it has stopped itself, within 60 minutes.']);
+        'note' => 'AthelnOS stopped waiting on the copy, but it may still be running in Dokploy’s container. It counts as copying until it has stopped itself, within 60 minutes.']);
 
     // It isn't started again, and imports:tidy leaves it, while the script may still run.
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
@@ -793,7 +793,7 @@ test('a cancelled copy counts as copying until its script has stopped itself, th
     $machine->forceFill(['last_seen_at' => now()])->save();
     $this->artisan('imports:tidy')->assertSuccessful();
     expect(Imports::moves($import)['postgres:pg']['data']['state'])->toBe('failed')
-        ->and(Imports::moves($import)['postgres:pg']['data']['note'])->toEndWith("\nServerOS’s shop-db may now be empty or hold only part of the data. Copy the data again.");
+        ->and(Imports::moves($import)['postgres:pg']['data']['note'])->toEndWith("\nAthelnOS’s shop-db may now be empty or hold only part of the data. Copy the data again.");
     $data->start($import->fresh(), $workspace->owner);
     expect(collect(dokployCopyJobsSent())->where('type', 'service_exec')->pluck('service')->all())->toBe(['docker:pg1']);
 })->with([
@@ -847,7 +847,7 @@ test('a copy that fails before it runs isn’t taken as still running', function
     $data->jobFinished($job);
 
     expect(Imports::moves($import)['postgres:pg']['data'])->toMatchArray(['state' => 'failed',
-        'note' => "No such container: pg1\nServerOS’s shop-db may now be empty or hold only part of the data. Copy the data again."]);
+        'note' => "No such container: pg1\nAthelnOS’s shop-db may now be empty or hold only part of the data. Copy the data again."]);
 });
 
 test('a MySQL database whose name would break out of its quotes isn’t copied', function () {
@@ -863,7 +863,7 @@ test('a MySQL database whose name would break out of its quotes isn’t copied',
     $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/data");
     finishCopyJob(copyJobOf('mysql:my'), 'succeeded');
 
-    expect(Imports::moves($import)['mysql:my']['data'])->toMatchArray(['state' => 'failed', 'note' => 'ServerOS can’t copy a database whose name has a backtick in it.'])
+    expect(Imports::moves($import)['mysql:my']['data'])->toMatchArray(['state' => 'failed', 'note' => 'AthelnOS can’t copy a database whose name has a backtick in it.'])
         ->and(collect(dokployCopyJobsSent())->where('type', 'service_exec')->pluck('service')->all())->toBe([]);
 });
 
@@ -875,7 +875,7 @@ test('the copy scripts are valid shell, stream the dump and keep logins out of t
     unlink($file);
 
     expect($code)->toBe(0, implode("\n", $out))
-        ->and($script)->toContain('serveros-copy rows')->toContain('exit 3')->toContain('timeout -k 10')
+        ->and($script)->toContain('athelnos-copy rows')->toContain('exit 3')->toContain('timeout -k 10')
         ->and($script)->not->toContain('cmp ')->not->toContain('diff ')
         // Nothing waits on a process it started in the background: the database is the container's first process, which would reap it.
         ->and($script)->not->toMatch('/&\s*$/m')->not->toContain('kill ')
@@ -966,7 +966,7 @@ function postgresDump(bool $complete = true): string
     return $complete ? $dump : rtrim(substr($dump, 0, (int) strpos($dump, "3\n\\.\nSELECT")));
 }
 
-/** @return array<string, string> stand-ins for psql and pg_dump: the dump, and ServerOS's copy saying where it is and what it holds */
+/** @return array<string, string> stand-ins for psql and pg_dump: the dump, and AthelnOS's copy saying where it is and what it holds */
 function postgresStubs(string $seen, string $target, ?string $dump = null, int $load = 0): array
 {
     $dump ??= postgresDump();
@@ -976,7 +976,7 @@ function postgresStubs(string $seen, string $target, ?string $dump = null, int $
         'psql' => <<<SH
             case "\$*" in
               *pg_read_file*) echo '{$seen}' ;;
-              *"serveros-copy other"*) echo 'serveros-copy other analytics' ;;
+              *"athelnos-copy other"*) echo 'athelnos-copy other analytics' ;;
               *"-f -"*) cat > "\$STUB/loaded"; exit {$load} ;;
               *qt.sql*) printf '%s\\n' '{$target}' | tr '|' '\\n' ;;
               *q.sql*) echo generated ;;
@@ -990,16 +990,16 @@ function postgresEnv(): array
     return ['SOURCE_USER' => 'shop', 'SOURCE_PASSWORD' => 'pw', 'SOURCE_DB' => 'shop', 'TARGET_USER' => 'shop', 'TARGET_PASSWORD' => 'pw', 'TARGET_DB' => 'shop'];
 }
 
-test('the Postgres copy streams the dump into ServerOS’s copy, after checking in the same session that it’s ServerOS’s container, and counts the rows from the dump', function () {
+test('the Postgres copy streams the dump into AthelnOS’s copy, after checking in the same session that it’s AthelnOS’s container, and counts the rows from the dump', function () {
     $run = runCopyScript('postgres', postgresEnv(), postgresStubs('aaaaaaaaaaaa', 'public.users 2|public."Odd Name" 0|app.orders 3'));
 
     expect($run['code'])->toBe(0, $run['out'])
-        ->and($run['out'])->toContain("serveros-copy other analytics\n")->toContain("serveros-copy rows 3\n");
+        ->and($run['out'])->toContain("athelnos-copy other analytics\n")->toContain("athelnos-copy rows 3\n");
     // The session that loads it checks where it is, then empties it, then loads what the dump sends.
     $loaded = (string) $run['loaded'];
-    expect(strpos($loaded, "is distinct from current_setting('serveros.copy_target')"))->toBeLessThan(strpos($loaded, 'drop schema'))
+    expect(strpos($loaded, "is distinct from current_setting('athelnos.copy_target')"))->toBeLessThan(strpos($loaded, 'drop schema'))
         ->and(strpos($loaded, 'drop schema'))->toBeLessThan(strpos($loaded, 'COPY public.users'))
-        ->and($run['calls'])->toContain('-v serveros_copy_target=aaaaaaaaaaaa -f -')
+        ->and($run['calls'])->toContain('-v athelnos_copy_target=aaaaaaaaaaaa -f -')
         // Dokploy's database is read once, by the dump: its rows aren't counted.
         ->and(substr_count($run['calls'], '-h 127.0.0.1'))->toBe(2)
         ->and($run['calls'])->not->toMatch('/127\.0\.0\.1[^\n]*q\.sql/');
@@ -1010,7 +1010,7 @@ test('the Postgres copy loads in one transaction, which commits only a dump that
     $loaded = (string) $run['loaded'];
 
     expect($run['code'])->toBe(0, $run['out'])
-        ->and($run['calls'])->toContain('--single-transaction -q -o /dev/null -v serveros_copy_target=aaaaaaaaaaaa -f -')
+        ->and($run['calls'])->toContain('--single-transaction -q -o /dev/null -v athelnos_copy_target=aaaaaaaaaaaa -f -')
         // pg_dump's own BEGIN and COMMIT around large objects' data would commit the load part way.
         ->and($loaded)->not->toMatch('/^(BEGIN|COMMIT);$/m')->toContain("SELECT pg_catalog.lowrite(0, '\\x61');")
         ->and($loaded)->not->toContain('The dump stopped')->toEndWith("\\unrestrict abc123\n");
@@ -1024,7 +1024,7 @@ test('the Postgres copy loads in one transaction, which commits only a dump that
         $run = runCopyScript('postgres', postgresEnv(), $stubs);
         expect($run['code'])->toBe(1)
             ->and((string) $run['loaded'])->toEndWith($end)
-            ->and($run['out'])->toContain("The load rolled back, so ServerOS’s copy is as it was.\nThe copy stopped: the load ended with exit code 3.");
+            ->and($run['out'])->toContain("The load rolled back, so AthelnOS’s copy is as it was.\nThe copy stopped: the load ended with exit code 3.");
     }
 });
 
@@ -1038,26 +1038,26 @@ test('the Postgres copy empties what lives outside a schema too: large objects, 
     }
 });
 
-test('the Postgres copy changes nothing when ServerOS’s port leads to another container', function () {
+test('the Postgres copy changes nothing when AthelnOS’s port leads to another container', function () {
     $run = runCopyScript('postgres', postgresEnv(), postgresStubs('dddddddddddd', 'public.users 2'));
 
     expect($run['code'])->toBe(4)
-        ->and($run['out'])->toContain('The database on port 5433 isn’t in ServerOS’s container, so nothing changed.')
+        ->and($run['out'])->toContain('The database on port 5433 isn’t in AthelnOS’s container, so nothing changed.')
         ->and($run['loaded'])->toBeNull()
         ->and($run['calls'])->not->toContain('pg_dump');
 });
 
-test('the Postgres copy fails, saying which, when ServerOS’s copy doesn’t hold the dump’s rows', function () {
+test('the Postgres copy fails, saying which, when AthelnOS’s copy doesn’t hold the dump’s rows', function () {
     $run = runCopyScript('postgres', postgresEnv(), postgresStubs('aaaaaaaaaaaa', 'public.users 1|public."Odd Name" 0|app.orders 3'));
 
     expect($run['code'])->toBe(3)
-        ->and($run['out'])->toContain("The row counts differ. In Dokploy’s dump:\npublic.users 2\nIn ServerOS:\npublic.users 1\n");
+        ->and($run['out'])->toContain("The row counts differ. In Dokploy’s dump:\npublic.users 2\nIn AthelnOS:\npublic.users 1\n");
 });
 
 test('a copy refuses while an earlier one from the same container still runs, and takes over a lock older than any copy', function () {
     // The container's temp folder, this test's own.
     $tmp = sys_get_temp_dir().'/copy-lock-'.Str::random(8);
-    $lock = "{$tmp}/serveros-import-copy.lock";
+    $lock = "{$tmp}/athelnos-import-copy.lock";
     mkdir($lock, 0700, true);
     // It holds the lock until its deadline, which it noted.
     file_put_contents("{$lock}/until", (string) (time() + 3000));
@@ -1113,7 +1113,7 @@ function mysqlStubs(string $dump, string $target, string $seen = 'aaaaaaaaaaaa',
         $client => <<<SH
             case "\$*" in
               *"select @@hostname"*) echo {$seen}; exit ;;
-              *"serveros-copy other"*) exit ;;
+              *"athelnos-copy other"*) exit ;;
               *default_character_set_name*) printf '%s\\n' '{$defaults}'; exit ;;
             esac
             in=\$(cat)
@@ -1132,9 +1132,9 @@ test('the MySQL copy counts each table’s rows from the dump, one INSERT a tabl
         mysqlStubs($dump, 'posts 3|odd`name 2|empty_one 0'));
 
     expect($run['code'])->toBe(0, $run['out'])
-        ->and($run['out'])->toContain("serveros-copy rows 3\n")
+        ->and($run['out'])->toContain("athelnos-copy rows 3\n")
         // The load checks where it is before it drops anything, with a select: MariaDB's `do` drops the error.
-        ->and((string) $run['loaded'])->toStartWith("select (select 1 from (select 1 union all select 2) serveros_check where @@hostname <> 'aaaaaaaaaaaa') into @serveros_check;\ndrop database if exists `blog`;")
+        ->and((string) $run['loaded'])->toStartWith("select (select 1 from (select 1 union all select 2) athelnos_check where @@hostname <> 'aaaaaaaaaaaa') into @athelnos_check;\ndrop database if exists `blog`;")
         // Made again with Dokploy's database's defaults, which the dump doesn't carry.
         ->and((string) $run['loaded'])->toContain("\ncreate database `blog` character set latin1 collate latin1_swedish_ci;\nuse `blog`;\n");
 })->with([
@@ -1142,12 +1142,12 @@ test('the MySQL copy counts each table’s rows from the dump, one INSERT a tabl
     'MariaDB 11' => ["INSERT INTO `posts` VALUES\n(1,'a''b),(c'),\n(2,'x\\\\y\\'('),\n(3,NULL);"],
 ]);
 
-test('the MySQL and MariaDB copies change nothing when ServerOS’s port leads to another container', function (string $kind, string $client, string $dumper) {
+test('the MySQL and MariaDB copies change nothing when AthelnOS’s port leads to another container', function (string $kind, string $client, string $dumper) {
     $run = runCopyScript($kind, ['SOURCE_PASSWORD' => 'pw', 'SOURCE_DB' => 'blog', 'TARGET_PASSWORD' => 'pw', 'TARGET_DB' => 'blog'],
         mysqlStubs("CREATE TABLE `posts` (\n  `id` int\n);", 'posts 0', 'dddddddddddd', $client, $dumper));
 
     expect($run['code'])->toBe(4)
-        ->and($run['out'])->toContain('The database on port 5433 isn’t in ServerOS’s container, so nothing changed.')
+        ->and($run['out'])->toContain('The database on port 5433 isn’t in AthelnOS’s container, so nothing changed.')
         ->and($run['loaded'])->toBeNull()
         ->and($run['calls'])->not->toContain($dumper);
 })->with([
@@ -1160,7 +1160,7 @@ test('the MySQL and MariaDB copies stop before emptying anything when they can�
         mysqlStubs("CREATE TABLE `posts` (\n  `id` int\n);", 'posts 0', 'aaaaaaaaaaaa', $client, $dumper, $defaults));
 
     expect($run['code'])->toBe(1)
-        ->and($run['out'])->toContain('ServerOS couldn’t tell the character set of Dokploy’s database, so the copy stopped.')
+        ->and($run['out'])->toContain('AthelnOS couldn’t tell the character set of Dokploy’s database, so the copy stopped.')
         ->and($run['loaded'])->toBeNull()
         ->and($run['calls'])->not->toContain($dumper);
 })->with([
@@ -1169,7 +1169,7 @@ test('the MySQL and MariaDB copies stop before emptying anything when they can�
     'not a name' => ['mysql', 'mysql', 'mysqldump', 'utf8mb4 utf8mb4_bin; drop database mysql'],
 ]);
 
-test('the MongoDB copy changes nothing when ServerOS’s port leads to another container', function (string $when) {
+test('the MongoDB copy changes nothing when AthelnOS’s port leads to another container', function (string $when) {
     // Another container answers on the port at first, or only by the time the copy empties it.
     $stubs = [
         'mongosh' => <<<SH
@@ -1183,7 +1183,7 @@ test('the MongoDB copy changes nothing when ServerOS’s port leads to another c
     $run = runCopyScript('mongo', ['SOURCE_URI' => 'mongodb://m:p@127.0.0.1:27017/', 'TARGET_URI' => 'mongodb://m:p@172.17.0.1:5433/'], $stubs);
 
     expect($run['code'])->toBe(4)
-        ->and($run['out'])->toContain('The database on port 5433 isn’t in ServerOS’s container, so nothing changed.')
+        ->and($run['out'])->toContain('The database on port 5433 isn’t in AthelnOS’s container, so nothing changed.')
         ->and($run['loaded'])->toBeNull()
         ->and($run['calls'])->not->toContain('mongodump')->not->toContain('mongorestore');
 })->with(['first', 'emptying']);

@@ -48,7 +48,7 @@ function snShop(): array
     $machine->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now()])->save();
     $svc = fn ($key, $name) => ['key' => $key, 'name' => $name, 'kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'confidence' => 90, 'details' => ['managed' => 'true']];
     $machine->forceFill(['inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
-        $svc('docker:222222222222', '/serveros-shop-'.substr(SN_NEW, 0, 12)),
+        $svc('docker:222222222222', '/athelnos-shop-'.substr(SN_NEW, 0, 12)),
     ]], 'service_stats' => []])->save();
 
     return [$workspace, $machine];

@@ -12,7 +12,7 @@ use Illuminate\Validation\Rules\Password;
 
 function selfHostedForOwnerCommand(): void
 {
-    config(['serveros.edition' => 'self-hosted']);
+    config(['athelnos.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);
     app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
 }

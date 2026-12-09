@@ -19,5 +19,5 @@ body:
     id: versions
     attributes:
       label: Versions
-      description: Panel version, daemon version (`serverosd --version`) and OS, if it's about a running install.
-      placeholder: panel 0.x, serverosd 0.x, Ubuntu 24.04
+      description: Panel version, daemon version (`athelnosd --version`) and OS, if it's about a running install.
+      placeholder: panel 0.x, athelnosd 0.x, Ubuntu 24.04

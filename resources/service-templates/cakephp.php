@@ -11,13 +11,13 @@ return [
     'port_editable' => false,
     'health' => '/',
     'notes' => 'Reads SECURITY_SALT and DEBUG through config/app_local.php, like the app skeleton does. Add DATABASE_URL if you use a database.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [
         ['key' => 'SECURITY_SALT', 'label' => 'Security salt', 'default' => '{random:64}', 'secret' => true, 'hint' => 'Keep it the same between deploys.'],
         ['key' => 'DEBUG', 'label' => 'Debug mode', 'default' => 'false'],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM composer:2 AS vendor
 WORKDIR /app
 COPY . .

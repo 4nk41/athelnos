@@ -54,7 +54,7 @@ class DeployKeyController extends Controller
         ], ['repo.regex' => 'Use the repository’s SSH address, like git@gitlab.com:you/app.git.', 'ref.regex' => 'That isn’t a branch or tag name.']);
 
         if (! DaemonJobQueue::canResolveRef($machine)) {
-            return response()->json(['errors' => ['repo' => [$machine->name.'’s daemon is too old to deploy from other git hosts. It updates itself, or run “sudo serverosd update” on the server.']]], 422);
+            return response()->json(['errors' => ['repo' => [$machine->name.'’s daemon is too old to deploy from other git hosts. It updates itself, or run “sudo athelnosd update” on the server.']]], 422);
         }
 
         // Only asks the repository which commit a branch is at.
@@ -81,7 +81,7 @@ class DeployKeyController extends Controller
         ], ['ref.regex' => 'That isn’t a branch or tag name.', 'base_dir.regex' => 'Give a folder in the repository, like apps/web.']);
 
         if (! DaemonJobQueue::canDeployBuild($machine)) {
-            return response()->json(['message' => 'Update the daemon.', 'errors' => ['repository' => [$machine->name.'’s daemon is too old to read repositories on other hosts. It updates itself, or run “sudo serverosd update” on the server.']]], 422);
+            return response()->json(['message' => 'Update the daemon.', 'errors' => ['repository' => [$machine->name.'’s daemon is too old to read repositories on other hosts. It updates itself, or run “sudo athelnosd update” on the server.']]], 422);
         }
         [$repo, $ref, $baseDir] = GitRemote::link(trim($data['repository']));
         $ref = $data['ref'] ?? $ref;

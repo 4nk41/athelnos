@@ -22,10 +22,10 @@ const rows = computed(() => {
         { key: 'key', label: trans('Key'), value: s.key, mono: true },
         {
             key: 'managed',
-            label: trans('Managed by ServerOS'),
+            label: trans('Managed by AthelnOS'),
             value: s.managed
                 ? s.origin === 'created'
-                    ? trans('Yes, ServerOS created it')
+                    ? trans('Yes, AthelnOS created it')
                     : trans('Yes, adopted')
                 : trans('No, discovered only'),
         },

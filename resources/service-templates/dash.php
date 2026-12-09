@@ -11,12 +11,12 @@ return [
     'port_editable' => true,
     'health' => '/',
     'notes' => 'Expose the Flask server in your app file, like server = app.server.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [
         ['key' => 'DASH_SERVER', 'label' => 'Server', 'default' => 'app:server', 'hint' => 'module:variable pointing at app.server.'],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1
 WORKDIR /app

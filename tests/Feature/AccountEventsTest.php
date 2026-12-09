@@ -112,7 +112,7 @@ test('two-factor sign-ins say how, and a wrong code is a failed sign-in', functi
 });
 
 test('Google sign-ins say so, through the code prompt too, and a new account says it was made', function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     config()->set('services.google.client_id', 'id');
     config()->set('services.google.client_secret', 'secret');
     $google = fn (string $email, string $id) => (new ProviderUser)->setRaw(['email_verified' => true])
@@ -241,7 +241,7 @@ test('a change made while viewing as someone is theirs as Support, and in the ad
     $this->post(route('profile.avatar.update'), ['avatar' => UploadedFile::fake()->image('me.png')]);
 
     $event = AccountEvent::query()->sole();
-    expect(AccountEvent::forPerson($sam)[0])->toMatchArray(['text' => 'Changed your profile picture', 'by' => 'ServerOS Support', 'ip' => null])
+    expect(AccountEvent::forPerson($sam)[0])->toMatchArray(['text' => 'Changed your profile picture', 'by' => 'AthelnOS Support', 'ip' => null])
         ->and($event->staff_name)->toBe('Boss')
         ->and($event->impersonation_session_id)->not->toBeNull();
     $copy = AdminAction::query()->where('action', 'viewas.write')->sole();

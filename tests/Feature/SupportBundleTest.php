@@ -15,11 +15,11 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 
 beforeEach(function () {
-    $this->versionFile = tempnam(sys_get_temp_dir(), 'serveros-version');
+    $this->versionFile = tempnam(sys_get_temp_dir(), 'athelnos-version');
     file_put_contents($this->versionFile, "1.3.2\n");
-    config()->set('serveros.updates.version_file', $this->versionFile);
+    config()->set('athelnos.updates.version_file', $this->versionFile);
 
-    $this->logFile = tempnam(sys_get_temp_dir(), 'serveros-log');
+    $this->logFile = tempnam(sys_get_temp_dir(), 'athelnos-log');
     config()->set('logging.channels.single.path', $this->logFile);
 
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
@@ -34,7 +34,7 @@ afterEach(function () {
 
 function supportBundleSelfHosted(): void
 {
-    config(['serveros.edition' => 'self-hosted']);
+    config(['athelnos.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);
     app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
@@ -155,8 +155,8 @@ test('no planted secret makes it into the bundle', function () {
         '[2026-11-30 10:00:01] production.ERROR: Login failed {"email":"vic@example.com","password":"plain-hunter2-xyz"}',
         '[2026-11-30 10:00:02] production.DEBUG: Authorization: Basic basic-auth-dXNlcjpwYXNz',
         '[2026-11-30 10:00:03] production.DEBUG: Sent with Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U',
-        '[2026-11-30 10:00:04] production.DEBUG: Cookie: serveros_session=sess-cookie-value-abc123; XSRF-TOKEN=xsrf-value-def456',
-        '[2026-11-30 10:00:05] production.ERROR: Could not connect to postgres://serveros:dsn-pass-777@db:5432/serveros',
+        '[2026-11-30 10:00:04] production.DEBUG: Cookie: athelnos_session=sess-cookie-value-abc123; XSRF-TOKEN=xsrf-value-def456',
+        '[2026-11-30 10:00:05] production.ERROR: Could not connect to postgres://athelnos:dsn-pass-777@db:5432/athelnos',
         '[2026-11-30 10:00:06] production.ERROR: Wrote APP_KEY='.$appKey.' and the key '.$appKey,
         '[2026-11-30 10:00:07] production.ERROR: Bad key -----BEGIN OPENSSH PRIVATE KEY-----',
         'b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW',
@@ -190,7 +190,7 @@ test('the redactor removes values by key name, however deep', function () {
         'name' => 'web',
         'enabled' => true,
         'session_id' => 'seven',
-        'serveros_session' => 'eight',
+        'athelnos_session' => 'eight',
         'nested' => ['api_key' => 'two', 'Client-Secret' => 'three', 'list' => ['token' => 'four'], 'host' => 'db'],
         'dsn' => 'mysql://root:five@db/app',
         'url' => 'redis://:six@cache:6379',
@@ -202,7 +202,7 @@ test('the redactor removes values by key name, however deep', function () {
         'name' => 'web',
         'enabled' => true,
         'session_id' => '[redacted]',
-        'serveros_session' => '[redacted]',
+        'athelnos_session' => '[redacted]',
         'nested' => ['api_key' => '[redacted]', 'Client-Secret' => '[redacted]', 'list' => ['token' => '[redacted]'], 'host' => 'db'],
         'dsn' => '[redacted]',
         'url' => 'redis://[redacted]@cache:6379',

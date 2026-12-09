@@ -20,7 +20,7 @@ final class McpServer
 {
     public const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 
-    public const NAME = 'serveros';
+    public const NAME = 'athelnos';
 
     public const VERSION = '1.0.0';
 
@@ -84,7 +84,7 @@ final class McpServer
         return [
             'protocolVersion' => in_array($asked, self::VERSIONS, true) ? $asked : self::VERSIONS[0],
             'capabilities' => ['tools' => ['listChanged' => false]],
-            'serverInfo' => ['name' => self::NAME, 'title' => 'ServerOS', 'version' => self::VERSION],
+            'serverInfo' => ['name' => self::NAME, 'title' => 'AthelnOS', 'version' => self::VERSION],
             'instructions' => self::instructions(),
         ];
     }
@@ -92,7 +92,7 @@ final class McpServer
     public static function instructions(): string
     {
         return <<<'TEXT'
-            ServerOS manages the person's real servers: machines, the services on them, deploys, monitors, status pages, workflows, backups and logs. This MCP server is EXPERIMENTAL: tools can fail halfway or do the wrong thing, so:
+            AthelnOS manages the person's real servers: machines, the services on them, deploys, monitors, status pages, workflows, backups and logs. This MCP server is EXPERIMENTAL: tools can fail halfway or do the wrong thing, so:
             - Start with get_workspace to see what's here and what this connection may do.
             - Before anything that deletes, stops, removes, reboots or deploys, say exactly what you'll do and get the person's go-ahead. Tools that can't be undone need a confirm argument.
             - Refer to machines and services by the ids and keys tools return; names work too when they're unique.
@@ -160,7 +160,7 @@ final class McpServer
             };
         } catch (Throwable $e) {
             report($e);
-            $message = 'Something went wrong running this tool. It’s been logged; try again, or do it in the ServerOS dashboard.';
+            $message = 'Something went wrong running this tool. It’s been logged; try again, or do it in the AthelnOS dashboard.';
         }
 
         if ($claimed !== null) {

@@ -28,10 +28,10 @@ export const MCP_CLIENTS: McpClient[] = [
                 'In Claude, open Settings › Connectors and choose Add custom connector.',
             ),
             trans(
-                'Name it ServerOS and paste the server URL. Leave the OAuth fields empty.',
+                'Name it AthelnOS and paste the server URL. Leave the OAuth fields empty.',
             ),
             trans(
-                'Choose Connect. ServerOS opens: check the workspace and what Claude may do, then approve.',
+                'Choose Connect. AthelnOS opens: check the workspace and what Claude may do, then approve.',
             ),
         ],
     },
@@ -46,10 +46,10 @@ export const MCP_CLIENTS: McpClient[] = [
                 'In ChatGPT, open Settings › Apps & Connectors › Advanced settings and turn on Developer mode.',
             ),
             trans(
-                'Back in Apps & Connectors, choose Create. Name it ServerOS, paste the server URL and pick OAuth.',
+                'Back in Apps & Connectors, choose Create. Name it AthelnOS, paste the server URL and pick OAuth.',
             ),
             trans(
-                'Approve the connection when ServerOS asks, then turn ServerOS on in a chat from the tools menu.',
+                'Approve the connection when AthelnOS asks, then turn AthelnOS on in a chat from the tools menu.',
             ),
         ],
     },
@@ -62,14 +62,14 @@ export const MCP_CLIENTS: McpClient[] = [
         steps: [
             trans('Add the server, then start Claude Code.'),
             trans(
-                'Run /mcp, pick serveros and choose Authenticate. Approve it in the browser.',
+                'Run /mcp, pick athelnos and choose Authenticate. Approve it in the browser.',
             ),
         ],
         snippetLabel: trans('Terminal'),
         snippet: (url, key) =>
             key
-                ? `claude mcp add --transport http serveros ${url} \\\n  --header "Authorization: ${bearer(key)}"`
-                : `claude mcp add --transport http serveros ${url}`,
+                ? `claude mcp add --transport http athelnos ${url} \\\n  --header "Authorization: ${bearer(key)}"`
+                : `claude mcp add --transport http athelnos ${url}`,
     },
     {
         id: 'codex',
@@ -82,15 +82,15 @@ export const MCP_CLIENTS: McpClient[] = [
                 'In the Codex app, open Plugins › MCPs and add a custom MCP. Choose Streamable HTTP, not STDIO.',
             ),
             trans(
-                'Name it serveros and paste the server URL. Save, then choose Authenticate and approve it in ServerOS.',
+                'Name it athelnos and paste the server URL. Save, then choose Authenticate and approve it in AthelnOS.',
             ),
             trans('In the Codex CLI, run the command below instead.'),
         ],
         snippetLabel: trans('Codex CLI'),
         snippet: (url, key) =>
             key
-                ? `# ~/.codex/config.toml, with SERVEROS_MCP_KEY=${key} in your environment\n[mcp_servers.serveros]\nurl = "${url}"\nbearer_token_env_var = "SERVEROS_MCP_KEY"`
-                : `codex mcp add serveros --url ${url}\ncodex mcp login serveros`,
+                ? `# ~/.codex/config.toml, with ATHELNOS_MCP_KEY=${key} in your environment\n[mcp_servers.athelnos]\nurl = "${url}"\nbearer_token_env_var = "ATHELNOS_MCP_KEY"`
+                : `codex mcp add athelnos --url ${url}\ncodex mcp login athelnos`,
     },
     {
         id: 'cursor',
@@ -103,14 +103,14 @@ export const MCP_CLIENTS: McpClient[] = [
                 'Add this to ~/.cursor/mcp.json (or .cursor/mcp.json in a project).',
             ),
             trans(
-                'Open Cursor Settings › MCP: ServerOS asks you to log in. Approve it in the browser.',
+                'Open Cursor Settings › MCP: AthelnOS asks you to log in. Approve it in the browser.',
             ),
         ],
         snippetLabel: 'mcp.json',
         snippet: (url, key) =>
             json({
                 mcpServers: {
-                    serveros: key
+                    athelnos: key
                         ? { url, headers: { Authorization: bearer(key) } }
                         : { url },
                 },
@@ -127,14 +127,14 @@ export const MCP_CLIENTS: McpClient[] = [
                 'Add this to .vscode/mcp.json in your project (or run MCP: Add Server).',
             ),
             trans(
-                'Choose Start above the server, sign in when VS Code asks, and approve it in ServerOS.',
+                'Choose Start above the server, sign in when VS Code asks, and approve it in AthelnOS.',
             ),
         ],
         snippetLabel: '.vscode/mcp.json',
         snippet: (url, key) =>
             json({
                 servers: {
-                    serveros: key
+                    athelnos: key
                         ? {
                               type: 'http',
                               url,

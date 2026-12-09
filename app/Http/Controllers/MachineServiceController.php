@@ -196,7 +196,7 @@ class MachineServiceController extends Controller
      * sites (nginx, Apache, Caddy, Traefik, on the machine or in a
      * container), or the sites that pass requests on to an app. An app
      * nothing passes requests to gets the tab too, to say so. Null for a
-     * service with no tab (databases and the like, and apps ServerOS
+     * service with no tab (databases and the like, and apps AthelnOS
      * deployed, which have their own).
      *
      * @param  array<string, mixed>  $found
@@ -230,7 +230,7 @@ class MachineServiceController extends Controller
         $needs = $hostClassic ? (string) config('daemon.existing_sites_traffic_since') : (string) config('daemon.any_site_traffic_since');
         $older = ! ($hostClassic ? ExistingSites::available($machine) : $current);
         $update = $older && $rows === [] && TrafficSwitch::blocked($machine) === null
-            ? __('Update the ServerOS daemon on :name to :version or later to count this service’s traffic.', ['name' => $machine->name, 'version' => 'v'.$needs])
+            ? __('Update the AthelnOS daemon on :name to :version or later to count this service’s traffic.', ['name' => $machine->name, 'version' => 'v'.$needs])
             : null;
 
         return [
@@ -272,19 +272,19 @@ class MachineServiceController extends Controller
                 return response()->json(['error' => 'Only containers have a config to show.'], 409);
             }
             if (! DaemonJobQueue::canInspect($machine)) {
-                return response()->json(['error' => 'This machine’s daemon is too old to show container config. Update it with “sudo serverosd update” on the server.'], 409);
+                return response()->json(['error' => 'This machine’s daemon is too old to show container config. Update it with “sudo athelnosd update” on the server.'], 409);
             }
         } elseif ($data['action'] === 'remove' && ! $found['managed']) {
         } elseif ($data['action'] !== 'adopt' && ! $found['managed']) {
-            return response()->json(['error' => 'Adopt this service first so ServerOS can control it.'], 409);
+            return response()->json(['error' => 'Adopt this service first so AthelnOS can control it.'], 409);
         }
         if (in_array($data['action'], ['exec', 'repair'], true) && ! $found['container']) {
             return response()->json(['error' => 'That only works for container services.'], 409);
         }
         if ($data['action'] === 'remove' && ! self::removable($machine, $found)) {
             return response()->json(['error' => str_starts_with($service, 'systemd:')
-                ? 'This machine’s daemon is too old to remove a systemd service. Update it with “sudo serverosd update” on the server.'
-                : 'ServerOS can only remove containers and systemd services.'], 409);
+                ? 'This machine’s daemon is too old to remove a systemd service. Update it with “sudo athelnosd update” on the server.'
+                : 'AthelnOS can only remove containers and systemd services.'], 409);
         }
         if ($data['action'] === 'remove' && ! $found['container']) {
             $deleteData = false;
@@ -365,14 +365,14 @@ class MachineServiceController extends Controller
         ]);
 
         if ($engine === null) {
-            return response()->json(['error' => 'ServerOS can only open PostgreSQL, MySQL and MariaDB databases.'], 409);
+            return response()->json(['error' => 'AthelnOS can only open PostgreSQL, MySQL and MariaDB databases.'], 409);
         }
         $onHost = DatabaseConsole::onHost($found);
         if ($onHost && ! DaemonJobQueue::canQueryHostDatabases($machine)) {
-            return response()->json(['error' => "Update the ServerOS daemon on {$machine->name} to open databases installed on the machine itself. Containers work on any version."], 409);
+            return response()->json(['error' => "Update the AthelnOS daemon on {$machine->name} to open databases installed on the machine itself. Containers work on any version."], 409);
         }
         if (! $found['managed']) {
-            return response()->json(['error' => 'Adopt this service first so ServerOS can control it.'], 409);
+            return response()->json(['error' => 'Adopt this service first so AthelnOS can control it.'], 409);
         }
         if ($console->requiresSetup($request->user())) {
             return response()->json(['error' => 'Turn on two-factor authentication to open databases.', 'code' => 'two_factor_required'], 403);
@@ -614,8 +614,8 @@ class MachineServiceController extends Controller
             foreach ($deploys as $deploy) {
                 $commit = (string) ($deploy->command['job']['commit'] ?? '');
                 if (preg_match('/^[0-9a-f]{12}/', $commit) === 1) {
-                    $names[] = "serveros-{$app}-".substr($commit, 0, 12);
-                    $names[] = "serveros-{$app}-".substr($commit, 0, 12).'-b';
+                    $names[] = "athelnos-{$app}-".substr($commit, 0, 12);
+                    $names[] = "athelnos-{$app}-".substr($commit, 0, 12).'-b';
                 }
             }
         }
@@ -752,7 +752,7 @@ class MachineServiceController extends Controller
     private static function stack(Workspace $workspace, Machine $machine, array $found, ?array $linked): ?array
     {
         $compose = $found['details']['compose_project'] ?? null;
-        $name = $found['app'] ?? (is_string($compose) && str_starts_with($compose, 'serveros-') ? substr($compose, 9) : null);
+        $name = $found['app'] ?? (is_string($compose) && str_starts_with($compose, 'athelnos-') ? substr($compose, 9) : null);
         $node = is_string($name)
             ? ProjectNode::query()->with('project')->where('machine_id', $machine->id)->where('name', $name)->first()
             : null;
@@ -889,8 +889,8 @@ class MachineServiceController extends Controller
         }
         // A container of an app run from its repository's Compose file.
         $project = (string) ($found['details']['compose_project'] ?? '');
-        if (str_starts_with($project, 'serveros-')) {
-            return substr($project, strlen('serveros-'));
+        if (str_starts_with($project, 'athelnos-')) {
+            return substr($project, strlen('athelnos-'));
         }
         $release = AppReleases::parse(is_string($found['name'] ?? null) ? $found['name'] : null);
 
@@ -898,7 +898,7 @@ class MachineServiceController extends Controller
     }
 
     /**
-     * An app ServerOS deployed that has no container on the machine: its
+     * An app AthelnOS deployed that has no container on the machine: its
      * first deploy failed, or it's deploying for the first time. Its page
      * still opens, so its settings can be fixed and it can be deployed again.
      *

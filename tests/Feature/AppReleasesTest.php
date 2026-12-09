@@ -39,8 +39,8 @@ function shopInventory(Machine $machine, string $oldStatus, string $newStatus = 
     $svc = fn ($key, $name, $status) => ['key' => $key, 'name' => $name, 'kind' => 'app', 'manager' => 'docker', 'status' => $status, 'ports' => [], 'confidence' => 90, 'details' => ['managed' => 'true']];
     $machine->forceFill([
         'inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
-            $svc('docker:111111111111', '/serveros-shop-'.str_repeat('a', 12), $oldStatus),
-            $svc('docker:222222222222', '/serveros-shop-'.str_repeat('b', 12), $newStatus),
+            $svc('docker:111111111111', '/athelnos-shop-'.str_repeat('a', 12), $oldStatus),
+            $svc('docker:222222222222', '/athelnos-shop-'.str_repeat('b', 12), $newStatus),
             $svc('docker:333333333333', 'postgres', 'running'),
         ]],
         'service_stats' => [],

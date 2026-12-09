@@ -54,7 +54,7 @@ class WorkspaceHomeController extends Controller
             return to_route('workspace.welcome.show', ['workspace' => $workspace->slug]);
         }
 
-        // ServerOS's agent machines live on the Agents side.
+        // AthelnOS's agent machines live on the Agents side.
         $machines = $workspace->countedMachines()->orderBy('name')->get();
 
         $security = null;

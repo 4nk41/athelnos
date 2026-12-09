@@ -387,7 +387,7 @@ test('holding packages needs a manager and a daemon that can, and keeps what the
 
     $this->actingAs($viewer)->postJson($url, ['packages' => ['nginx'], 'machines' => [$new->id], 'hold' => true])->assertForbidden();
     $this->actingAs($workspace->owner)->postJson($url, ['packages' => ['nginx'], 'machines' => [$old->id], 'hold' => true])
-        ->assertStatus(409)->assertJsonPath('skipped.0.reason', 'Its daemon is too old to hold packages. Update it first with “sudo serverosd update”.');
+        ->assertStatus(409)->assertJsonPath('skipped.0.reason', 'Its daemon is too old to hold packages. Update it first with “sudo athelnosd update”.');
     $this->postJson($url, ['packages' => ['-y'], 'machines' => [$new->id], 'hold' => true])->assertJsonValidationErrors('packages.0');
 
     $this->postJson($url, ['packages' => ['nginx', 'docker-ce'], 'machines' => [$new->id, $old->id], 'hold' => true])

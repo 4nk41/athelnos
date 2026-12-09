@@ -21,7 +21,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 require_once __DIR__.'/../../SsoHelpers.php';
 
 beforeEach(function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     ssoFakeOidc();
 });
 
@@ -347,7 +347,7 @@ test('answers bigger than 1 MB are refused, and no proxy from the environment is
         return Http::response(str_repeat('x', SsoHttp::MAX_BYTES + 1));
     });
 
-    expect(fn () => SsoHttp::get('https://idp.example.com/metadata'))->toThrow(SsoException::class, 'more than ServerOS reads')
+    expect(fn () => SsoHttp::get('https://idp.example.com/metadata'))->toThrow(SsoException::class, 'more than AthelnOS reads')
         ->and($options['proxy'])->toBe(['no' => ['*']])
         ->and($options['progress'])->toBeCallable();
     expect(fn () => $options['progress'](SsoHttp::MAX_BYTES + 1, 0))->toThrow(SsoException::class);
@@ -444,7 +444,7 @@ test('SSO_ALLOW_INSECURE_URLS lets a local IdP through, unpinned', function () {
 });
 
 test('SSO and SCIM keep working while the site is coming soon', function () {
-    config()->set('serveros.coming_soon', true);
+    config()->set('athelnos.coming_soon', true);
     $workspace = ssoWorkspace();
 
     expect((string) $this->get(ssoRoot('/sso/'.$workspace->slug))->headers->get('Location'))->toStartWith(SSO_ISSUER.'/authorize?');

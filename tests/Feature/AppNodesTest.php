@@ -140,7 +140,7 @@ test('copies go to the machine with the most room, and are added to the proxy on
     expect($event->reason)->toBe('Set to 3 copies. 2 on worker-b.');
 
     // b answers with its ports: it offers them on the project network.
-    finishNodeJob($b, 'deploy', ['commit' => NODES_COMMIT, 'port' => 23001, 'copies' => [['container' => 'serveros-shop-aaaaaaaaaaaa-c2', 'port' => 23002]], 'replicas' => 2]);
+    finishNodeJob($b, 'deploy', ['commit' => NODES_COMMIT, 'port' => 23001, 'copies' => [['container' => 'athelnos-shop-aaaaaaaaaaaa-c2', 'port' => 23002]], 'replicas' => 2]);
     expect(remoteRow($b)->only(['state', 'pending_ports', 'replicas']))->toBe(['state' => 'exposing', 'pending_ports' => [23001, 23002], 'replicas' => 2]);
     $network = collect(nodeCommands('network'))->last(fn ($c) => $c['machine'] === $b->uid)['job'];
     expect($network['expose'])->toBe([['port' => 23001, 'target' => '127.0.0.1:23001'], ['port' => 23002, 'target' => '127.0.0.1:23002']])
@@ -232,7 +232,7 @@ test('a new version on the app’s machine is followed on the others without a g
 
     finishNodeJob($web, 'upstreams');
     expect(collect(nodeCommands('retire'))->last())->toBe(['machine' => $b->uid, 'job' => ['type' => 'retire', 'service' => 'shop']]);
-    finishNodeJob($b, 'retire', ['stopped' => ['serveros-shop-aaaaaaaaaaaa'], 'removed' => []]);
+    finishNodeJob($b, 'retire', ['stopped' => ['athelnos-shop-aaaaaaaaaaaa'], 'removed' => []]);
     expect(remoteRow($b)->only(['state', 'commit', 'old_ports']))->toBe(['state' => 'serving', 'commit' => NODES_NEXT, 'old_ports' => null])
         ->and(collect(nodeCommands('network'))->last(fn ($c) => $c['machine'] === $b->uid)['job']['expose'])->toBe([['port' => 23500, 'target' => '127.0.0.1:23500']]);
 });
@@ -274,7 +274,7 @@ test('machines outside the app’s project, or with an old daemon, are refused, 
         ->assertJsonValidationErrors(['nodes' => 'Pick machines of the app’s project whose private network is up.']);
     $b->forceFill(['daemon_version' => '0.1.1-pre.54'])->save();
     $this->actingAs($workspace->owner)->putJson($url, ['mode' => 'manual', 'replicas' => 2, 'nodes' => [$b->id]])->assertUnprocessable()
-        ->assertJsonValidationErrors(['nodes' => 'worker-b’s daemon is too old to run copies for another machine. It updates itself, or run “sudo serverosd update” on the server.']);
+        ->assertJsonValidationErrors(['nodes' => 'worker-b’s daemon is too old to run copies for another machine. It updates itself, or run “sudo athelnosd update” on the server.']);
 
     ProjectNode::query()->delete();
     $this->actingAs($workspace->owner)->putJson($url, ['mode' => 'manual', 'replicas' => 2, 'nodes' => [$b->id]])->assertUnprocessable()
@@ -300,12 +300,12 @@ test('the autoscaler counts every machine’s copies, their CPU together, and sp
         }
         ServiceSample::query()->insert($rows);
     };
-    $seed($web, 'docker:web000000001', 'serveros-shop-aaaaaaaaaaaa', 30.0);
+    $seed($web, 'docker:web000000001', 'athelnos-shop-aaaaaaaaaaaa', 30.0);
     DaemonJob::query()->create([
         'id' => (string) Str::uuid(), 'machine_id' => $b->id, 'kind' => 'deploy', 'service' => 'shop', 'state' => 'succeeded', 'log' => [],
         'trigger' => AppNodes::TRIGGER, 'result' => ['replicas' => 1], 'finished_at' => now()->subHour(), 'command' => ['job' => ['type' => 'deploy', 'service' => 'shop', 'repo' => 'https://github.com/acme/shop', 'commit' => NODES_COMMIT, 'elsewhere' => true]],
     ])->forceFill(['created_at' => now()->subHour()])->save();
-    $seed($b, 'docker:b00000000001', 'serveros-shop-aaaaaaaaaaaa', 30.0);
+    $seed($b, 'docker:b00000000001', 'athelnos-shop-aaaaaaaaaaaa', 30.0);
 
     DB::enableQueryLog();
     $decision = app(Autoscaler::class)->decide($web->fresh(), 'shop');
@@ -428,7 +428,7 @@ test('a machine running its own app of the same name, or an app machine with an 
 
     $web->forceFill(['daemon_version' => '0.1.1-pre.54'])->save();
     $this->actingAs($workspace->owner)->putJson($url, ['mode' => 'manual', 'replicas' => 2, 'nodes' => [$b->id]])->assertUnprocessable()
-        ->assertJsonValidationErrors(['nodes' => 'web-1’s daemon is too old to share shop’s requests with other machines. It updates itself, or run “sudo serverosd update” on the server.']);
+        ->assertJsonValidationErrors(['nodes' => 'web-1’s daemon is too old to share shop’s requests with other machines. It updates itself, or run “sudo athelnosd update” on the server.']);
     expect(nodeCommands('deploy'))->toBe([]);
 });
 
@@ -455,7 +455,7 @@ function servingRow(Machine $web, Machine $node, DaemonJob $live, array $ports =
 function liveContainer(Machine $web): void
 {
     $web->forceFill(['inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
-        ['key' => 'docker:web000000001', 'name' => 'serveros-shop-'.substr(NODES_COMMIT, 0, 12), 'kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'origin' => 'created', 'details' => ['managed' => 'true']],
+        ['key' => 'docker:web000000001', 'name' => 'athelnos-shop-'.substr(NODES_COMMIT, 0, 12), 'kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'origin' => 'created', 'details' => ['managed' => 'true']],
     ]]])->save();
 }
 
@@ -567,7 +567,7 @@ test('every way of stopping or removing the app stops its copies elsewhere and c
     $owner = $workspace->owner;
     $base = $workspace->url();
     $node = ProjectNode::query()->sole();
-    $name = 'serveros-shop-'.substr(NODES_COMMIT, 0, 12);
+    $name = 'athelnos-shop-'.substr(NODES_COMMIT, 0, 12);
     if ($how === 'removing its environment') {
         $project->production();
         $staging = $project->environments()->create(['name' => 'Staging', 'position' => 1]);
@@ -1007,7 +1007,7 @@ test('the Scaling tab says why a machine can’t be picked, and lists one picked
 test('a copy missing from some of the CPU readings counts at its last one, not as missing', function () {
     ['web' => $web, 'b' => $b, 'c' => $c, 'live' => $live] = nodesSetup();
     liveContainer($web);
-    $name = 'serveros-shop-'.substr(NODES_COMMIT, 0, 12);
+    $name = 'athelnos-shop-'.substr(NODES_COMMIT, 0, 12);
     $b->forceFill(['inventory' => ['services' => collect(['docker:b1' => $name, 'docker:b2' => "{$name}-c2", 'docker:b3' => "{$name}-c3"])
         ->map(fn (string $container, string $key) => ['key' => $key, 'name' => $container, 'kind' => 'app', 'status' => 'running', 'details' => []])->values()->all()]])->save();
     servingRow($web, $b, $live, [23001, 23002, 23003]);
@@ -1071,7 +1071,7 @@ function copiesOn(Machine $node, int $copies = 2, ?int $running = null, int $ago
     $deploy->forceFill(['created_at' => now()->subMinutes($ago)])->save();
     $services = [];
     foreach (range(1, $running ?? $copies) as $n) {
-        $services[] = ['key' => 'docker:node0000000'.$n, 'name' => 'serveros-shop-'.substr(NODES_COMMIT, 0, 12).($n > 1 ? "-c{$n}" : ''),
+        $services[] = ['key' => 'docker:node0000000'.$n, 'name' => 'athelnos-shop-'.substr(NODES_COMMIT, 0, 12).($n > 1 ? "-c{$n}" : ''),
             'kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'origin' => 'created', 'details' => ['managed' => 'true']];
     }
     $node->forceFill(['inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => $services], 'inventory_scanned_at' => now()])->save();
@@ -1086,7 +1086,7 @@ test('a copy can’t be stopped, removed or deployed from its own machine’s si
     $copy = copiesOn($b);
     $owner = $workspace->owner;
     $actions = $workspace->url()."/machines/{$b->id}/services/docker:node00000001/actions";
-    $name = 'serveros-shop-'.substr(NODES_COMMIT, 0, 12);
+    $name = 'athelnos-shop-'.substr(NODES_COMMIT, 0, 12);
     $said = 'shop on worker-b is a copy of shop on web-1, which keeps it in step. Change it on web-1, or take it off worker-b on that app’s Scaling tab.';
 
     match ($how) {
@@ -1139,7 +1139,7 @@ test('a machine marked lost that reports again gets its copies back, by hand or 
         ->toBe(['action' => 'up', 'from_replicas' => 1, 'to_replicas' => 3, 'reason' => 'worker-b is reporting again: starting its copies there again.']);
 
     // Through the usual steps: offered, then listed.
-    finishNodeJob($b, 'deploy', ['commit' => NODES_COMMIT, 'port' => 23011, 'copies' => [['container' => 'serveros-shop-aaaaaaaaaaaa-c2', 'port' => 23012]], 'replicas' => 2]);
+    finishNodeJob($b, 'deploy', ['commit' => NODES_COMMIT, 'port' => 23011, 'copies' => [['container' => 'athelnos-shop-aaaaaaaaaaaa-c2', 'port' => 23012]], 'replicas' => 2]);
     finishNodeJob($b, 'network', ['public_key' => base64_encode(str_repeat(chr(3), 32))]);
     finishNodeJob($web, 'upstreams');
     expect(remoteRow($b)->only(['state', 'ports']))->toBe(['state' => 'serving', 'ports' => [23011, 23012]])
@@ -1167,7 +1167,7 @@ test('copies that stop on a machine that keeps reporting are started again there
         ->and(remoteRow($b)->state)->toBe('starting')
         ->and(AppScalingEvent::query()->latest('id')->first()->reason)->toBe('1 of the app’s copies on worker-b stopped: starting it again.');
     // Its proxy goes on sending to it until the restarted copies are listed again.
-    finishNodeJob($b, 'scale', ['port' => 23001, 'copies' => [['container' => 'serveros-shop-aaaaaaaaaaaa-c2', 'port' => 23002]], 'replicas' => 2]);
+    finishNodeJob($b, 'scale', ['port' => 23001, 'copies' => [['container' => 'athelnos-shop-aaaaaaaaaaaa-c2', 'port' => 23002]], 'replicas' => 2]);
     finishNodeJob($b, 'network', ['public_key' => base64_encode(str_repeat(chr(3), 32))]);
     finishNodeJob($web, 'upstreams');
     expect(remoteRow($b)->only(['state', 'ports']))->toBe(['state' => 'serving', 'ports' => [23001, 23002]]);
@@ -1250,11 +1250,11 @@ function rollbackTo(Machine $web, string $commit, ?string $container): DaemonJob
 
 test('a rollback gives the copies the very release it started again, not the newest deploy of its commit', function () {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
-    $name = 'serveros-shop-'.substr(NODES_COMMIT, 0, 12);
+    $name = 'athelnos-shop-'.substr(NODES_COMMIT, 0, 12);
     $good = entryDeploy($web, NODES_COMMIT, $name, ['APP_ENV' => 'good'], 50);
     // The same commit again, with a bad setting, in the other slot.
     entryDeploy($web, NODES_COMMIT, $name.'-b', ['APP_ENV' => 'bad'], 40);
-    $next = entryDeploy($web, NODES_NEXT, 'serveros-shop-'.substr(NODES_NEXT, 0, 12), ['APP_ENV' => 'good'], 30);
+    $next = entryDeploy($web, NODES_NEXT, 'athelnos-shop-'.substr(NODES_NEXT, 0, 12), ['APP_ENV' => 'good'], 30);
     servingRow($web, $b, $next)->forceFill(['commit' => NODES_NEXT])->save();
 
     $rollback = rollbackTo($web, NODES_COMMIT, $name);
@@ -1274,7 +1274,7 @@ test('a rollback to a release no deploy matches takes the copies away and says w
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'project' => $project, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live);
 
-    rollbackTo($web, str_repeat('c', 40), 'serveros-shop-cccccccccccc');
+    rollbackTo($web, str_repeat('c', 40), 'athelnos-shop-cccccccccccc');
     expect(AppNodes::liveRelease($web, 'shop'))->toBeNull()
         ->and(remoteRow($b)->state)->toBe('removing')
         ->and(lastUpstreams())->toBe([])

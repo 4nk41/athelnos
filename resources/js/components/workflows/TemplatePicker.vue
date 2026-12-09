@@ -48,7 +48,7 @@ const audiences = [
     { value: 'teams', label: trans('Teams at scale') },
 ];
 
-const STORAGE = 'serveros:workflow-audience';
+const STORAGE = 'athelnos:workflow-audience';
 function remembered(): string {
     try {
         const v = localStorage.getItem(STORAGE);

@@ -38,7 +38,7 @@ use Symfony\Component\Yaml\Yaml;
 /**
  * Moves an import's ready services onto its machine, next to Dokploy: it
  * makes the projects, environments and tags, then deploys each service as a
- * ServerOS app with its env, but no domain, so Dokploy keeps serving until
+ * AthelnOS app with its env, but no domain, so Dokploy keeps serving until
  * the domains switch. Databases are made empty with Dokploy's credentials,
  * and apps are pointed at them; their data moves in a later step.
  *
@@ -52,7 +52,7 @@ use Symfony\Component\Yaml\Yaml;
  */
 final class DokployMove
 {
-    /** Dokploy's databases, as ServerOS's templates, the node kind they make, and the official image the template runs. */
+    /** Dokploy's databases, as AthelnOS's templates, the node kind they make, and the official image the template runs. */
     public const DATABASES = [
         'postgres' => ['template' => 'postgres', 'kind' => 'database', 'image' => 'library/postgres'],
         'mysql' => ['template' => 'mysql', 'kind' => 'database', 'image' => 'library/mysql'],
@@ -200,7 +200,7 @@ final class DokployMove
     }
 
     /**
-     * The ServerOS project for a Dokploy project: made the first time, with
+     * The AthelnOS project for a Dokploy project: made the first time, with
      * its tags, and found again by its item after that.
      *
      * @param  array<string, mixed>  $source
@@ -222,7 +222,7 @@ final class DokployMove
         try {
             $project = $this->projects->create($import->workspace, $user, $try);
         } catch (ValidationException $e) {
-            throw new RuntimeException(__('ServerOS couldn’t make the project :name: :why', ['name' => $try, 'why' => collect($e->errors())->flatten()->first() ?? $e->getMessage()]));
+            throw new RuntimeException(__('AthelnOS couldn’t make the project :name: :why', ['name' => $try, 'why' => collect($e->errors())->flatten()->first() ?? $e->getMessage()]));
         }
         // Kept straight away, so a run after one that stopped here finds it, rather than making "Name 2".
         $items[$key] = ImportItem::query()->updateOrCreate(['import_id' => $import->id, 'key' => $key], ['project_id' => $project->id, 'state' => ImportItem::DONE]);
@@ -233,7 +233,7 @@ final class DokployMove
                     Tags::change($import->workspace, 'project', [$project->id], add: $tags);
                 });
             } catch (ValidationException) {
-                // A tag ServerOS won't take (a name too long, say) leaves the project untagged, not unmoved.
+                // A tag AthelnOS won't take (a name too long, say) leaves the project untagged, not unmoved.
             }
         }
 
@@ -283,7 +283,7 @@ final class DokployMove
         DeployRequest::assertDocker($machine, $user);
 
         $database = self::DATABASES[$service['kind']] ?? null;
-        $template = $database === null ? null : ($this->catalog->find($database['template']) ?? throw new RuntimeException("ServerOS has no {$database['template']} template."));
+        $template = $database === null ? null : ($this->catalog->find($database['template']) ?? throw new RuntimeException("AthelnOS has no {$database['template']} template."));
         // On its project before its deploy goes out: if that can't be saved, nothing is deploying without it.
         $created = $target->nodes()->create(['machine_id' => $machine->id, 'environment_id' => $place->id, 'name' => $name,
             'kind' => $database['kind'] ?? 'app', 'template' => $template?->slug]);
@@ -335,11 +335,11 @@ final class DokployMove
         $image = in_array($service['source'], ['docker', null], true) || $service['kind'] === 'libsql' ? $service['image'] : null;
 
         if ($image !== null) {
-            $template = $this->catalog->find('docker-image') ?? throw new RuntimeException('ServerOS has no docker-image template.');
+            $template = $this->catalog->find('docker-image') ?? throw new RuntimeException('AthelnOS has no docker-image template.');
             $build = ['image' => $image, 'volumes' => self::volumes($service)];
         } elseif ($repo !== null && str_starts_with($repo, 'https://')) {
             $dockerfile = $service['build'] === 'dockerfile' || ($service['build'] !== null && ! in_array($service['build'], self::RAILPACK, true));
-            $template = $this->catalog->find($dockerfile ? 'custom-dockerfile' : 'auto-build') ?? throw new RuntimeException('ServerOS has no template to build it.');
+            $template = $this->catalog->find($dockerfile ? 'custom-dockerfile' : 'auto-build') ?? throw new RuntimeException('AthelnOS has no template to build it.');
             $build = array_filter([
                 'dockerfile' => $dockerfile && $service['dockerfile'] !== null && $service['dockerfile'] !== 'Dockerfile' ? $service['dockerfile'] : null,
                 'volumes' => self::volumes($service),
@@ -387,15 +387,15 @@ final class DokployMove
     private function composeJob(string $name, array $service, array $env): array
     {
         if ($service['composeFile'] === null) {
-            throw new RuntimeException(__('Its Compose file is in a repository. Deploy that repository’s Compose file from ServerOS for now.'));
+            throw new RuntimeException(__('Its Compose file is in a repository. Deploy that repository’s Compose file from AthelnOS for now.'));
         }
         try {
             $compose = Yaml::parse($service['composeFile']);
         } catch (ParseException) {
-            throw new RuntimeException(__('ServerOS couldn’t read its Compose file.'));
+            throw new RuntimeException(__('AthelnOS couldn’t read its Compose file.'));
         }
         if (! is_array($compose) || ! is_array($compose['services'] ?? null)) {
-            throw new RuntimeException(__('ServerOS couldn’t read its Compose file.'));
+            throw new RuntimeException(__('AthelnOS couldn’t read its Compose file.'));
         }
         // Its preview waits on these too: two copies on one data directory corrupt it, and a folder emptied on every
         // deploy, or another app's, loses or mixes its files.
@@ -657,7 +657,7 @@ final class DokployMove
      * Whether a service uses a database, by the rule that points it there:
      * its env names the database's Dokploy hostname as a host, whichever
      * project either is in. Moving points every such app at the database's
-     * ServerOS copy.
+     * AthelnOS copy.
      *
      * @param  array<string, mixed>  $project  the service's Dokploy project
      * @param  array<string, mixed>  $environment  the service's Dokploy environment
@@ -683,7 +683,7 @@ final class DokployMove
     /**
      * The tag of a database's Dokploy image when it's its engine's official
      * image (postgres:16, mysql:8.0, docker.io/library/mariadb:10.11), which
-     * ServerOS's template runs; null when it's another image, or Dokploy
+     * AthelnOS's template runs; null when it's another image, or Dokploy
      * didn't say.
      *
      * @param  Service  $service

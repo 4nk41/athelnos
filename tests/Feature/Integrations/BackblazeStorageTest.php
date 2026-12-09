@@ -113,7 +113,7 @@ test('a wrong key, a key for one bucket and a key without writeKeys are turned d
     $this->b2->bucket('photos');
     $one = $this->b2->accountKey('fakeb2onebucket', ['listBuckets', 'writeFiles'], [array_key_first($this->b2->buckets)]);
     b2Connect($workspace, ['key_id' => 'fakeb2onebucket', 'application_key' => $one])
-        ->assertSessionHasErrors(['credentials.application_key' => 'This key only reaches photos. Use the master key or a key for all buckets, so ServerOS can make a bucket for backups.']);
+        ->assertSessionHasErrors(['credentials.application_key' => 'This key only reaches photos. Use the master key or a key for all buckets, so AthelnOS can make a bucket for backups.']);
 
     $read = $this->b2->accountKey('fakeb2readonly', ['listBuckets', 'listFiles', 'readFiles']);
     b2Connect($workspace, ['key_id' => 'fakeb2readonly', 'application_key' => $read])
@@ -132,21 +132,21 @@ test('setting up backups makes a private bucket, a key that can only write there
     b2SetUp($workspace, $integration, ['machines' => [$web->id, $db->id], 'schedule' => 'daily'])
         ->assertSessionHasNoErrors()
         ->assertRedirect()
-        ->assertInertiaFlash('toast.message', 'Backups go to serveros-acme-backups now. A test upload went through.');
+        ->assertInertiaFlash('toast.message', 'Backups go to athelnos-acme-backups now. A test upload went through.');
 
-    $made = $this->b2->bucketNamed('serveros-acme-backups');
+    $made = $this->b2->bucketNamed('athelnos-acme-backups');
     expect($made)->not->toBeNull()
         ->and($this->b2->bodyOf('b2_create_bucket'))->toBe([
             'accountId' => FakeB2::ACCOUNT,
-            'bucketName' => 'serveros-acme-backups',
+            'bucketName' => 'athelnos-acme-backups',
             'bucketType' => 'allPrivate',
-            'bucketInfo' => ['managed-by' => 'ServerOS'],
+            'bucketInfo' => ['managed-by' => 'AthelnOS'],
             'lifecycleRules' => [['fileNamePrefix' => '', 'daysFromUploadingToHiding' => null, 'daysFromHidingToDeleting' => 1]],
         ])
         ->and($this->b2->bodyOf('b2_create_key'))->toBe([
             'accountId' => FakeB2::ACCOUNT,
             'capabilities' => ['writeFiles'],
-            'keyName' => 'serveros-serveros-acme-backups',
+            'keyName' => 'athelnos-athelnos-acme-backups',
             'bucketIds' => [$made['bucketId']],
         ]);
 
@@ -154,22 +154,22 @@ test('setting up backups makes a private bucket, a key that can only write there
     $keyId = array_search($key, $this->b2->keys, true);
     $bucket = IntegrationBucket::query()->sole();
     $destination = BackupDestination::query()->sole();
-    expect($bucket)->toMatchArray(['bucket' => 'serveros-acme-backups', 'bucket_id' => $made['bucketId'], 'endpoint' => 's3.us-west-004.backblazeb2.com', 'region' => 'us-west-004', 'key_id' => $keyId, 'key_kind' => 'b2', 'state' => 'ready', 'pending' => null])
+    expect($bucket)->toMatchArray(['bucket' => 'athelnos-acme-backups', 'bucket_id' => $made['bucketId'], 'endpoint' => 's3.us-west-004.backblazeb2.com', 'region' => 'us-west-004', 'key_id' => $keyId, 'key_kind' => 'b2', 'state' => 'ready', 'pending' => null])
         ->and($bucket->backup_destination_id)->toBe($destination->id)
         ->and($destination->name)->toBe('Backblaze B2')
         ->and($destination->status)->toBe('ready')
         ->and($destination->settings)->toBe([
-            'endpoint' => 's3.us-west-004.backblazeb2.com', 'region' => 'us-west-004', 'bucket' => 'serveros-acme-backups',
+            'endpoint' => 's3.us-west-004.backblazeb2.com', 'region' => 'us-west-004', 'bucket' => 'athelnos-acme-backups',
             'access_key' => $keyId, 'secret_key' => $key['key'], 'path_style' => false, 'prefix' => '',
         ])
         ->and($destination->getRawOriginal('settings'))->not->toContain($key['key'])
-        ->and($this->b2->uploads)->toBe([['key' => $keyId, 'bucket' => 'serveros-acme-backups', 'path' => '/.serveros-check']])
+        ->and($this->b2->uploads)->toBe([['key' => $keyId, 'bucket' => 'athelnos-acme-backups', 'path' => '/.athelnos-check']])
         ->and($web->fresh()->only(['backup_destination_id', 'backup_schedule']))->toBe(['backup_destination_id' => $destination->id, 'backup_schedule' => 'daily'])
         ->and($db->fresh()->only(['backup_destination_id', 'backup_schedule']))->toBe(['backup_destination_id' => $destination->id, 'backup_schedule' => 'weekly'])
         ->and($spare->fresh()->backup_destination_id)->toBeNull();
 
     $setup = Activity::query()->where('action', 'integration.storage_setup')->sole();
-    expect($setup->subject)->toBe('serveros-acme-backups')
+    expect($setup->subject)->toBe('athelnos-acme-backups')
         ->and($setup->meta)->toMatchArray(['provider' => 'Backblaze B2', 'ok' => true, 'machines' => 2])
         ->and(ActivityLine::describe($setup, true)['verb'])->toBe('set up backups in the bucket')
         ->and(Activity::query()->where('action', 'backups.schedule')->pluck('subject')->sort()->values()->all())->toBe(['db-1', 'web-1'])
@@ -179,17 +179,17 @@ test('setting up backups makes a private bucket, a key that can only write there
 test('a name the account has already gets a number, and one another account has gets a random end', function () {
     $workspace = b2Workspace();
     $integration = b2Account($workspace);
-    $this->b2->bucket('serveros-acme-backups');
-    $this->b2->bucket('serveros-acme-backups-2', ours: false);
+    $this->b2->bucket('athelnos-acme-backups');
+    $this->b2->bucket('athelnos-acme-backups-2', ours: false);
 
     b2SetUp($workspace, $integration)->assertSessionHasNoErrors();
 
     $name = IntegrationBucket::query()->sole()->bucket;
     expect($this->b2->bodyOf('b2_list_buckets'))->toBe(['accountId' => FakeB2::ACCOUNT])
-        ->and($name)->toStartWith('serveros-acme-backups-')
-        ->and($name)->not->toBe('serveros-acme-backups-2')
-        ->and($name)->toMatch('/^serveros-acme-backups-[a-z0-9]{5}$/')
-        ->and(collect($this->b2->calls)->where('path', 'b2_create_bucket')->pluck('body.bucketName')->all())->toBe(['serveros-acme-backups-2', $name]);
+        ->and($name)->toStartWith('athelnos-acme-backups-')
+        ->and($name)->not->toBe('athelnos-acme-backups-2')
+        ->and($name)->toMatch('/^athelnos-acme-backups-[a-z0-9]{5}$/')
+        ->and(collect($this->b2->calls)->where('path', 'b2_create_bucket')->pluck('body.bucketName')->all())->toBe(['athelnos-acme-backups-2', $name]);
 });
 
 test('how long backups stay is set as a lifecycle rule, at set up and later', function () {
@@ -251,12 +251,12 @@ test('the account page shows each bucket’s size, file count and an estimated m
     $props = b2AccountProps($workspace, $integration);
 
     expect($props['buckets'][0])->toMatchArray([
-        'name' => 'serveros-acme-backups', 'state' => 'ready', 'keepDays' => null, 'keyMade' => true,
+        'name' => 'athelnos-acme-backups', 'state' => 'ready', 'keepDays' => null, 'keyMade' => true,
         'machines' => [['id' => $web->id, 'name' => 'web-1', 'schedule' => 'daily']],
         'cost' => '$0.42', 'usageError' => null,
     ])->and($props['buckets'][0]['usage'])->toMatchArray(['bytes' => 60_000_002_000, 'files' => 2, 'more' => false])
         ->and($props['price'])->toBe('$6.95 per TB a month')
-        ->and($props['suggestedName'])->toBe('serveros-acme-backups')
+        ->and($props['suggestedName'])->toBe('athelnos-acme-backups')
         ->and($props['keepOptions'])->toBe([30, 90, 180, 365])
         ->and($props['notes'])->toBe([])
         ->and($this->b2->bodyOf('b2_list_file_versions'))->toBe(['bucketId' => $bucket->bucket_id, 'maxFileCount' => '1000']);
@@ -332,7 +332,7 @@ test('disconnecting keeps the bucket, its key and the backups going unless the k
     $keyId = IntegrationBucket::query()->sole()->key_id;
 
     $page = $this->get($workspace->url('/integrations/'.$integration->id))->viewData('page')['props'];
-    expect($page['dependents'])->toBe(['web-1 backs up to serveros-acme-backups. It keeps backing up there after you disconnect, unless you also delete the keys ServerOS made.'])
+    expect($page['dependents'])->toBe(['web-1 backs up to athelnos-acme-backups. It keeps backing up there after you disconnect, unless you also delete the keys AthelnOS made.'])
         ->and($page['disconnectChoices'][0]['key'])->toBe('keys');
 
     $this->delete($workspace->url('/integrations/'.$integration->id))->assertSessionHasErrors('confirm');
@@ -342,12 +342,12 @@ test('disconnecting keeps the bucket, its key and the backups going unless the k
     expect(Integration::query()->count())->toBe(0)
         ->and(IntegrationBucket::query()->count())->toBe(0)
         ->and($this->b2->keys)->toHaveKey($keyId)
-        ->and($this->b2->bucketNamed('serveros-acme-backups'))->not->toBeNull()
+        ->and($this->b2->bucketNamed('athelnos-acme-backups'))->not->toBeNull()
         ->and($web->fresh()->backup_destination_id)->toBe($destination->id)
         ->and(collect($this->b2->calls)->where('path', 'b2_delete_key')->count())->toBe(0);
 });
 
-test('disconnecting with the keys ticked deletes only the keys ServerOS made and their destinations', function () {
+test('disconnecting with the keys ticked deletes only the keys AthelnOS made and their destinations', function () {
     $workspace = b2Workspace();
     $integration = b2Account($workspace);
     $web = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
@@ -360,14 +360,14 @@ test('disconnecting with the keys ticked deletes only the keys ServerOS made and
     expect($this->b2->keys)->not->toHaveKey($keyId)
         ->and($this->b2->keys)->toHaveKey(FakeB2::KEY_ID)
         ->and($this->b2->bodyOf('b2_delete_key'))->toBe(['applicationKeyId' => $keyId])
-        ->and($this->b2->bucketNamed('serveros-acme-backups'))->not->toBeNull()
+        ->and($this->b2->bucketNamed('athelnos-acme-backups'))->not->toBeNull()
         ->and(BackupDestination::query()->count())->toBe(0)
         ->and($web->fresh()->backup_schedule)->toBe('off')
         ->and(collect($this->b2->calls)->pluck('path')->filter(fn ($p) => str_contains($p, 'delete_bucket') || str_contains($p, 'delete_file'))->all())->toBe([])
         ->and(Activity::query()->where('action', 'integration.disconnect')->sole()->meta['also'])->toBe('keys');
 });
 
-test('removing the destination on the Backups page deletes the key ServerOS made and leaves the bucket', function () {
+test('removing the destination on the Backups page deletes the key AthelnOS made and leaves the bucket', function () {
     $workspace = b2Workspace();
     $integration = b2Account($workspace);
     b2SetUp($workspace, $integration)->assertSessionHasNoErrors();
@@ -377,7 +377,7 @@ test('removing the destination on the Backups page deletes the key ServerOS made
 
     expect($this->b2->keys)->not->toHaveKey($bucket->key_id)
         ->and(IntegrationBucket::query()->count())->toBe(0)
-        ->and($this->b2->bucketNamed('serveros-acme-backups'))->not->toBeNull();
+        ->and($this->b2->bucketNamed('athelnos-acme-backups'))->not->toBeNull();
 });
 
 test('a key that can’t delete keys leaves the bucket recorded with what to do', function () {
@@ -390,7 +390,7 @@ test('a key that can’t delete keys leaves the bucket recorded with what to do'
     $this->delete($workspace->url('/backup-destinations/'.$bucket->backup_destination_id))->assertRedirect();
 
     expect($bucket->fresh())->toMatchArray(['state' => 'failed', 'backup_destination_id' => null])
-        ->and($bucket->fresh()->error)->toStartWith('ServerOS couldn’t delete the key it made for this bucket')
+        ->and($bucket->fresh()->error)->toStartWith('AthelnOS couldn’t delete the key it made for this bucket')
         ->and($this->b2->keys)->toHaveKey($bucket->key_id);
 });
 

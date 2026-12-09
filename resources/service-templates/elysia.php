@@ -11,10 +11,10 @@ return [
     'port_editable' => true,
     'health' => '/',
     'notes' => 'Listen on process.env.PORT, for example .listen(process.env.PORT ?? 3000).',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM oven/bun:1
 WORKDIR /app
 COPY package.json bun.lock* bun.lockb* ./

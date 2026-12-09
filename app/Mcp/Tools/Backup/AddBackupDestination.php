@@ -30,7 +30,7 @@ final class AddBackupDestination extends Tool
     public function description(): string
     {
         return 'Adds a place for this workspace’s backups to go, as the Backups page’s Add destination does. '
-            .'type s3: an S3-compatible bucket (AWS, R2, B2, Tigris, MinIO). Give endpoint (the host, like s3.eu-west-2.amazonaws.com), region (auto for R2), bucket, access_key and secret_key; path_style for MinIO and other hosts that want the bucket in the path; prefix for a folder in the bucket. ServerOS uploads a small test file first and only adds the bucket if that works, saying why when it doesn’t. '
+            .'type s3: an S3-compatible bucket (AWS, R2, B2, Tigris, MinIO). Give endpoint (the host, like s3.eu-west-2.amazonaws.com), region (auto for R2), bucket, access_key and secret_key; path_style for MinIO and other hosts that want the bucket in the path; prefix for a folder in the bucket. AthelnOS uploads a small test file first and only adds the bucket if that works, saying why when it doesn’t. '
             .'type machine: another of the workspace’s machines takes the backups over SFTP. Give machine; it must be online. It starts as setting_up and is ready once the machine has set up the receiver: list_backup_destinations shows its status. '
             .'type is taken from what you give when left out. The secret key is never shown again, and the access key only by its last 4 characters. Then point machines at it with update_backup_settings.';
     }
@@ -46,7 +46,7 @@ final class AddBackupDestination extends Tool
             'access_key' => Schema::string('type s3: the access key id.', maxLength: 200),
             'secret_key' => Schema::string('type s3: the secret access key. Write-only: it’s never shown again.', maxLength: 200),
             'path_style' => Schema::boolean('type s3: put the bucket in the path (MinIO and some others) instead of the host. Default false.'),
-            'prefix' => Schema::string('type s3: a folder in the bucket to keep backups under, like serveros.', maxLength: 200),
+            'prefix' => Schema::string('type s3: a folder in the bucket to keep backups under, like athelnos.', maxLength: 200),
             'machine' => Schema::machine('type machine: the machine that takes the backups, by id or name (list_machines shows them).'),
         ], ['name']);
     }

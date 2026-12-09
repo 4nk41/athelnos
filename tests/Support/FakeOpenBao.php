@@ -51,7 +51,7 @@ final class FakeOpenBao
     public ?string $loginRefused = null;
 
     /** @var list<string> */
-    public array $policies = ['default', 'serveros-read'];
+    public array $policies = ['default', 'athelnos-read'];
 
     public ?string $expires = '2027-01-15T10:00:00Z';
 

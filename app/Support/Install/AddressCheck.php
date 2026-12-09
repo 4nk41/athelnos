@@ -32,7 +32,7 @@ class AddressCheck
             return self::result([['warn', 'That’s an IP address. It works, but a domain is easier to keep when you move to another server.']]);
         }
 
-        if (config('serveros.tunnel') === 'cloudflare') {
+        if (config('athelnos.tunnel') === 'cloudflare') {
             return self::result($this->throughTunnel($host, $request));
         }
 
@@ -71,7 +71,7 @@ class AddressCheck
 
         $gateway = strtolower((string) parse_url('tls://'.config('daemon.gateway_host'), PHP_URL_HOST));
         if ($gateway === '' || $gateway === $host) {
-            $lines[] = ['fail', 'Machines can’t connect through the tunnel. Give the gateway a name of its own that points straight at this server, like gateway.'.$host.' (SERVEROS_GATEWAY_HOST in .env).'];
+            $lines[] = ['fail', 'Machines can’t connect through the tunnel. Give the gateway a name of its own that points straight at this server, like gateway.'.$host.' (ATHELNOS_GATEWAY_HOST in .env).'];
 
             return $lines;
         }

@@ -32,7 +32,7 @@ final class Search extends Tool
 
     public function description(): string
     {
-        return 'Find machines, services, monitors and workflows by text, like ⌘K search in the dashboard. Matching is a case-insensitive “contains”: machines by name or IP address; services by their container or unit name or the name ⌘K shows for them (`shownAs`: a label someone gave it, otherwise a tidied name like “Umami” for serveros-umami-umami-1); monitors by name, URL or host; workflows by name. '
+        return 'Find machines, services, monitors and workflows by text, like ⌘K search in the dashboard. Matching is a case-insensitive “contains”: machines by name or IP address; services by their container or unit name or the name ⌘K shows for them (`shownAs`: a label someone gave it, otherwise a tidied name like “Umami” for athelnos-umami-umami-1); monitors by name, URL or host; workflows by name. '
             .'Returns up to `limit` of each kind (default 5) with the ids and keys other tools take (machine id, service key and its machine id, monitor id, workflow id), its status, and its dashboard URL; `more` says which kinds had more matches than shown. Use it to turn a name the person mentions into an id or key for the machine, service, monitor and workflow tools.';
     }
 

@@ -12,17 +12,17 @@ return [
     'health' => '/up',
     'health_retries' => 30,
     'notes' => 'It needs a Postgres database: set DATABASE_URL to one before the first deploy. Migrations run each time it starts. It only answers on the address in APP_URL, so keep that the same as its domain. The first build compiles every crate, so give it a few minutes.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [
         ['key' => 'APP_KEY', 'label' => 'App key', 'default' => '{base64:32}', 'secret' => true, 'hint' => 'Generated. Keep it the same between deploys.'],
         ['key' => 'APP_ENV', 'label' => 'Environment', 'default' => 'production'],
         ['key' => 'APP_DEBUG', 'label' => 'Debug mode', 'default' => 'false'],
         ['key' => 'APP_URL', 'label' => 'App URL', 'default' => '{url}'],
         ['key' => 'DATABASE_URL', 'label' => 'Database URL', 'default' => '', 'secret' => true, 'hint' => 'A Postgres service, like postgres://user:password@host:5432/database.'],
-        ['key' => 'LOG_CHANNEL', 'label' => 'Logs', 'default' => 'stderr', 'hint' => 'stderr puts Laravel’s errors in the container’s output, where ServerOS’s Logs page (and Ask AI) can read them.'],
+        ['key' => 'LOG_CHANNEL', 'label' => 'Logs', 'default' => 'stderr', 'hint' => 'stderr puts Laravel’s errors in the container’s output, where AthelnOS’s Logs page (and Ask AI) can read them.'],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM node:22-bookworm-slim AS node
 
 FROM rust:1-slim-bookworm AS build

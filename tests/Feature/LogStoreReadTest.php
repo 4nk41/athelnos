@@ -45,7 +45,7 @@ function lsrUrl(Workspace $workspace, string $path = '/logs'): string
 
 function lsrBreak(WorkspaceLogStore $store): void
 {
-    $store->forceFill(['database' => sys_get_temp_dir().'/serveros-missing-'.Str::random(8).'/logs.sqlite'])->save();
+    $store->forceFill(['database' => sys_get_temp_dir().'/athelnos-missing-'.Str::random(8).'/logs.sqlite'])->save();
     DB::purge('logs_ws_'.$store->workspace_id);
     LogStore::flush();
 }

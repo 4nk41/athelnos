@@ -27,11 +27,11 @@ export type ExistingSite = {
     /** Containers it sends requests to (Traefik's labels). */
     apps?: string[];
     catchAll?: boolean;
-    /** Why nothing is counted: its config writes no log, or one ServerOS can't read. */
+    /** Why nothing is counted: its config writes no log, or one AthelnOS can't read. */
     unlogged?: 'off' | 'elsewhere' | null;
     editable?: boolean;
     manual?: boolean;
-    /** ServerOS can start, stop or time this site's log. */
+    /** AthelnOS can start, stop or time this site's log. */
     canChange?: boolean;
     update?: string | null;
 };
@@ -420,7 +420,7 @@ const canUndo = computed(
     () => changeable.value && !!existing.value?.copy && !existing.value.manual,
 );
 
-/** How to turn its log on by hand, when ServerOS won't change its config. */
+/** How to turn its log on by hand, when AthelnOS won't change its config. */
 const byHand = computed(() => {
     const site = existing.value;
     if (!site) return '';
@@ -525,7 +525,7 @@ function recorded(): void {
                 {{
                     existing
                         ? $t(
-                              'Turn on Traffic in the machine’s settings to count visits from the access logs your web server already writes. ServerOS only reads them, and visitor IPs never leave the machine.',
+                              'Turn on Traffic in the machine’s settings to count visits from the access logs your web server already writes. AthelnOS only reads them, and visitor IPs never leave the machine.',
                           )
                         : $t(
                               'Turn on Traffic in the machine’s settings to count visits from the proxy’s access logs. Visitor IPs never leave the machine.',
@@ -553,7 +553,7 @@ function recorded(): void {
                               { server: where },
                           )
                         : $t(
-                              'This site’s log goes to syslog or the journal, which ServerOS can’t read. Point it at a file to count its visits.',
+                              'This site’s log goes to syslog or the journal, which AthelnOS can’t read. Point it at a file to count its visits.',
                           )
                 }}
                 <template v-if="unlogged === 'off' && !canStart">
@@ -722,7 +722,7 @@ function recorded(): void {
                                           'Response times show up here for new visits within a couple of minutes.',
                                       )
                                     : $t(
-                                          'This site’s access log doesn’t say how long requests took. ServerOS can add a copy of the log that does, and shows you every line first.',
+                                          'This site’s access log doesn’t say how long requests took. AthelnOS can add a copy of the log that does, and shows you every line first.',
                                       )
                             }}
                         </p>
@@ -823,19 +823,19 @@ function recorded(): void {
                 {{
                     existing.copy
                         ? $t(
-                              'Counted on :name from a log ServerOS added to :server’s config. Visitor IPs and user agents never leave the machine, and pages are shown without their query strings.',
+                              'Counted on :name from a log AthelnOS added to :server’s config. Visitor IPs and user agents never leave the machine, and pages are shown without their query strings.',
                               { name: machineName, server: where },
                           )
                         : fromOutput
                           ? $t(
-                                'Counted on :name from the output of the container :container, which ServerOS only reads. Visitor IPs and user agents never leave the machine, and pages are shown without their query strings.',
+                                'Counted on :name from the output of the container :container, which AthelnOS only reads. Visitor IPs and user agents never leave the machine, and pages are shown without their query strings.',
                                 {
                                     name: machineName,
                                     container: existing.container ?? '',
                                 },
                             )
                           : $t(
-                                'Counted on :name from :files, which ServerOS only reads. Visitor IPs and user agents never leave the machine, and pages are shown without their query strings.',
+                                'Counted on :name from :files, which AthelnOS only reads. Visitor IPs and user agents never leave the machine, and pages are shown without their query strings.',
                                 { name: machineName, files },
                             )
                 }}
@@ -845,7 +845,7 @@ function recorded(): void {
                     class="cursor-pointer text-(--ds-text-muted) underline underline-offset-2 hover:text-(--ds-text)"
                     @click="openChange('remove')"
                 >
-                    {{ $t('Take ServerOS’s lines out') }}
+                    {{ $t('Take AthelnOS’s lines out') }}
                 </button>
             </p>
             <p v-else class="text-xs text-(--ds-text-faint)">

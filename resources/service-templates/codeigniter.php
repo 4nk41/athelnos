@@ -10,14 +10,14 @@ return [
     'web' => true,
     'port_editable' => false,
     'health' => '/',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [
         ['key' => 'CI_ENVIRONMENT', 'label' => 'Environment', 'default' => 'production'],
         ['key' => 'app_baseURL', 'label' => 'Base URL', 'default' => '{url}', 'hint' => 'Overrides app.baseURL. Keep the trailing slash.'],
         ['key' => 'encryption_key', 'label' => 'Encryption key', 'default' => '{random:32}', 'secret' => true, 'hint' => 'Overrides encryption.key. Keep it the same between deploys.'],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM composer:2 AS vendor
 WORKDIR /app
 COPY . .

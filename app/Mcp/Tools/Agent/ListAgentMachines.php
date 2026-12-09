@@ -46,8 +46,8 @@ final class ListAgentMachines extends Tool
                 'url' => $context->url("/machines/{$m['id']}"),
             ], $machines),
             'agents' => AgentSpec::AGENTS,
-            // ServerOS's own machines, when offered: start_agents with on_serveros.
-            'serverOS' => $this->hosting->offer($context->workspace, $context->user),
+            // AthelnOS's own machines, when offered: start_agents with on_athelnos.
+            'athelnos' => $this->hosting->offer($context->workspace, $context->user),
             'planAllows' => $context->workspace->hasAutomations(),
             'note' => collect($machines)->contains(fn (array $m) => collect($m['containers'])->contains('agent', true))
                 ? null

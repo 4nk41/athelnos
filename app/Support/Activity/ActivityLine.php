@@ -85,7 +85,7 @@ final class ActivityLine
             'machine.traffic' => $set(($meta['enabled'] ?? null) === true ? 'started counting site traffic on' : 'stopped counting site traffic on'),
             'machine.traffic_timing' => $set($t('added response times to :site’s access log on', ['site' => (string) ($meta['site'] ?? '')]), null, 'warn'),
             'machine.traffic_logging' => ($meta['action'] ?? null) === 'remove'
-                ? $set($t('took ServerOS’s log out of :site’s config on', ['site' => (string) ($meta['site'] ?? '')]), null, 'warn')
+                ? $set($t('took AthelnOS’s log out of :site’s config on', ['site' => (string) ($meta['site'] ?? '')]), null, 'warn')
                 : $set($t('started logging :site on', ['site' => (string) ($meta['site'] ?? '')]), null, 'warn'),
             'machine.traffic_file' => ($meta['action'] ?? null) === 'remove'
                 ? $set($t('stopped counting the log file :name on', ['name' => (string) ($meta['name'] ?? '')]))
@@ -110,7 +110,7 @@ final class ActivityLine
             'machine.ssh_access.failed' => $set('didn’t get SSH access', null, 'bad'),
             'machine.ssh_access.end' => $set('lost SSH access'),
             'machine.remove' => $set('removed the machine', null, 'bad'),
-            'machine.readme_write' => $set('asked ServerOS to write the readme again for'),
+            'machine.readme_write' => $set('asked AthelnOS to write the readme again for'),
             'machine.server_create' => $set('made the server', trim(implode(' ', array_filter([
                 isset($meta['provider']) ? $t('at :provider', ['provider' => (string) $meta['provider']]) : null,
                 isset($meta['type'], $meta['location']) ? $t('(:type in :location)', ['type' => (string) $meta['type'], 'location' => (string) $meta['location']]) : null,
@@ -187,7 +187,7 @@ final class ActivityLine
             'status_page.incident_update' => $set('posted an update on', null),
             'status_page.incident_resolve' => $set('resolved the incident', null),
             'status_page.incident_delete' => $set('deleted the incident', null, 'warn'),
-            'plan.set_by_serveros' => $set($a->subject ? 'moved the workspace to' : 'took the workspace off its plan', $a->subject ? trim(($meta['interval'] ?? '').(isset($meta['until']) ? $t(', until :until', ['until' => $meta['until']]) : '')) ?: null : null),
+            'plan.set_by_athelnos' => $set($a->subject ? 'moved the workspace to' : 'took the workspace off its plan', $a->subject ? trim(($meta['interval'] ?? '').(isset($meta['until']) ? $t(', until :until', ['until' => $meta['until']]) : '')) ?: null : null),
             'plan.manual_ended' => $set('ended', 'when its time ran out', 'warn'),
             'plan.payment_failed' => $set('couldn’t renew', isset($meta['until']) ? $t('because the payment didn’t go through; it ends on :until unless it’s paid', ['until' => $meta['until']]) : 'because the payment didn’t go through', 'warn'),
             'plan.ended' => $set('ended', match ($meta['reason'] ?? null) {
@@ -219,12 +219,12 @@ final class ActivityLine
             'workspace.theme_import' => $set('added the shared theme'),
             'workspace.log_storage_update' => $set(($meta['added'] ?? false) ? 'added a log database at' : 'changed the log database at', isset($meta['prune']) ? ($meta['prune'] ? 'to delete lines after the plan’s retention' : 'to keep lines until you delete them') : null),
             'workspace.log_storage_enable' => $set('started keeping logs in the database at', null, 'good'),
-            'workspace.log_storage_disable' => $set('stopped keeping logs in the database at', 'so new lines go to ServerOS again', 'warn'),
+            'workspace.log_storage_disable' => $set('stopped keeping logs in the database at', 'so new lines go to AthelnOS again', 'warn'),
             'workspace.log_storage_remove' => $set('removed the log database at', null, 'warn'),
-            'workspace.license_add' => $set('added the ServerOS Business license for', null, 'good'),
-            'workspace.license_remove' => $set('removed the ServerOS Business license for', null, 'warn'),
+            'workspace.license_add' => $set('added the AthelnOS Business license for', null, 'good'),
+            'workspace.license_remove' => $set('removed the AthelnOS Business license for', null, 'warn'),
             'workspace.delete' => $set('deleted the workspace', null, 'bad'),
-            'panel.update' => $set('started updating ServerOS to', null),
+            'panel.update' => $set('started updating AthelnOS to', null),
             'panel.backups' => $set('changed the backup schedule of'),
             'panel.updated' => $set('is on', $t(':to, updated from :from', ['to' => $meta['to'] ?? '', 'from' => $meta['from'] ?? '']), 'good'),
             'panel.mail_test' => ($meta['failed'] ?? false) ? $set('couldn’t send a test email to', null, 'bad') : $set('sent a test email to'),
@@ -342,7 +342,7 @@ final class ActivityLine
             'sso.encryption_rotation_finish' => $set('retired the old encryption certificate of', null, 'warn'),
             'sso.identity_unlink' => $set('unlinked the SSO sign-in of', isset($meta['connection']) ? $t('from :name', ['name' => $meta['connection']]) : null, 'warn'),
             'sso.identities_reset' => $set('changed the identity provider or certificate behind', $t('so :count people with accounts of their own link again at their next sign-in', ['count' => (string) ($meta['count'] ?? 0)]), 'warn'),
-            'sso.identity_link' => $set('linked their ServerOS account to', 'after signing in to it', 'good'),
+            'sso.identity_link' => $set('linked their AthelnOS account to', 'after signing in to it', 'good'),
             'sso.account_reclaimed' => $set('took over an account that had never confirmed their email, by signing in to', null, 'warn'),
             'sso.logout_by_idp' => $set('was signed out by', 'after logging out there'),
             'sso.metadata_certificates_changed' => $set('has new signing certificates', 'from its metadata'),
@@ -429,7 +429,7 @@ final class ActivityLine
             'integration.check' => ($meta['ok'] ?? false) ? $set('checked', 'and it works again', 'good') : $set('checked', 'and it was turned down', 'bad'),
             'integration.disconnect' => $set('disconnected', isset($meta['provider']) ? $t('(:provider)', ['provider' => (string) $meta['provider']]) : null, 'warn'),
             'integration.routing' => $set('changed what goes to', isset($meta['provider']) ? $t('(:provider)', ['provider' => (string) $meta['provider']]) : null),
-            'integration.regions' => $set('changed the regions ServerOS looks in for', isset($meta['regions']) ? $t('to :regions', ['regions' => (string) $meta['regions']]) : null),
+            'integration.regions' => $set('changed the regions AthelnOS looks in for', isset($meta['regions']) ? $t('to :regions', ['regions' => (string) $meta['regions']]) : null),
             'integration.test' => ($meta['ok'] ?? false) ? $set('sent a test event to', null, 'good') : $set('sent a test event to', 'and it didn’t go through', 'bad'),
             'integration.retry' => $set('sent again what failed to go to'),
             'integration.storage_setup' => ($meta['ok'] ?? true)
@@ -693,7 +693,7 @@ final class ActivityLine
 
         $words = $line['leads']
             ? [$line['subject'], $line['verb']]
-            : [self::actor($a)['name'] ?? 'ServerOS', $line['verb'], $line['subject']];
+            : [self::actor($a)['name'] ?? 'AthelnOS', $line['verb'], $line['subject']];
         $words[] = $line['after'];
         if ($a->machine !== null && $line['subject'] !== $a->machine->name) {
             $on = __('on :machine', ['machine' => $a->machine->name]);

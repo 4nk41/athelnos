@@ -47,7 +47,7 @@ class ReadImport implements ShouldQueue
             };
             // Kept, and decrypted on every look at it, so it has to stay a reasonable size.
             if (strlen((string) json_encode($snapshot)) > DokploySnapshot::MAX_BYTES) {
-                throw new ImportFailed(self::t('That’s more than ServerOS keeps in one import. Export one project from Dokploy and import the file instead.'));
+                throw new ImportFailed(self::t('That’s more than AthelnOS keeps in one import. Export one project from Dokploy and import the file instead.'));
             }
             // A new export of the same project, not another one in its place.
             $before = array_column($import->snapshot['projects'] ?? [], 'id');

@@ -22,7 +22,7 @@ use Laravel\Socialite\Two\User as SocialiteUser;
 require_once __DIR__.'/../../SsoHelpers.php';
 
 beforeEach(function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     ssoFakeOidc();
 });
 
@@ -56,7 +56,7 @@ test('an OIDC connection is set up, its issuer checked against discovery, its se
     $this->post(ssoHost($workspace, '/settings/sso'), ['type' => 'oidc', 'name' => 'Okta'])->assertSessionHasNoErrors();
     $this->put(ssoHost($workspace, '/settings/sso/'.ssoConnection($workspace)->uid), [
         'issuer' => SSO_ISSUER.'/',
-        'client_id' => 'serveros-client',
+        'client_id' => 'athelnos-client',
         'client_secret' => 'shh-secret',
         'scopes' => 'openid email profile groups',
         'group_attribute' => 'groups',
@@ -65,7 +65,7 @@ test('an OIDC connection is set up, its issuer checked against discovery, its se
 
     $connection = ssoConnection($workspace);
     expect($connection->only(['type', 'name', 'issuer', 'client_id', 'client_secret', 'default_role', 'enabled']))->toBe([
-        'type' => 'oidc', 'name' => 'Okta', 'issuer' => SSO_ISSUER, 'client_id' => 'serveros-client',
+        'type' => 'oidc', 'name' => 'Okta', 'issuer' => SSO_ISSUER, 'client_id' => 'athelnos-client',
         'client_secret' => 'shh-secret', 'default_role' => 'viewer', 'enabled' => false,
     ])
         ->and($connection->discovery['token_endpoint'])->toBe(SSO_ISSUER.'/token')
@@ -77,7 +77,7 @@ test('an OIDC connection is set up, its issuer checked against discovery, its se
     $this->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/security'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('sso.connections.0.hasClientSecret', true)
-            ->where('sso.connections.0.clientId', 'serveros-client')
+            ->where('sso.connections.0.clientId', 'athelnos-client')
             ->missing('sso.connections.0.clientSecret')
             ->where('sso.connections.0.redirectUri', ssoRoot('/sso/callback/'.ssoConnection($workspace)->uid))
             ->where('sso.connections.0.sharedRedirectUri', false)

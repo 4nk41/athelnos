@@ -273,7 +273,7 @@ test('deploy_template builds a PHP app on the version asked for, and only PHP te
     $result = mcpCall($workspace, $key, 'deploy_template', [...$app, 'php' => '8.1']);
     expect($result['error'])->toBeFalse($result['text']);
     $job = DaemonJob::query()->where('service', 'old-app')->sole()->command['job'];
-    expect($job['files']['.serveros/Dockerfile'])->toContain('FROM serversideup/php:8.1-fpm-nginx')
+    expect($job['files']['.athelnos/Dockerfile'])->toContain('FROM serversideup/php:8.1-fpm-nginx')
         ->and($job['health']['path'] ?? $job['health'])->not->toBeNull();
 
     expect(mcpCall($workspace, $key, 'deploy_template', [...$app, 'name' => 'other', 'php' => '5.6'])['error'])->toBeTrue()
@@ -293,7 +293,7 @@ test('get_connection gives an app the database’s settings at the Docker bridge
         ->and($result['data']['host'])->toBe('172.18.0.1')
         ->and($result['data']['env'])->toMatchArray(['DB_CONNECTION' => 'pgsql', 'DB_HOST' => '172.18.0.1', 'DB_PORT' => '5432', 'DB_DATABASE' => 'shop', 'DB_USERNAME' => 'app', 'DB_PASSWORD' => 's3cret']);
 
-    expect(mcpCall($workspace, $key, 'get_connection', ['machine' => 'web-1', 'service' => 'shop'])['text'])->toContain('isn’t a database or cache ServerOS deployed')
+    expect(mcpCall($workspace, $key, 'get_connection', ['machine' => 'web-1', 'service' => 'shop'])['text'])->toContain('isn’t a database or cache AthelnOS deployed')
         ->and(mcpCall($workspace, mcpKey($workspace, scopes: [Scopes::READ]), 'get_connection', ['machine' => 'web-1', 'service' => 'postgres'])['error'])->toBeTrue();
 });
 
@@ -329,7 +329,7 @@ test('get_connection refuses a MongoDB whose login is in OpenBao, saying why, in
 
     $result = mcpCall($workspace, $key, 'get_connection', ['machine' => 'web-1', 'service' => 'mongo']);
     expect($result['error'])->toBeTrue()
-        ->and($result['text'])->toContain('The database’s login (MONGO_USER, MONGO_PASSWORD) is kept in OpenBao, which ServerOS never reads, so it can’t build MONGODB_URI for the app.');
+        ->and($result['text'])->toContain('The database’s login (MONGO_USER, MONGO_PASSWORD) is kept in OpenBao, which AthelnOS never reads, so it can’t build MONGODB_URI for the app.');
 });
 
 test('templates that control Docker on the machine need a connection allowed to run commands', function () {

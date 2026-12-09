@@ -11,10 +11,10 @@ return [
     'port_editable' => true,
     'health' => '/',
     'notes' => 'Runs deno task build. Fresh 2 is served from _fresh/server.js, Fresh 1 from main.ts.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM denoland/deno:latest
 WORKDIR /app
 COPY . .

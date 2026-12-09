@@ -21,7 +21,7 @@ class MonitorSettings
         }
 
         if (Edition::selfHosted()) {
-            return "This install allows {$limit} monitors per workspace. Remove one, or ask whoever runs this install to raise SERVEROS_SELF_HOSTED_MONITORS.";
+            return "This install allows {$limit} monitors per workspace. Remove one, or ask whoever runs this install to raise ATHELNOS_SELF_HOSTED_MONITORS.";
         }
 
         return $limit === 0

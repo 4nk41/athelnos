@@ -12,7 +12,7 @@ return [
     'health' => null,
     'notes' => 'Uses TCP and UDP port 7777, open to the internet, so it can’t share a machine with another server on 7777 like ARK: Survival Evolved or Terraria. Needs an x86 (amd64) machine with about 16 GB of RAM and 40 GB of disk, and the first start downloads the game, so give it a while. Game settings live in ShooterGame/Saved/Config on the saved volume.',
     'env' => [
-        ['key' => 'SESSION_NAME', 'label' => 'Server name', 'default' => 'ServerOS ARK Ascended'],
+        ['key' => 'SESSION_NAME', 'label' => 'Server name', 'default' => 'AthelnOS ARK Ascended'],
         ['key' => 'MAP_NAME', 'label' => 'Map', 'default' => 'TheIsland', 'hint' => 'TheIsland, TheCenter, ScorchedEarth, Ragnarok, Aberration and so on.'],
         ['key' => 'SERVER_PASSWORD', 'label' => 'Join password', 'hint' => 'Letters and numbers only. Leave empty for an open server.'],
         ['key' => 'SERVER_ADMIN_PASSWORD', 'label' => 'Admin password', 'default' => '{random:24}', 'secret' => true],
@@ -30,7 +30,7 @@ services:
     security_opt:
       - seccomp=unconfined
     environment:
-      INSTANCE_NAME: serveros
+      INSTANCE_NAME: athelnos
       TZ: ${TZ}
       SESSION_NAME: ${SESSION_NAME}
       MAP_NAME: ${MAP_NAME}

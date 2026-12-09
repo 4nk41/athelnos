@@ -203,8 +203,8 @@ test('a key that runs commands needs a fresh two-factor code, like the console',
 
 test('a provisioning script gets a one-time token for each new server, for as long as it asks', function () {
     config()->set('daemon.install_ready', true);
-    config()->set('daemon.install_url', 'https://serveros.test/install.sh');
-    config()->set('daemon.panel_url', 'https://serveros.test');
+    config()->set('daemon.install_url', 'https://athelnos.test/install.sh');
+    config()->set('daemon.panel_url', 'https://athelnos.test');
     [$workspace, , $key] = apiWorkspace();
 
     $data = api('POST', 'machines', $key, ['expiresInMinutes' => 120])->assertOk()->json('data');

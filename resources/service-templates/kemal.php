@@ -11,10 +11,10 @@ return [
     'port_editable' => true,
     'health' => '/',
     'notes' => 'Builds the first target in shard.yml and starts it with Kemal\'s -b and -p flags.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM crystallang/crystal:latest-alpine AS build
 WORKDIR /src
 COPY shard.yml shard.lock* ./

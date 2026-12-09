@@ -47,7 +47,7 @@ final class ListServiceGroups extends Tool
             'machine' => ['id' => $machine->id, 'name' => $machine->name],
             'groups' => $groups->map(fn (ServiceGroup $group) => ServiceGroups::present($context, $machine, $group))->all(),
             'stacks' => $stacks->map(fn ($inside, $project) => [
-                'name' => preg_replace('/^serveros-/', '', (string) $project),
+                'name' => preg_replace('/^athelnos-/', '', (string) $project),
                 'composeProject' => (string) $project,
                 'services' => $inside->map(fn (array $s) => ['key' => $s['key'], 'name' => $s['display'], 'status' => $s['status'] ?? 'unknown'])->values()->all(),
             ])->values()->all(),

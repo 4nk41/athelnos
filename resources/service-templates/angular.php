@@ -10,10 +10,10 @@ return [
     'web' => true,
     'port_editable' => false,
     'health' => '/',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./
@@ -24,10 +24,10 @@ RUN npm run build
 RUN mkdir /site && cp -r "$(dirname "$(find dist -name index.html | sort | head -n 1)")"/. /site/
 
 FROM nginx:1.27-alpine
-COPY .serveros/nginx.conf /etc/nginx/conf.d/default.conf
+COPY .athelnos/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /site /usr/share/nginx/html
 DOCKERFILE,
-        '.serveros/nginx.conf' => <<<'NGINX'
+        '.athelnos/nginx.conf' => <<<'NGINX'
 server {
     listen 80;
     root /usr/share/nginx/html;

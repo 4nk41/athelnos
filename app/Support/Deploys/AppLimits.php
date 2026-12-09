@@ -68,7 +68,7 @@ final class AppLimits
             return 'Limits work for apps that run as one container. This app runs from a Compose file, so set them there (cpus and mem_limit).';
         }
         if (! DaemonJobQueue::canLimitResources($machine)) {
-            return $machine->name.'’s daemon is too old to limit an app’s CPU and memory. It updates itself, or run “sudo serverosd update” on the server.';
+            return $machine->name.'’s daemon is too old to limit an app’s CPU and memory. It updates itself, or run “sudo athelnosd update” on the server.';
         }
 
         return null;

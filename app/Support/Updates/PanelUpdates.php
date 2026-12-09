@@ -96,10 +96,10 @@ final class PanelUpdates
         if (PanelUpdate::query()->whereIn('status', [PanelUpdate::REQUESTED, PanelUpdate::RUNNING])->exists()) {
             throw new RuntimeException(__('An update is already on its way.'));
         }
-        if (! (bool) config('serveros.install.docker') || ! self::updaterSeen()) {
+        if (! (bool) config('athelnos.install.docker') || ! self::updaterSeen()) {
             throw new RuntimeException(__('The server isn’t running the updater, so this install can’t update from here yet.'));
         }
-        $release = self::available() ?? throw new RuntimeException(__('This install already runs the newest ServerOS.'));
+        $release = self::available() ?? throw new RuntimeException(__('This install already runs the newest AthelnOS.'));
 
         return PanelUpdate::query()->create([
             'version' => $release['version'],
@@ -154,7 +154,7 @@ final class PanelUpdates
                 continue;
             }
         }
-        Activity::system($workspace, 'panel.updated', 'ServerOS', meta: ['from' => $update->from_version, 'to' => $running, 'machines' => $sent]);
+        Activity::system($workspace, 'panel.updated', 'AthelnOS', meta: ['from' => $update->from_version, 'to' => $running, 'machines' => $sent]);
 
         return $sent;
     }
@@ -163,7 +163,7 @@ final class PanelUpdates
     {
         $update->fail($error);
         if ($update->workspace_id !== null) {
-            Activity::system($update->workspace_id, 'panel.update_failed', 'ServerOS', meta: ['version' => $update->version, 'error' => $update->error]);
+            Activity::system($update->workspace_id, 'panel.update_failed', 'AthelnOS', meta: ['version' => $update->version, 'error' => $update->error]);
         }
     }
 
@@ -171,9 +171,9 @@ final class PanelUpdates
     {
         $stale = now()->subMinutes(self::STALE_MINUTES);
         PanelUpdate::query()->where('status', PanelUpdate::REQUESTED)->where('created_at', '<', $stale)->get()
-            ->each(fn (PanelUpdate $update) => self::failed($update, __('The server didn’t pick the update up. Check the updater runs there with serveros-panel schedule.')));
+            ->each(fn (PanelUpdate $update) => self::failed($update, __('The server didn’t pick the update up. Check the updater runs there with athelnos-panel schedule.')));
         PanelUpdate::query()->where('status', PanelUpdate::RUNNING)->where('started_at', '<', $stale)->get()
-            ->each(fn (PanelUpdate $update) => self::failed($update, __('The update didn’t finish. See /var/log/serveros-panel-update.log on the server.')));
+            ->each(fn (PanelUpdate $update) => self::failed($update, __('The update didn’t finish. See /var/log/athelnos-panel-update.log on the server.')));
     }
 
     /** @return array<string, mixed> */
@@ -185,7 +185,7 @@ final class PanelUpdates
 
         return [
             'current' => self::current(),
-            'docker' => (bool) config('serveros.install.docker'),
+            'docker' => (bool) config('athelnos.install.docker'),
             'latest' => $check['release'] ?? null,
             'available' => self::available() !== null,
             'checkedAt' => isset($check['checkedAt']) ? now()->setTimestamp($check['checkedAt'])->toIso8601String() : null,
@@ -207,13 +207,13 @@ final class PanelUpdates
     /** @return array{version: string, url: string|null, publishedAt: string|null}|null|false */
     private static function fetch(): array|false|null
     {
-        $feed = (string) config('serveros.updates.feed_url');
+        $feed = (string) config('athelnos.updates.feed_url');
         if (! filter_var($feed, FILTER_VALIDATE_URL)) {
             return null;
         }
         try {
             $response = Http::timeout(10)->connectTimeout(5)->acceptJson()
-                ->withUserAgent('ServerOS/'.self::current())
+                ->withUserAgent('AthelnOS/'.self::current())
                 ->get($feed);
         } catch (ConnectionException) {
             return false;

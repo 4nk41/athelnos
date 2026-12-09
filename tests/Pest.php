@@ -60,10 +60,10 @@ function mcpCall(Workspace $workspace, string $key, string $tool, array $argumen
 
 function ownLogStore(Workspace $workspace, array $attributes = []): WorkspaceLogStore
 {
-    $path = tempnam(sys_get_temp_dir(), 'serveros-logstore-');
+    $path = tempnam(sys_get_temp_dir(), 'athelnos-logstore-');
     $store = WorkspaceLogStore::query()->forceCreate([
         'workspace_id' => $workspace->id, 'driver' => 'sqlite', 'host' => 'db.example.com', 'port' => 5432,
-        'database' => $path, 'username' => 'serveros', 'password' => 'secret', 'enabled' => true, ...$attributes,
+        'database' => $path, 'username' => 'athelnos', 'password' => 'secret', 'enabled' => true, ...$attributes,
     ]);
     LogStore::install($store);
     LogStore::flush();

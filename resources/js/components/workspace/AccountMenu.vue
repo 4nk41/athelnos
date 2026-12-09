@@ -12,7 +12,7 @@ import {
     DropdownMenuSubTrigger,
     DropdownMenuTrigger,
 } from 'reka-ui';
-import serverosMark from '@/components/dash/assets/serveros-mark.svg?raw';
+import athelnosMark from '@/components/dash/assets/athelnos-mark.svg?raw';
 import DashAvatar from '@/components/dash/DashAvatar.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import logoutFill from '@/components/workspace/account/logout-fill.svg?raw';
@@ -272,7 +272,7 @@ const shortcut =
                     <span
                         class="flex h-3.5 w-[12.39px] shrink-0 text-fg-primary [&>svg]:size-full"
                         aria-hidden="true"
-                        v-html="serverosMark"
+                        v-html="athelnosMark"
                     />
                     <span
                         class="text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary"

@@ -266,7 +266,7 @@ const grouping = computed(() => {
         entries.push({
             id,
             kind: 'stack',
-            name: project.replace(/^serveros-/, ''),
+            name: project.replace(/^athelnos-/, ''),
             group: null,
         });
         members.set(id, inside);
@@ -327,7 +327,7 @@ const empty = computed(
         props.building.length === 0,
 );
 
-const storageKey = computed(() => `serveros:open-groups:${props.machineId}`);
+const storageKey = computed(() => `athelnos:open-groups:${props.machineId}`);
 
 function readOpen(): Set<string> {
     try {

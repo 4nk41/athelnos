@@ -39,7 +39,7 @@ function wfpSetup(): array
         'daemon_version' => '0.1.1-pre.40',
         'facts' => ['docker_version' => '27.3.1', 'interfaces' => [['name' => 'docker0', 'addresses' => ['172.17.0.1/16']]]],
         'inventory' => ['services' => [
-            ['key' => 'docker:copy1', 'name' => 'serveros-shop-db-staging-postgres-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'serveros-shop-db-staging']],
+            ['key' => 'docker:copy1', 'name' => 'athelnos-shop-db-staging-postgres-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'athelnos-shop-db-staging']],
         ]],
     ])->save();
 
@@ -233,7 +233,7 @@ test('the staging templates fill in the first project’s copy, and the editor g
 test('a command that exits badly takes the failed path, and one that works goes on', function (int $code, string $port) {
     [$workspace, $machine] = wfpSetup();
     $workspace->owner->forceFill(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
-    $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:app1', 'name' => 'serveros-shop-aaaaaaaaaaaa', 'kind' => 'app', 'status' => 'running', 'details' => ['managed' => 'true']]]]])->save();
+    $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:app1', 'name' => 'athelnos-shop-aaaaaaaaaaaa', 'kind' => 'app', 'status' => 'running', 'details' => ['managed' => 'true']]]]])->save();
 
     $run = wfpRun($workspace, 'command', ['machine_id' => (string) $machine->id, 'service' => 'docker:app1', 'command' => 'php artisan migrate --force']);
     wfpFinish(DaemonJob::query()->where('kind', 'service_exec')->sole(), 'succeeded', ['exit_code' => $code]);

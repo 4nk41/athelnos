@@ -15,7 +15,7 @@ use App\Support\Deploys\ServiceLabels;
  * Prometheus text format (MetricsController) and as OTLP (GrafanaPush), with
  * names that come out the same in Prometheus either way.
  *
- * A machine that stopped reporting only has serveros_machine_up 0: its
+ * A machine that stopped reporting only has athelnos_machine_up 0: its
  * other values would be stale.
  *
  * @phpstan-type Point array{labels: array<string, string>, value: float|int}
@@ -24,24 +24,24 @@ use App\Support\Deploys\ServiceLabels;
 final class WorkspaceMetrics
 {
     private const array SERIES = [
-        'serveros_machine_up' => ['1 when the machine is reporting to ServerOS, 0 when it stopped.', ''],
-        'serveros_machine_cpu_percent' => ['CPU in use, as a percentage of all cores.', '%'],
-        'serveros_machine_cpu_cores' => ['CPU cores.', ''],
-        'serveros_machine_memory_used_bytes' => ['Memory in use.', 'By'],
-        'serveros_machine_memory_total_bytes' => ['Memory installed.', 'By'],
-        'serveros_machine_disk_used_percent' => ['How full the fullest disk is.', '%'],
-        'serveros_machine_disk_used_bytes' => ['Space used on each disk.', 'By'],
-        'serveros_machine_disk_total_bytes' => ['Size of each disk.', 'By'],
-        'serveros_machine_load1' => ['Load average over 1 minute.', ''],
-        'serveros_machine_load5' => ['Load average over 5 minutes.', ''],
-        'serveros_machine_load15' => ['Load average over 15 minutes.', ''],
-        'serveros_machine_network_receive_bytes_per_second' => ['Bytes received per second over the last minute.', 'By/s'],
-        'serveros_machine_network_transmit_bytes_per_second' => ['Bytes sent per second over the last minute.', 'By/s'],
-        'serveros_machine_processes' => ['Processes running.', ''],
-        'serveros_machine_uptime_seconds' => ['Seconds since the machine booted.', 's'],
-        'serveros_service_up' => ['1 when the service is running, 0 when it isn’t.', ''],
-        'serveros_monitor_up' => ['1 when the monitor’s last check passed, 0 when it failed.', ''],
-        'serveros_monitor_response_seconds' => ['How long the monitor’s last check took.', 's'],
+        'athelnos_machine_up' => ['1 when the machine is reporting to AthelnOS, 0 when it stopped.', ''],
+        'athelnos_machine_cpu_percent' => ['CPU in use, as a percentage of all cores.', '%'],
+        'athelnos_machine_cpu_cores' => ['CPU cores.', ''],
+        'athelnos_machine_memory_used_bytes' => ['Memory in use.', 'By'],
+        'athelnos_machine_memory_total_bytes' => ['Memory installed.', 'By'],
+        'athelnos_machine_disk_used_percent' => ['How full the fullest disk is.', '%'],
+        'athelnos_machine_disk_used_bytes' => ['Space used on each disk.', 'By'],
+        'athelnos_machine_disk_total_bytes' => ['Size of each disk.', 'By'],
+        'athelnos_machine_load1' => ['Load average over 1 minute.', ''],
+        'athelnos_machine_load5' => ['Load average over 5 minutes.', ''],
+        'athelnos_machine_load15' => ['Load average over 15 minutes.', ''],
+        'athelnos_machine_network_receive_bytes_per_second' => ['Bytes received per second over the last minute.', 'By/s'],
+        'athelnos_machine_network_transmit_bytes_per_second' => ['Bytes sent per second over the last minute.', 'By/s'],
+        'athelnos_machine_processes' => ['Processes running.', ''],
+        'athelnos_machine_uptime_seconds' => ['Seconds since the machine booted.', 's'],
+        'athelnos_service_up' => ['1 when the service is running, 0 when it isn’t.', ''],
+        'athelnos_monitor_up' => ['1 when the monitor’s last check passed, 0 when it failed.', ''],
+        'athelnos_monitor_response_seconds' => ['How long the monitor’s last check took.', 's'],
     ];
 
     /** @return list<Series> */
@@ -60,27 +60,27 @@ final class WorkspaceMetrics
             /** @var Machine $machine */
             $labels = [...$base, 'machine' => $machine->name, 'machine_id' => (string) $machine->id];
             $online = $machine->isOnline();
-            $add('serveros_machine_up', $labels, $online ? 1 : 0);
+            $add('athelnos_machine_up', $labels, $online ? 1 : 0);
             if (! $online) {
                 continue;
             }
             $facts = is_array($machine->facts) ? $machine->facts : [];
-            $add('serveros_machine_cpu_percent', $labels, $machine->cpu_percent);
-            $add('serveros_machine_cpu_cores', $labels, is_numeric($facts['cpu_cores'] ?? null) ? (int) $facts['cpu_cores'] : null);
-            $add('serveros_machine_memory_used_bytes', $labels, $machine->memory_used_mb === null ? null : $machine->memory_used_mb * 1024 * 1024);
-            $add('serveros_machine_memory_total_bytes', $labels, is_numeric($facts['memory_bytes'] ?? null) ? (int) $facts['memory_bytes'] : null);
-            $add('serveros_machine_disk_used_percent', $labels, $machine->fullestDisk());
+            $add('athelnos_machine_cpu_percent', $labels, $machine->cpu_percent);
+            $add('athelnos_machine_cpu_cores', $labels, is_numeric($facts['cpu_cores'] ?? null) ? (int) $facts['cpu_cores'] : null);
+            $add('athelnos_machine_memory_used_bytes', $labels, $machine->memory_used_mb === null ? null : $machine->memory_used_mb * 1024 * 1024);
+            $add('athelnos_machine_memory_total_bytes', $labels, is_numeric($facts['memory_bytes'] ?? null) ? (int) $facts['memory_bytes'] : null);
+            $add('athelnos_machine_disk_used_percent', $labels, $machine->fullestDisk());
             foreach ($machine->volumes() as $disk) {
-                $add('serveros_machine_disk_used_bytes', [...$labels, 'mount' => $disk['mount']], $disk['used']);
-                $add('serveros_machine_disk_total_bytes', [...$labels, 'mount' => $disk['mount']], $disk['total']);
+                $add('athelnos_machine_disk_used_bytes', [...$labels, 'mount' => $disk['mount']], $disk['used']);
+                $add('athelnos_machine_disk_total_bytes', [...$labels, 'mount' => $disk['mount']], $disk['total']);
             }
-            $add('serveros_machine_load1', $labels, $machine->load_1);
-            $add('serveros_machine_load5', $labels, $machine->load_5);
-            $add('serveros_machine_load15', $labels, $machine->load_15);
-            $add('serveros_machine_network_receive_bytes_per_second', $labels, $machine->net_rx_rate);
-            $add('serveros_machine_network_transmit_bytes_per_second', $labels, $machine->net_tx_rate);
-            $add('serveros_machine_processes', $labels, $machine->processes);
-            $add('serveros_machine_uptime_seconds', $labels, is_numeric($facts['boot_ts'] ?? null) ? max(0, now()->getTimestamp() - (int) $facts['boot_ts']) : null);
+            $add('athelnos_machine_load1', $labels, $machine->load_1);
+            $add('athelnos_machine_load5', $labels, $machine->load_5);
+            $add('athelnos_machine_load15', $labels, $machine->load_15);
+            $add('athelnos_machine_network_receive_bytes_per_second', $labels, $machine->net_rx_rate);
+            $add('athelnos_machine_network_transmit_bytes_per_second', $labels, $machine->net_tx_rate);
+            $add('athelnos_machine_processes', $labels, $machine->processes);
+            $add('athelnos_machine_uptime_seconds', $labels, is_numeric($facts['boot_ts'] ?? null) ? max(0, now()->getTimestamp() - (int) $facts['boot_ts']) : null);
 
             $seen = [];
             foreach ((array) ($machine->inventory['services'] ?? []) as $service) {
@@ -92,7 +92,7 @@ final class WorkspaceMetrics
                     continue;
                 }
                 $seen[$identity] = true;
-                $add('serveros_service_up', [
+                $add('athelnos_service_up', [
                     ...$labels,
                     'service' => ServiceLabels::for($machine, $service) ?? AppReleases::parse($service['name'] ?? null)['app'] ?? ltrim((string) ($service['name'] ?? $service['key']), '/'),
                     'service_id' => $identity,
@@ -107,8 +107,8 @@ final class WorkspaceMetrics
                 continue;
             }
             $labels = [...$base, 'monitor' => $monitor->name, 'monitor_id' => (string) $monitor->id, 'type' => $monitor->type, 'target' => $monitor->target()];
-            $add('serveros_monitor_up', $labels, $monitor->status === 'up' ? 1 : 0);
-            $add('serveros_monitor_response_seconds', $labels, $monitor->last_response_ms === null ? null : round($monitor->last_response_ms / 1000, 3));
+            $add('athelnos_monitor_up', $labels, $monitor->status === 'up' ? 1 : 0);
+            $add('athelnos_monitor_response_seconds', $labels, $monitor->last_response_ms === null ? null : round($monitor->last_response_ms / 1000, 3));
         }
 
         $series = [];
@@ -151,8 +151,8 @@ final class WorkspaceMetrics
     }
 
     /**
-     * An OTLP/HTTP JSON ExportMetricsServiceRequest: one resource (ServerOS,
-     * namespaced by the workspace, so job is "<slug>/serveros"), every series
+     * An OTLP/HTTP JSON ExportMetricsServiceRequest: one resource (AthelnOS,
+     * namespaced by the workspace, so job is "<slug>/athelnos"), every series
      * a gauge, its labels as data point attributes.
      *
      * @param  list<Series>  $series
@@ -165,12 +165,12 @@ final class WorkspaceMetrics
 
         return ['resourceMetrics' => [[
             'resource' => ['attributes' => [
-                $attribute('service.name', 'serveros'),
+                $attribute('service.name', 'athelnos'),
                 $attribute('service.namespace', $workspace->slug),
                 $attribute('service.instance.id', (string) parse_url((string) config('app.url'), PHP_URL_HOST)),
             ]],
             'scopeMetrics' => [[
-                'scope' => ['name' => 'serveros', 'version' => '1'],
+                'scope' => ['name' => 'athelnos', 'version' => '1'],
                 'metrics' => array_map(fn (array $one) => [
                     'name' => $one['name'],
                     'description' => $one['help'],

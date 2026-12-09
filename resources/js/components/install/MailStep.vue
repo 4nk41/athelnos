@@ -170,7 +170,7 @@ const port = String(props.mail.port ?? '587');
                         name="from_address"
                         type="email"
                         required
-                        placeholder="serveros@example.com"
+                        placeholder="athelnos@example.com"
                         :class="ui.field"
                         :default-value="mail.fromAddress ?? ''"
                     />

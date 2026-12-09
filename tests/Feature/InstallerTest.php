@@ -18,7 +18,7 @@ const INSTALLER_TEST_KEYS = ['APP_KEY', 'APP_URL', 'APP_DOMAIN', 'SESSION_DOMAIN
 /** @param  list<string>  $managed */
 function freshSelfHostedInstall(array $managed = []): string
 {
-    config(['serveros.edition' => 'self-hosted']);
+    config(['athelnos.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);
     app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
 
@@ -28,7 +28,7 @@ function freshSelfHostedInstall(array $managed = []): string
         app('router')->getRoutes()->refreshActionLookups();
     }
 
-    $directory = config('serveros.install.path').'-env';
+    $directory = config('athelnos.install.path').'-env';
     File::ensureDirectoryExists($directory);
     $lines = ['# Not the installer’s', 'UNRELATED="keep me as I am"', 'export OTHER=1', ''];
     foreach (INSTALLER_TEST_KEYS as $key) {
@@ -42,7 +42,7 @@ function freshSelfHostedInstall(array $managed = []): string
     app()->loadEnvironmentFrom('.env');
     test()->beforeApplicationDestroyed(fn () => File::deleteDirectory($directory));
 
-    app()->instance(AddressCheck::class, new AddressCheck(fn (string $host) => str_starts_with($host, 'serveros-check-') ? [] : ['203.0.113.10']));
+    app()->instance(AddressCheck::class, new AddressCheck(fn (string $host) => str_starts_with($host, 'athelnos-check-') ? [] : ['203.0.113.10']));
 
     return $directory.'/.env';
 }
@@ -87,9 +87,9 @@ test('until it’s set up, every page goes to the installer', function () {
 
 test('the whole install, on SQLite: code, server, database, address, email skipped, owner, finish', function () {
     $envPath = freshSelfHostedInstall();
-    $database = config('serveros.install.path').'-db/serveros.sqlite';
+    $database = config('athelnos.install.path').'-db/athelnos.sqlite';
     File::ensureDirectoryExists(dirname($database));
-    config(['database.connections.none' => ['driver' => 'sqlite', 'database' => '/nonexistent/serveros.sqlite', 'prefix' => '']]);
+    config(['database.connections.none' => ['driver' => 'sqlite', 'database' => '/nonexistent/athelnos.sqlite', 'prefix' => '']]);
     config(['database.default' => 'none']);
 
     try {
@@ -133,7 +133,7 @@ test('the whole install, on SQLite: code, server, database, address, email skipp
             ->toContain("APP_DOMAIN=panel.example.test\n")
             ->toContain("SESSION_DOMAIN=.panel.example.test\n")
             ->toContain("UNRELATED=\"keep me as I am\"\nexport OTHER=1\n");
-        config(['app.url' => 'https://serveros.test', 'app.domain' => 'serveros.test']);
+        config(['app.url' => 'https://athelnos.test', 'app.domain' => 'athelnos.test']);
 
         $this->get('/install')->assertInertia(fn (Assert $page) => $page->where('step', 'mail'));
         $this->post('/install/mail/skip')->assertRedirect('/install');
@@ -147,7 +147,7 @@ test('the whole install, on SQLite: code, server, database, address, email skipp
         $this->get('/install')->assertInertia(fn (Assert $page) => $page
             ->where('step', 'done')
             ->where('summary.owner.email', 'ada@example.com')
-            ->where('summary.workspace.address', 'serveros.test/acme')
+            ->where('summary.workspace.address', 'athelnos.test/acme')
             ->where('summary.mail', null));
 
         $this->post('/install/finish')->assertRedirect(route('dashboard'));
@@ -216,9 +216,9 @@ test('no step can be reached out of order', function () {
 
 test('in Docker the database is already set up, so that step is skipped, and the address is the install’s', function () {
     $envPath = freshSelfHostedInstall(managed: ['DB_CONNECTION', 'DB_DATABASE', 'APP_URL', 'APP_DOMAIN']);
-    config(['serveros.install.docker' => true]);
+    config(['athelnos.install.docker' => true]);
 
-    $this->get('/install')->assertInertia(fn (Assert $page) => $page->where('codeCommand', 'serveros-panel setup-code'));
+    $this->get('/install')->assertInertia(fn (Assert $page) => $page->where('codeCommand', 'athelnos-panel setup-code'));
     enterSetupCode();
     $this->post('/install/check')->assertRedirect('/install');
 
@@ -242,7 +242,7 @@ test('email is tried, then saved to .env, and its password never comes back to t
     enterSetupCode();
     $this->post('/install/check');
     $this->post('/install/address', ['url' => 'https://panel.example.test']);
-    config(['app.url' => 'https://serveros.test', 'app.domain' => 'serveros.test']);
+    config(['app.url' => 'https://athelnos.test', 'app.domain' => 'athelnos.test']);
 
     $this->postJson('/install/mail/test', ['host' => 'smtp.example.test', 'port' => 587, 'from_address' => 'not an address', 'to' => 'ada@example.com'])
         ->assertStatus(422)
@@ -251,10 +251,10 @@ test('email is tried, then saved to .env, and its password never comes back to t
     $this->post('/install/mail', [
         'host' => 'smtp.example.test',
         'port' => 465,
-        'username' => 'serveros',
+        'username' => 'athelnos',
         'mail_password' => ' s3cret "with" $quotes ',
-        'from_address' => 'serveros@example.test',
-        'from_name' => 'Our ServerOS',
+        'from_address' => 'athelnos@example.test',
+        'from_name' => 'Our AthelnOS',
     ])->assertRedirect('/install');
 
     $saved = (new EnvFile($envPath))->values();
@@ -264,7 +264,7 @@ test('email is tried, then saved to .env, and its password never comes back to t
         'MAIL_HOST' => 'smtp.example.test',
         'MAIL_PORT' => '465',
         'MAIL_PASSWORD' => ' s3cret "with" $quotes ',
-        'MAIL_FROM_NAME' => 'Our ServerOS',
+        'MAIL_FROM_NAME' => 'Our AthelnOS',
         'UNRELATED' => 'keep me as I am',
     ]);
 
@@ -277,9 +277,9 @@ test('email is tried, then saved to .env, and its password never comes back to t
 });
 
 test('writing .env changes only the installer’s keys, keeps everything else, and is for its owner only', function () {
-    $path = sys_get_temp_dir().'/serveros-env-'.bin2hex(random_bytes(4));
+    $path = sys_get_temp_dir().'/athelnos-env-'.bin2hex(random_bytes(4));
     File::put($path, implode("\n", [
-        '# ServerOS',
+        '# AthelnOS',
         'APP_NAME="My Panel"',
         'APP_KEY=base64:abc=',
         '',
@@ -313,7 +313,7 @@ test('writing .env changes only the installer’s keys, keeps everything else, a
         'UNRELATED' => 'single # quoted',
         'MAIL_MAILER' => 'log',
     ])
-        ->and(array_slice($lines, 0, 5))->toBe(['# ServerOS', 'APP_NAME="My Panel"', 'APP_KEY=base64:abc=', '', '# The database'])
+        ->and(array_slice($lines, 0, 5))->toBe(['# AthelnOS', 'APP_NAME="My Panel"', 'APP_KEY=base64:abc=', '', '# The database'])
         ->and($lines[5])->toBe('DB_CONNECTION=pgsql')
         ->and($lines[6])->toBe('DB_HOST=db.internal')
         ->and($lines[7])->toBe('DB_PASSWORD=old')

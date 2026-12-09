@@ -11,7 +11,7 @@ return [
     'port_editable' => true,
     'health' => '/api/access',
     'notes' => 'The admin panel is at /admin. Payload needs a database: point DATABASE_URI at a Postgres or MongoDB service on this machine. If your pages query Payload while building, keep them dynamic, since the build has no database.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [
         ['key' => 'PAYLOAD_SECRET', 'label' => 'Payload secret', 'default' => '{random:48}', 'secret' => true, 'hint' => 'Generated. Keep it the same between deploys.'],
         ['key' => 'DATABASE_URI', 'label' => 'Database URI', 'default' => '', 'secret' => true, 'hint' => 'postgres://user:pass@host:5432/db or mongodb://host/db'],
@@ -19,7 +19,7 @@ return [
         ['key' => 'NEXT_TELEMETRY_DISABLED', 'label' => 'Disable telemetry', 'default' => '1'],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM node:22-alpine
 RUN apk add --no-cache libc6-compat
 WORKDIR /app

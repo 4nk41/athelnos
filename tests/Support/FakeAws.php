@@ -10,7 +10,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
 /**
- * A small stand-in for the AWS APIs ServerOS uses (EC2 and STS Query APIs,
+ * A small stand-in for the AWS APIs AthelnOS uses (EC2 and STS Query APIs,
  * SSM and the Price List Query API), so tests never call the real ones.
  * Every request must carry a well formed SigV4 Authorization header whose
  * signature checks out with the fake's secret, or it's turned down the way
@@ -26,7 +26,7 @@ final class FakeAws
 
     public const string ACCOUNT = '123456789012';
 
-    public const string ARN = 'arn:aws:iam::123456789012:user/serveros';
+    public const string ARN = 'arn:aws:iam::123456789012:user/athelnos';
 
     private const string EC2_NS = 'http://ec2.amazonaws.com/doc/2016-11-15/';
 

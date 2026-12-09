@@ -21,7 +21,7 @@ enum Capability: string
     case Tailnet = 'tailnet';
     case Netbird = 'netbird';
     case Workflows = 'workflows';
-    case ServerOsApi = 'serveros_api';
+    case AthelnOsApi = 'athelnos_api';
     case Metrics = 'metrics';
     case Dashboards = 'dashboards';
     case AskAi = 'ask_ai';
@@ -58,7 +58,7 @@ enum Capability: string
             self::Tailnet => 'Put machines on the tailnet',
             self::Netbird => 'View NetBird peers',
             self::Workflows => 'Start its workflows',
-            self::ServerOsApi => 'Call ServerOS from it',
+            self::AthelnOsApi => 'Call AthelnOS from it',
             self::Metrics => 'Machine metrics',
             self::Dashboards => 'A dashboard for the workspace',
             self::AskAi => 'Ask AI on your key',
@@ -70,7 +70,7 @@ enum Capability: string
             self::ChannelAlerts => 'Alerts in a channel',
             self::DeployNotices => 'Deploy notices',
             self::AlertButtons => 'Act from the alert',
-            self::SlashCommand => 'The /serveros command',
+            self::SlashCommand => 'The /athelnos command',
             self::ChatCommands => 'Slash commands',
             self::SecretsMount => 'Check the secrets mount',
             self::SecretSettings => 'Settings from secrets',
@@ -80,8 +80,8 @@ enum Capability: string
     public function description(): string
     {
         return self::t(match ($this) {
-            self::Servers => 'Matches its servers to your machines by IP address, and lists the ones that aren’t in ServerOS yet.',
-            self::CreateServers => 'Makes a server that installs ServerOS as it starts, so it joins on its own.',
+            self::Servers => 'Matches its servers to your machines by IP address, and lists the ones that aren’t in AthelnOS yet.',
+            self::CreateServers => 'Makes a server that installs AthelnOS as it starts, so it joins on its own.',
             self::Resize => 'Moves a linked machine to a bigger or smaller server type.',
             self::Power => 'Restarts a linked machine, or cuts its power and starts it again, even when its daemon is offline.',
             self::Snapshots => 'Takes, lists and deletes snapshots of a linked machine’s disk.',
@@ -95,9 +95,9 @@ enum Capability: string
             self::Pages => 'Triggers an alert when a monitor goes down, a machine stops reporting or an exploited critical CVE turns up, and resolves it when it’s fixed.',
             self::Issues => 'Opens an issue when a monitor stays down, a machine stays offline or a critical CVE turns up, comments as it changes and closes it when it’s fixed.',
             self::Tailnet => 'Installs Tailscale on a machine with a one-off key, matches each device to its machine and shows its tailnet address, and takes machines off again.',
-            self::Netbird => 'Shows each peer’s NetBird address, connection status, and matching ServerOS machine.',
+            self::Netbird => 'Shows each peer’s NetBird address, connection status, and matching AthelnOS machine.',
             self::Workflows => 'A workflow step starts one of its workflows through its webhook with what happened, and can wait for its answer and use it in later steps.',
-            self::ServerOsApi => 'Makes a starter workflow in it that calls the ServerOS API with a read-only key, and shows how its HTTP Request node calls ServerOS.',
+            self::AthelnOsApi => 'Makes a starter workflow in it that calls the AthelnOS API with a read-only key, and shows how its HTTP Request node calls AthelnOS.',
             self::Metrics => 'Machine, service and monitor metrics, sent every minute or scraped by your own Prometheus.',
             self::Dashboards => 'Makes a dashboard of the workspace’s machines, services and monitors, and updates it when you ask.',
             self::AskAi => 'The assistant runs on your key when you pick it, and its chats can pick any of the key’s models.',
@@ -112,7 +112,7 @@ enum Capability: string
             self::SlashCommand => 'Shows what’s up and down, one machine, and deploys an app’s latest code after you confirm.',
             self::ChatCommands => '/status, /machine, /checknow and /mute in the chat: anyone who sees the alerts can read, and changes need a linked account whose role can manage machines.',
             self::SecretsMount => 'Signs in with an AppRole or a token and checks it can see the key-value mount your secrets are in.',
-            self::SecretSettings => 'An app’s setting can point at a secret instead of holding its value, like bao://secret/shop#DB_PASSWORD. The machine fetches it when the app deploys. ServerOS never sees the value. Anyone who can deploy can use any secret this sign-in can read, so give its policy only the secrets apps need.',
+            self::SecretSettings => 'An app’s setting can point at a secret instead of holding its value, like bao://secret/shop#DB_PASSWORD. The machine fetches it when the app deploys. AthelnOS never sees the value. Anyone who can deploy can use any secret this sign-in can read, so give its policy only the secrets apps need.',
         });
     }
 

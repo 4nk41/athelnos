@@ -33,8 +33,8 @@ function statusToolsMachine(Workspace $workspace, string $name = 'web-1', ?array
         'uid' => (string) Str::uuid(),
         'last_seen_at' => now(),
         'inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => $services ?? [
-            statusToolsService('docker:aaa', 'serveros-umami-umami-1'),
-            statusToolsService('docker:bbb', 'serveros-umami-db-1'),
+            statusToolsService('docker:aaa', 'athelnos-umami-umami-1'),
+            statusToolsService('docker:bbb', 'athelnos-umami-db-1'),
             statusToolsService('systemd:nginx.service', 'nginx.service', 'failed'),
             statusToolsService('docker:ccc', 'postgres'),
             statusToolsService('docker:ddd', 'redis'),
@@ -177,7 +177,7 @@ test('get_status_page shows what a saved page shows, with labels and sections', 
     $services = collect($data['services'])->keyBy('key');
 
     expect($data['page'])->toMatchArray(['exists' => true, 'enabled' => true, 'live' => true, 'title' => 'Acme'])
-        ->and($services['docker:aaa'])->toMatchArray(['shown' => true, 'label' => 'Analytics', 'section' => 'Web', 'panelName' => 'serveros-umami-umami-1'])
+        ->and($services['docker:aaa'])->toMatchArray(['shown' => true, 'label' => 'Analytics', 'section' => 'Web', 'panelName' => 'athelnos-umami-umami-1'])
         ->and($services['docker:bbb'])->toMatchArray(['shown' => false, 'section' => null])
         ->and($data['sections'])->toBe([[
             'id' => $web->id, 'name' => 'Web', 'services' => ['docker:aaa', 'systemd:nginx.service'], 'onPage' => ['docker:aaa', 'systemd:nginx.service'], 'iconUrl' => null,
@@ -202,7 +202,7 @@ test('update_status_page creates the page, changes only what it’s given, and i
 
     $result = mcpCall($workspace, $key, 'update_status_page', ['machine' => 'web-1', 'title' => '  Acme status  ', 'services' => [
         ['service' => 'docker:aaa', 'label' => 'Analytics'],
-        ['service' => 'serveros-umami-db-1', 'shown' => false],
+        ['service' => 'athelnos-umami-db-1', 'shown' => false],
     ]]);
     expect($result['error'])->toBeFalse()
         ->and($result['data'])->toMatchArray(['created' => true])
@@ -457,7 +457,7 @@ test('arrange_status_page refuses unclear arrangements before changing anything'
     [$workspace, $machine, $key] = statusToolsSetup();
     $call = fn (array $args) => mcpCall($workspace, $key, 'arrange_status_page', ['machine' => 'web-1', ...$args]);
 
-    expect($call(['sections' => [['name' => 'A', 'services' => ['docker:aaa']], ['name' => 'B', 'services' => ['serveros-umami-umami-1']]]])['text'])->toContain('is in two sections')
+    expect($call(['sections' => [['name' => 'A', 'services' => ['docker:aaa']], ['name' => 'B', 'services' => ['athelnos-umami-umami-1']]]])['text'])->toContain('is in two sections')
         ->and($call(['sections' => [['name' => 'Web', 'services' => []], ['name' => 'web', 'services' => []]]])['text'])->toContain('Two sections are called')
         ->and($call(['sections' => [['name' => '  ', 'services' => []]]])['text'])->toContain('sections.0.name field is required')
         ->and($call(['sections' => [['name' => str_repeat('x', 61), 'services' => []]]])['text'])->toContain('60')
@@ -516,8 +516,8 @@ test('arrange_status_page takes deployed apps out of groups the dashboard filed 
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $commit = str_repeat('b', 40);
     $machine = statusToolsMachine($workspace, 'web-1', [
-        statusToolsService('docker:old', 'serveros-shop-'.str_repeat('a', 12), 'exited', ['managed' => 'true']),
-        statusToolsService('docker:new', 'serveros-shop-'.substr($commit, 0, 12), 'running', ['managed' => 'true']),
+        statusToolsService('docker:old', 'athelnos-shop-'.str_repeat('a', 12), 'exited', ['managed' => 'true']),
+        statusToolsService('docker:new', 'athelnos-shop-'.substr($commit, 0, 12), 'running', ['managed' => 'true']),
         statusToolsService('docker:ccc', 'postgres'),
     ]);
     DaemonJob::query()->create([

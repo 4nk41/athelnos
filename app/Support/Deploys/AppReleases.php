@@ -19,7 +19,7 @@ final class AppReleases
      */
     public static function parse(?string $containerName): ?array
     {
-        if (! preg_match('/^\/?serveros-(.+)-([0-9a-f]{12})(?:-b)?(?:-c([0-9]+))?$/', (string) $containerName, $match)) {
+        if (! preg_match('/^\/?athelnos-(.+)-([0-9a-f]{12})(?:-b)?(?:-c([0-9]+))?$/', (string) $containerName, $match)) {
             return null;
         }
 

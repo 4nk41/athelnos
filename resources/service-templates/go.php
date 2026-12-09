@@ -10,10 +10,10 @@ return [
     'web' => true,
     'port_editable' => true,
     'health' => '/',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM golang:1.23-alpine AS build
 WORKDIR /src
 COPY . .

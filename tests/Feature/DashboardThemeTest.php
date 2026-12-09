@@ -238,7 +238,7 @@ test('a theme shared as a link shows publicly and others add it, images and all,
         ->where('theme.name', 'Acme night')
         ->where('theme.preview.light.accent', '#cba6f7')
         ->where('signedIn', false));
-    $this->get('https://serveros.test/themes/'.$share->token.'/add')->assertRedirectContains('/login');
+    $this->get('https://athelnos.test/themes/'.$share->token.'/add')->assertRedirectContains('/login');
     $this->get('/themes/nosuchtheme1')->assertNotFound();
 
     $to = Workspace::factory()->create(['name' => 'Other']);
@@ -274,7 +274,7 @@ test('a theme comes in from a pasted link or a .css file, and bad ones are refus
         ->assertSessionHasNoErrors();
     expect($to->fresh()->theme_draft_css)->toContain('#ff6600');
 
-    $this->actingAs($to->owner)->post(themeUrl($to, '/import'), ['link' => 'https://serveros.test/themes/doesnotexist'])->assertSessionHasErrors('link');
+    $this->actingAs($to->owner)->post(themeUrl($to, '/import'), ['link' => 'https://athelnos.test/themes/doesnotexist'])->assertSessionHasErrors('link');
     $this->actingAs($to->owner)->post(themeUrl($to, '/import'), ['file' => UploadedFile::fake()->createWithContent('evil.css', '@import url(https://evil.test/x.css);')])
         ->assertSessionHasErrors('file');
 

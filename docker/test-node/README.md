@@ -1,30 +1,30 @@
 # Local test node
 
-A fake VPS for testing ServerOS end to end on a Mac: an Ubuntu 24.04 container
+A fake VPS for testing AthelnOS end to end on a Mac: an Ubuntu 24.04 container
 running real systemd, with its own Docker (for deploys), SSH (for backup
-receivers) and, once you connect it, the ServerOS daemon. You connect it to
+receivers) and, once you connect it, the AthelnOS daemon. You connect it to
 your local panel exactly like a real server.
 
 ```
 Mac
-├── Herd                    https://serveros.test             the panel
-├── serveros-gateway-local  gateway.serveros.test:8443        daemons connect here (mutual TLS)
-└── serveros-test-node      Ubuntu + systemd + serverosd      the "VPS"
+├── Herd                    https://athelnos.test             the panel
+├── athelnos-gateway-local  gateway.athelnos.test:8443        daemons connect here (mutual TLS)
+└── athelnos-test-node      Ubuntu + systemd + athelnosd      the "VPS"
       ├── Docker            deploys run here, inside the node
       ├── Caddy :80         published on the Mac as :8088
-      └── /etc/hosts        serveros.test → the Mac (fixed on every boot)
+      └── /etc/hosts        athelnos.test → the Mac (fixed on every boot)
 ```
 
 The node reaches the panel and gateway through Docker's `host.docker.internal`.
-It trusts your Herd certificate, so `https://serveros.test` works from inside
+It trusts your Herd certificate, so `https://athelnos.test` works from inside
 it, and the install command pins that same certificate for the daemon, as on
 a home network (`DAEMON_PANEL_CA`, which `setup.sh` sets).
 
 ## What you need
 
 - macOS with [Herd](https://herd.laravel.com) and [Docker Desktop](https://www.docker.com/products/docker-desktop/).
-- The panel running locally at `https://serveros.test` (see
-  [CONTRIBUTING.md](../../.github/CONTRIBUTING.md)), secured: `herd secure serveros`.
+- The panel running locally at `https://athelnos.test` (see
+  [CONTRIBUTING.md](../../.github/CONTRIBUTING.md)), secured: `herd secure athelnos`.
 
 This is for macOS with Herd only. On Linux, use [docker/dev](../dev/README.md).
 
@@ -34,13 +34,13 @@ Two local-only commands wrap the scripts below:
 
 ```bash
 php artisan dev:daemon   # build.sh (skipped if already built; --rebuild forces it), setup.sh, start-gateway.sh
-php artisan dev:node     # a fresh serveros-test-node, like up.sh
+php artisan dev:node     # a fresh athelnos-test-node, like up.sh
 ```
 
 Then connect it as in [Connect it](#connect-it), using `php artisan dev:node
 shell` for the shell. The other actions:
 
-- `dev:node up <name>` starts another node, `serveros-<name>`. Only the first
+- `dev:node up <name>` starts another node, `athelnos-<name>`. Only the first
   gets port 8088 for service links.
 - `dev:node up --connect` skips the panel and connects the node straight away.
 - `dev:node proxy` runs local-proxy.sh on the node.
@@ -58,8 +58,8 @@ From the project root:
 docker/daemon-local/build.sh
 ```
 
-Clones the daemon to `/private/tmp/serveros-daemon` (or `SERVEROS_DAEMON_SOURCE`)
-and builds `serverosd` and `serveros-gateway` for your Mac's CPU in Docker. The
+Clones the daemon to `/private/tmp/athelnos-daemon` (or `ATHELNOS_DAEMON_SOURCE`)
+and builds `athelnosd` and `athelnos-gateway` for your Mac's CPU in Docker. The
 first build takes a few minutes. The daemon lands in
 `public/releases/daemon/v0.0.0-local/`, which the install command downloads from.
 
@@ -82,7 +82,7 @@ docker/test-node/up.sh
 ```
 
 Copies your Herd certificate in, builds the node image and starts
-`serveros-test-node`.
+`athelnos-test-node`.
 
 ## Connect it
 
@@ -91,7 +91,7 @@ Copies your Herd certificate in, builds the node image and starts
    which is fine):
 
     ```bash
-    docker exec -it serveros-test-node bash
+    docker exec -it athelnos-test-node bash
     ```
 
 3. Within a few seconds the machine shows as online in the panel, and its first
@@ -114,22 +114,22 @@ at http://3000.localhost:8088. With `DAEMON_LOCAL_NODE_PORT=8088` in `.env`
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Start the node after a Docker restart | `docker/test-node/up.sh`                                                                                                                                                                                                               |
 | Start the gateway after a restart     | `docker/daemon-local/start-gateway.sh`                                                                                                                                                                                                 |
-| Get a shell on the node               | `docker exec -it serveros-test-node bash`                                                                                                                                                                                              |
-| Daemon status and logs                | `serverosd status`, `journalctl -u serverosd -f` (on the node)                                                                                                                                                                         |
-| Ship a daemon change                  | `docker/daemon-local/build.sh`, then on the node: `curl -fsSL https://serveros.test/releases/daemon/v0.0.0-local/serverosd-v0.0.0-local-linux-$(dpkg --print-architecture) -o /usr/local/bin/serverosd && systemctl restart serverosd` |
+| Get a shell on the node               | `docker exec -it athelnos-test-node bash`                                                                                                                                                                                              |
+| Daemon status and logs                | `athelnosd status`, `journalctl -u athelnosd -f` (on the node)                                                                                                                                                                         |
+| Ship a daemon change                  | `docker/daemon-local/build.sh`, then on the node: `curl -fsSL https://athelnos.test/releases/daemon/v0.0.0-local/athelnosd-v0.0.0-local-linux-$(dpkg --print-architecture) -o /usr/local/bin/athelnosd && systemctl restart athelnosd` |
 | Throw the node away and start fresh   | `docker/test-node/up.sh --rebuild`, then delete the machine in the panel and connect again                                                                                                                                             |
-| A second node                         | `SERVEROS_NODE_NAME=serveros-test-node-2 SERVEROS_NODE_PORT=8089 docker/test-node/up.sh`                                                                                                                                               |
+| A second node                         | `ATHELNOS_NODE_NAME=athelnos-test-node-2 ATHELNOS_NODE_PORT=8089 docker/test-node/up.sh`                                                                                                                                               |
 
 ## When it doesn't work
 
-- **The install command can't reach `serveros.test`:** check `getent hosts
-  serveros.test` on the node. It should be Docker's host address. If not, run
-  `systemctl restart serveros-local-hosts`.
+- **The install command can't reach `athelnos.test`:** check `getent hosts
+  athelnos.test` on the node. It should be Docker's host address. If not, run
+  `systemctl restart athelnos-local-hosts`.
 - **Certificate errors from curl or the daemon:** your Herd certificate changed
   (for example after reinstalling Herd). Run `docker/test-node/up.sh --rebuild`.
 - **The machine never comes online:** is the gateway running (`docker ps`)? Then
-  check `journalctl -u serverosd -n 50` on the node.
+  check `journalctl -u athelnosd -n 50` on the node.
 - **"systemd was not found":** you ran the command somewhere other than this
   node. The installer needs systemd.
 - **Deploys can't start containers:** the node's Docker keeps its data on the
-  `serveros-test-node-docker` volume. `--rebuild` resets it.
+  `athelnos-test-node-docker` volume. `--rebuild` resets it.

@@ -80,14 +80,14 @@ class InstallChecks
         if ($f['os'] !== 'Linux' && ! ($local && $mac)) {
             $lines[] = ['fail', $mac
                 ? 'This is a Mac. A real install needs a Linux server; on a Mac, install it locally to try it out.'
-                : "ServerOS runs on Linux, and this is {$f['os']}."];
+                : "AthelnOS runs on Linux, and this is {$f['os']}."];
         } else {
             $lines[] = ['ok', trim(($f['distro'] ?? $f['os']).' on '.($f['arch'] ?? 'an unknown CPU')).'.'];
         }
 
         $arch = $f['arch'] ?? '';
         if ($arch !== '' && ! in_array($arch, ['x86_64', 'amd64', 'aarch64', 'arm64'], true)) {
-            $lines[] = ['fail', "The ServerOS image runs on x86_64 and ARM64 (aarch64), not {$arch}."];
+            $lines[] = ['fail', "The AthelnOS image runs on x86_64 and ARM64 (aarch64), not {$arch}."];
         }
 
         $cpus = (int) ($f['cpus'] ?? 0);
@@ -96,12 +96,12 @@ class InstallChecks
         $lines[] = match (true) {
             $memory >= 3500 && $cpus >= 2 => ['ok', "{$cpus} CPUs and ".self::gb($memory).' of memory.'],
             $memory >= 1800 => ['warn', "{$cpus} ".($cpus === 1 ? 'CPU' : 'CPUs').' and '.self::gb($memory).' of memory. It runs, but 2 CPUs and 4 GB is the comfortable start, and the first build is slow below that.'],
-            default => ['fail', 'Only '.self::gb($memory).' of memory. ServerOS needs at least 2 GB, and 4 GB to be comfortable.'],
+            default => ['fail', 'Only '.self::gb($memory).' of memory. AthelnOS needs at least 2 GB, and 4 GB to be comfortable.'],
         };
         $lines[] = match (true) {
             $disk >= 20000 => ['ok', self::gb($disk).' of free disk.'],
             $disk >= 8000 => ['warn', self::gb($disk).' of free disk. Enough to start; backups and logs grow, so 20 GB is better.'],
-            default => ['fail', 'Only '.self::gb($disk).' of free disk. ServerOS needs about 8 GB to install, 20 GB to be comfortable.'],
+            default => ['fail', 'Only '.self::gb($disk).' of free disk. AthelnOS needs about 8 GB to install, 20 GB to be comfortable.'],
         };
 
         $docker = $f['docker'] ?? 'none';
@@ -115,7 +115,7 @@ class InstallChecks
             default => ['ok', "Docker {$docker} with Compose {$f['compose']}."],
         };
         if (($f['docker_snap'] ?? '') === 'yes') {
-            $lines[] = ['warn', 'Docker came from a snap, which can’t read /opt/serveros. Install Docker from get.docker.com instead, or add --dir=/home/you/serveros to the install command.'];
+            $lines[] = ['warn', 'Docker came from a snap, which can’t read /opt/athelnos. Install Docker from get.docker.com instead, or add --dir=/home/you/athelnos to the install command.'];
         }
 
         $needsPerson = false;
@@ -129,7 +129,7 @@ class InstallChecks
         }
 
         if ($installed) {
-            $lines[] = ['ok', 'ServerOS is already installed here'.(($f['installed_domain'] ?? '') !== '' ? " for {$f['installed_domain']}" : '').(($f['installed_image'] ?? '') !== '' ? " ({$f['installed_image']})" : '').'. Running the install again brings it up to date and keeps its settings and data.'];
+            $lines[] = ['ok', 'AthelnOS is already installed here'.(($f['installed_domain'] ?? '') !== '' ? " for {$f['installed_domain']}" : '').(($f['installed_image'] ?? '') !== '' ? " ({$f['installed_image']})" : '').'. Running the install again brings it up to date and keeps its settings and data.'];
         }
 
         foreach (self::PORTS as $port) {
@@ -138,8 +138,8 @@ class InstallChecks
                 $owner = Str::after($state, 'busy:');
                 $what = $owner !== '' && $owner !== $state ? " ({$owner})" : '';
                 $lines[] = ['fail', match ($port) {
-                    8443 => "Port 8443 is in use{$what}. ServerOS’s gateway, where machines connect, needs it.",
-                    default => "Port {$port} is in use{$what}. ServerOS’s web server needs ports 80 and 443 for itself: stop the other web server, or use a server without one.",
+                    8443 => "Port 8443 is in use{$what}. AthelnOS’s gateway, where machines connect, needs it.",
+                    default => "Port {$port} is in use{$what}. AthelnOS’s web server needs ports 80 and 443 for itself: stop the other web server, or use a server without one.",
                 }];
             }
         }
@@ -176,7 +176,7 @@ class InstallChecks
         ];
 
         $found = ($this->resolver)($domain);
-        $wildcard = ($this->resolver)('serveros-check-'.Str::lower(Str::random(6)).'.'.$domain);
+        $wildcard = ($this->resolver)('athelnos-check-'.Str::lower(Str::random(6)).'.'.$domain);
 
         if ($gatewayHost !== null) {
             $lines[] = match (true) {
@@ -244,7 +244,7 @@ class InstallChecks
             $lines[] = match ($state) {
                 'open' => ['ok', "Port {$port} ({$what}) answers."],
                 'closed' => $installed
-                    ? ['fail', "Port {$port} ({$what}) gets through the firewall, but nothing answers on it. Is ServerOS running? (serveros-panel status)"]
+                    ? ['fail', "Port {$port} ({$what}) gets through the firewall, but nothing answers on it. Is AthelnOS running? (athelnos-panel status)"]
                     : ['ok', "Port {$port} ({$what}) gets through the firewall."],
                 'blocked' => ['fail', "Port {$port} ({$what}) gets no answer from the internet. Open it in the server’s firewall (sudo ufw allow {$port}/tcp) and in your provider’s firewall, if it has one."],
             };
@@ -273,15 +273,15 @@ class InstallChecks
         $up = ($this->fetcher)($domain, $address);
         $lines[] = match (true) {
             $up['status'] === 200 => ['ok', "The panel answers at {$url}, with a valid certificate."],
-            $up['status'] !== null => ['fail', "{$url}/up answered {$up['status']}. See what the panel says: serveros-panel logs web"],
+            $up['status'] !== null => ['fail', "{$url}/up answered {$up['status']}. See what the panel says: athelnos-panel logs web"],
             str_contains((string) $up['error'], 'SSL') || str_contains((string) $up['error'], 'certificate') => ['warn', "{$url} answers, but its certificate isn’t ready. The first visit asks Let’s Encrypt for it, which takes a few seconds: check again in a minute. If it stays like this, port 80 has to be reachable and {$domain} must not be behind Cloudflare’s proxy."],
-            default => ['fail', "{$url} doesn’t answer ({$up['error']}). Is it running (serveros-panel status), and are ports 80 and 443 open?"],
+            default => ['fail', "{$url} doesn’t answer ({$up['error']}). Is it running (athelnos-panel status), and are ports 80 and 443 open?"],
         };
 
         $gateway = ($this->connector)($address, 8443);
         $lines[] = $gateway === 'open'
             ? ['ok', 'The gateway answers on port 8443, so machines can connect.']
-            : ['fail', 'Nothing answers on port 8443, where machines connect. Open it in the firewall, and check the gateway: serveros-panel logs gateway'];
+            : ['fail', 'Nothing answers on port 8443, where machines connect. Open it in the firewall, and check the gateway: athelnos-panel logs gateway'];
 
         $result = self::result($lines);
 

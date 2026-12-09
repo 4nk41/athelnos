@@ -27,7 +27,7 @@ defineProps<{
 
 defineOptions({
     layout: {
-        title: trans('Link your ServerOS account'),
+        title: trans('Link your AthelnOS account'),
     },
 });
 
@@ -52,13 +52,13 @@ const {
 </script>
 
 <template>
-    <Head :title="$t('Link your ServerOS account')" />
+    <Head :title="$t('Link your AthelnOS account')" />
 
     <div class="flex flex-col gap-5">
         <p class="text-center text-[13px]/5 text-(--ds-text-muted)">
             {{
                 $t(
-                    ':email already has a ServerOS account. Sign in to it once to link it to :connection at :workspace. After that, SSO signs you straight in.',
+                    ':email already has a AthelnOS account. Sign in to it once to link it to :connection at :workspace. After that, SSO signs you straight in.',
                     { email, connection, workspace },
                 )
             }}

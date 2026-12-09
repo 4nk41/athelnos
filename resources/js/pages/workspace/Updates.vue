@@ -648,7 +648,7 @@ const machinesHref = computed(
                 >
                     {{
                         $t(
-                            'Some machines run an older daemon that only lists the first few dozen updates. Update it with sudo serverosd update to see them all.',
+                            'Some machines run an older daemon that only lists the first few dozen updates. Update it with sudo athelnosd update to see them all.',
                         )
                     }}
                 </p>

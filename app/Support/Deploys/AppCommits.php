@@ -41,7 +41,7 @@ final class AppCommits
         }
 
         if (! DaemonJobQueue::canResolveRef($machine)) {
-            throw new RuntimeException($machine->name.'’s daemon is too old to look up commits of this repository. It updates itself, or run “sudo serverosd update” on the server.');
+            throw new RuntimeException($machine->name.'’s daemon is too old to look up commits of this repository. It updates itself, or run “sudo athelnosd update” on the server.');
         }
         if ($ref !== null && preg_match(GitRemote::REF_PATTERN, $ref) !== 1) {
             throw new ToolError('Give a branch, a tag or a full 40-character commit.');

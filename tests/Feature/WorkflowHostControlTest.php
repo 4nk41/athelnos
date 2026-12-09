@@ -39,7 +39,7 @@ function whcDeployed(Machine $machine, string $service, array $job): DaemonJob
  */
 function whcProject(): array
 {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');

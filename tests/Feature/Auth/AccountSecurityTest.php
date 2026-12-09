@@ -30,7 +30,7 @@ function otherSession(User $user, string $id): void
 
 function inviteOnlyInstall(): void
 {
-    config(['serveros.edition' => 'self-hosted', 'serveros.sign_ups' => 'closed']);
+    config(['athelnos.edition' => 'self-hosted', 'athelnos.sign_ups' => 'closed']);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
 }
 
@@ -43,7 +43,7 @@ test('the emailed reset link points at the panel, whatever host the request came
     Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user) {
         app('url')->setRequest(Request::create('https://evil.example/forgot-password'));
 
-        return str_starts_with((string) $notification->toMail($user)->actionUrl, 'https://serveros.test/reset-password/');
+        return str_starts_with((string) $notification->toMail($user)->actionUrl, 'https://athelnos.test/reset-password/');
     });
 });
 
@@ -51,7 +51,7 @@ test('the emailed verify link points at the panel, whatever host the request cam
     $user = User::factory()->unverified()->create();
     app('url')->setRequest(Request::create('https://evil.example/register'));
 
-    expect((string) (new VerifyEmail)->toMail($user)->actionUrl)->toStartWith('https://serveros.test/email/verify/');
+    expect((string) (new VerifyEmail)->toMail($user)->actionUrl)->toStartWith('https://athelnos.test/email/verify/');
 });
 
 test('asking for a reset link says the same thing whether or not the email has an account', function () {
@@ -205,13 +205,13 @@ test('a self-hosted panel is invite only once it has an owner', function () {
     WorkspaceInvitation::query()->update(['expires_at' => now()->subDay()]);
     $signUp('late@example.com')->assertSessionHasErrors('email');
 
-    config(['serveros.sign_ups' => 'open']);
+    config(['athelnos.sign_ups' => 'open']);
     $signUp('open@example.com')->assertSessionHasNoErrors();
     expect(User::query()->where('email', 'open@example.com')->exists())->toBeTrue();
 });
 
 test('serveros.com sign-ups stay open whatever the setting says', function () {
-    config(['serveros.sign_ups' => 'closed']);
+    config(['athelnos.sign_ups' => 'closed']);
     Workspace::factory()->create();
 
     $this->post(route('register.store'), [

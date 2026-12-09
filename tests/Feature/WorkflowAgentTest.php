@@ -27,13 +27,13 @@ beforeEach(function () {
     $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
     openssl_pkey_export($key, $pem);
     config()->set('services.github_app', [
-        'id' => '12345', 'slug' => 'serveros', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh',
+        'id' => '12345', 'slug' => 'athelnos', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh',
         'private_key' => base64_encode($pem),
     ]);
     Http::fake([
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
         'api.github.com/app/installations/42/access_tokens' => Http::response(['token' => 'ghs_write_token']),
-        'api.github.com/users/serveros%5Bbot%5D' => Http::response(['login' => 'serveros[bot]', 'id' => 339015915, 'type' => 'Bot']),
+        'api.github.com/users/athelnos%5Bbot%5D' => Http::response(['login' => 'athelnos[bot]', 'id' => 339015915, 'type' => 'Bot']),
         '*' => Http::response('ok'),
     ]);
     Notification::fake();
@@ -108,25 +108,25 @@ test('an agent step runs in its container with the prompt, the repo and a read-o
         ->and($job->only(['kind', 'service', 'workflow_node']))->toBe(['kind' => 'service_exec', 'service' => 'docker:agent1', 'workflow_node' => 'fix'])
         ->and($job->command['timeout_secs'])->toBe(15 * 60 + 60)
         ->and($spec['timeout_secs'])->toBe(15 * 60)
-        ->and($spec['command'])->toBe('exec sh -c "$SERVEROS_AGENT_SCRIPT" serveros-agent')
-        ->and($spec['env']['SERVEROS_AGENT_SCRIPT'])->toBe(AgentSpec::script())
-        ->and($spec['env']['SERVEROS_AGENT_KIND'])->toBe('claude')
-        ->and($spec['env']['SERVEROS_AGENT_REPO'])->toBe('acme/shop')
-        ->and($spec['env']['SERVEROS_AGENT_BRANCH'])->toBe('main')
-        ->and($spec['env']['SERVEROS_AGENT_PR_BRANCH'])->toBe("serveros/agent-{$run->id}-fix")
-        ->and($spec['env']['SERVEROS_AGENT_TITLE'])->toBe('Fix builds: changes from the agent')
-        ->and($spec['env']['SERVEROS_GH_TOKEN'])->toBe('ghs_write_token')
-        ->and($spec['env']['SERVEROS_AGENT_HANDOFF'])->toBe('1')
-        ->and($spec['env']['SERVEROS_AGENT_RUN'])->toBe("Fix builds, run #{$run->id}")
-        ->and($spec['env']['SERVEROS_AGENT_PROMPT'])->toStartWith('Fix the failing build of shop.')
-        ->and($spec['env']['SERVEROS_AGENT_PROMPT'])->toContain('ServerOS pushes a branch and opens a pull request');
+        ->and($spec['command'])->toBe('exec sh -c "$ATHELNOS_AGENT_SCRIPT" athelnos-agent')
+        ->and($spec['env']['ATHELNOS_AGENT_SCRIPT'])->toBe(AgentSpec::script())
+        ->and($spec['env']['ATHELNOS_AGENT_KIND'])->toBe('claude')
+        ->and($spec['env']['ATHELNOS_AGENT_REPO'])->toBe('acme/shop')
+        ->and($spec['env']['ATHELNOS_AGENT_BRANCH'])->toBe('main')
+        ->and($spec['env']['ATHELNOS_AGENT_PR_BRANCH'])->toBe("athelnos/agent-{$run->id}-fix")
+        ->and($spec['env']['ATHELNOS_AGENT_TITLE'])->toBe('Fix builds: changes from the agent')
+        ->and($spec['env']['ATHELNOS_GH_TOKEN'])->toBe('ghs_write_token')
+        ->and($spec['env']['ATHELNOS_AGENT_HANDOFF'])->toBe('1')
+        ->and($spec['env']['ATHELNOS_AGENT_RUN'])->toBe("Fix builds, run #{$run->id}")
+        ->and($spec['env']['ATHELNOS_AGENT_PROMPT'])->toStartWith('Fix the failing build of shop.')
+        ->and($spec['env']['ATHELNOS_AGENT_PROMPT'])->toContain('AthelnOS pushes a branch and opens a pull request');
 
     Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/access_tokens')
         && $r['permissions'] === ['contents' => 'read', 'metadata' => 'read']
         && $r['repositories'] === ['shop']);
     Http::assertNotSent(fn (Request $r) => str_ends_with($r->url(), '/access_tokens') && ($r['permissions']['contents'] ?? null) === 'write');
 
-    expect(AgentSpec::script())->toContain('env -u GIT_TOKEN -u SERVEROS_GH_TOKEN -u GH_TOKEN')
+    expect(AgentSpec::script())->toContain('env -u GIT_TOKEN -u ATHELNOS_GH_TOKEN -u GH_TOKEN')
         ->not->toContain('export GIT_TOKEN')
         ->not->toContain('push -q origin')
         ->toContain('core.hooksPath=/dev/null');
@@ -139,16 +139,16 @@ function agentChangeLog(array $files, string $base): array
     $chunks = str_split($payload, 40);
 
     return [
-        '::serveros-model:: claude-haiku-5-5',
-        '::serveros-stat:: 2 files changed, 1 insertion(+), 1 deletion(-)',
-        '::serveros-summary::',
+        '::athelnos-model:: claude-haiku-5-5',
+        '::athelnos-stat:: 2 files changed, 1 insertion(+), 1 deletion(-)',
+        '::athelnos-summary::',
         'Pinned left-pad.',
-        '::serveros-changes:: '.hash('sha256', $payload).' '.count($chunks),
-        ...array_map(fn (string $c) => '::serveros-change:: '.$c, $chunks),
+        '::athelnos-changes:: '.hash('sha256', $payload).' '.count($chunks),
+        ...array_map(fn (string $c) => '::athelnos-change:: '.$c, $chunks),
     ];
 }
 
-test('ServerOS opens the agent’s pull request itself, so no token that can write ever goes to the machine', function () {
+test('AthelnOS opens the agent’s pull request itself, so no token that can write ever goes to the machine', function () {
     [$workspace, $machine] = agentWorkspace();
     $base = str_repeat('a', 40);
     Http::swap(new Factory);
@@ -168,7 +168,7 @@ test('ServerOS opens the agent’s pull request itself, so no token that can wri
     $job = DaemonJob::query()->sole();
 
     expect(json_encode($job->command))->not->toContain('ghs_write')
-        ->and($job->command['job']['env']['SERVEROS_GH_TOKEN'])->toBe('ghs_read');
+        ->and($job->command['job']['env']['ATHELNOS_GH_TOKEN'])->toBe('ghs_read');
 
     agentJobDone($machine, $job, agentChangeLog([
         ['path' => 'package.json', 'mode' => '100644', 'content' => base64_encode("{}\n")],
@@ -184,8 +184,8 @@ test('ServerOS opens the agent’s pull request itself, so no token that can wri
     Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/git/trees') && $r['base_tree'] === 'basetree'
         && $r['tree'] === [['path' => 'package.json', 'mode' => '100644', 'type' => 'blob', 'sha' => 'blob1'], ['path' => 'old.txt', 'mode' => '100644', 'type' => 'blob', 'sha' => null]]);
     Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/git/commits') && $r->method() === 'POST' && $r['parents'] === [$base] && str_starts_with($r['message'], 'Fix builds: changes from the agent'));
-    Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/git/refs') && $r['ref'] === "refs/heads/serveros/agent-{$run->id}-fix" && $r['sha'] === 'commit3');
-    Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/pulls') && $r['base'] === 'main' && $r['head'] === "serveros/agent-{$run->id}-fix"
+    Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/git/refs') && $r['ref'] === "refs/heads/athelnos/agent-{$run->id}-fix" && $r['sha'] === 'commit3');
+    Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/pulls') && $r['base'] === 'main' && $r['head'] === "athelnos/agent-{$run->id}-fix"
         && str_contains($r['body'], 'Pinned left-pad.') && str_contains($r['body'], 'npm test') && str_contains($r['body'], '2 files changed'));
     Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'Agent: https://github.com/acme/shop/pull/9');
 });
@@ -201,13 +201,13 @@ test('without the GitHub App on the repository, the agent pushes with the contai
     app(WorkflowEngine::class)->start(agentFlow($workspace, $machine), 'manual', 'Run by hand', [], $workspace->owner);
     $env = DaemonJob::query()->sole()->command['job']['env'];
 
-    expect($env)->not->toHaveKey('SERVEROS_AGENT_HANDOFF')
-        ->and($env)->not->toHaveKey('SERVEROS_GH_TOKEN')
-        ->and($env['SERVEROS_AGENT_PR_BRANCH'])->toStartWith('serveros/agent-');
+    expect($env)->not->toHaveKey('ATHELNOS_AGENT_HANDOFF')
+        ->and($env)->not->toHaveKey('ATHELNOS_GH_TOKEN')
+        ->and($env['ATHELNOS_AGENT_PR_BRANCH'])->toStartWith('athelnos/agent-');
 });
 
-test('the agent’s summary can’t pass itself off as the change ServerOS sends back', function () {
-    expect(substr_count(AgentSpec::script(), "head -c 6000 \"\$ctl/out.txt\" | grep -v '^::serveros-' | head -n 200"))->toBe(2);
+test('the agent’s summary can’t pass itself off as the change AthelnOS sends back', function () {
+    expect(substr_count(AgentSpec::script(), "head -c 6000 \"\$ctl/out.txt\" | grep -v '^::athelnos-' | head -n 200"))->toBe(2);
 });
 
 test('a change that comes back damaged, or touches .git, opens no pull request', function () {
@@ -221,7 +221,7 @@ test('a change that comes back damaged, or touches .git, opens no pull request',
 
     $run = WorkflowRun::query()->sole();
     expect($run->state)->toBe('failed')
-        ->and($run->steps['fix']['message'])->toContain('in a form ServerOS can’t read');
+        ->and($run->steps['fix']['message'])->toContain('in a form AthelnOS can’t read');
     Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/pulls') || str_contains($r->url(), '/git/'));
 
     $broken = agentChangeLog([['path' => 'a.txt', 'mode' => '100644', 'content' => base64_encode('x')]], str_repeat('a', 40));
@@ -240,7 +240,7 @@ test('the workspace’s AI key only goes to agents in workflows last saved by an
     app(WorkflowEngine::class)->start($workflow->fresh(), 'manual', 'Run by hand', [], $member);
     $env = DaemonJob::query()->sole()->command['job']['env'];
     expect($env)->not->toHaveKey('ANTHROPIC_API_KEY')
-        ->and($env['SERVEROS_AGENT_KEY_WITHHELD'])->toBe('1')
+        ->and($env['ATHELNOS_AGENT_KEY_WITHHELD'])->toBe('1')
         ->and(AgentSpec::script())->toContain('only goes to workflows last saved by an owner or admin');
 
     $workflow->update(['run_as' => $workspace->owner_id]);
@@ -256,12 +256,12 @@ test('the model, setup and check go to the agent, and the prompt asks it to pass
     app(WorkflowEngine::class)->start($workflow, 'manual', 'Run by hand', [], $workspace->owner);
     $env = DaemonJob::query()->sole()->command['job']['env'];
 
-    expect($env)->toMatchArray(['SERVEROS_AGENT_MODEL' => 'haiku', 'SERVEROS_AGENT_SETUP' => 'npm ci', 'SERVEROS_AGENT_CHECK' => 'npm test'])
-        ->and($env['SERVEROS_AGENT_PROMPT'])->toContain('run `npm test` and make it pass');
+    expect($env)->toMatchArray(['ATHELNOS_AGENT_MODEL' => 'haiku', 'ATHELNOS_AGENT_SETUP' => 'npm ci', 'ATHELNOS_AGENT_CHECK' => 'npm test'])
+        ->and($env['ATHELNOS_AGENT_PROMPT'])->toContain('run `npm test` and make it pass');
 });
 
 test('a failed check keeps the agent’s summary but not the error line', function () {
-    $job = new DaemonJob(['log' => ['Checking: npm test', '::serveros-summary::', 'Changed i to 0.', '::serveros-error:: The check failed after the agent\'s change, so no pull request was opened.']]);
+    $job = new DaemonJob(['log' => ['Checking: npm test', '::athelnos-summary::', 'Changed i to 0.', '::athelnos-error:: The check failed after the agent\'s change, so no pull request was opened.']]);
 
     expect(AgentSpec::outcome($job))->toMatchArray([
         'summary' => 'Changed i to 0.',
@@ -280,9 +280,9 @@ test('when the agent finishes, its pull request and summary go to the run and to
     agentJobDone($machine, $job, [
         'Cloning acme/shop at main',
         'Running Claude Code for up to 15 minutes',
-        '::serveros-model:: claude-haiku-5-5',
-        '::serveros-pr:: https://github.com/acme/shop/pull/7',
-        '::serveros-summary::',
+        '::athelnos-model:: claude-haiku-5-5',
+        '::athelnos-pr:: https://github.com/acme/shop/pull/7',
+        '::athelnos-summary::',
         'The build failed because composer.lock was out of date.',
         'I ran composer update --lock.',
     ]);
@@ -305,7 +305,7 @@ test('an agent that fails leaves by failed with what its script said', function 
     app(WorkflowEngine::class)->start($workflow, 'manual', 'Run by hand', [], $workspace->owner);
     $job = DaemonJob::query()->sole();
 
-    agentJobDone($machine, $job, ['::serveros-error:: Set ANTHROPIC_API_KEY (or CLAUDE_CODE_OAUTH_TOKEN) on the agent\'s service.'], 1);
+    agentJobDone($machine, $job, ['::athelnos-error:: Set ANTHROPIC_API_KEY (or CLAUDE_CODE_OAUTH_TOKEN) on the agent\'s service.'], 1);
 
     $run = WorkflowRun::query()->sole();
     expect($run->state)->toBe('failed')
@@ -331,10 +331,10 @@ test('after a failed deploy, the agent works in the app’s own repository with 
     ]);
     $env = DaemonJob::query()->where('kind', 'service_exec')->sole()->command['job']['env'];
 
-    expect($env['SERVEROS_AGENT_REPO'])->toBe('acme/shop')
-        ->and($env['SERVEROS_AGENT_PROMPT'])->toContain('The deploy job the trigger was about ended failed: The build failed')
-        ->and($env['SERVEROS_AGENT_PROMPT'])->toContain('npm ERR! missing: left-pad@1.3.0')
-        ->and($env['SERVEROS_AGENT_PROMPT'])->toContain('- Machine: web-1');
+    expect($env['ATHELNOS_AGENT_REPO'])->toBe('acme/shop')
+        ->and($env['ATHELNOS_AGENT_PROMPT'])->toContain('The deploy job the trigger was about ended failed: The build failed')
+        ->and($env['ATHELNOS_AGENT_PROMPT'])->toContain('npm ERR! missing: left-pad@1.3.0')
+        ->and($env['ATHELNOS_AGENT_PROMPT'])->toContain('- Machine: web-1');
 });
 
 test('an agent step says what it needs before it can be turned on', function () {
@@ -386,10 +386,10 @@ test('a labelled GitHub issue sent to the webhook becomes the agent’s task, in
     $this->postJson('/api/hooks/workflows/'.$token, $issue)->assertStatus(202);
 
     $env = DaemonJob::query()->sole()->command['job']['env'];
-    expect($env['SERVEROS_AGENT_REPO'])->toBe('acme/shop')
-        ->and($env['SERVEROS_AGENT_BRANCH'])->toBe('develop')
-        ->and($env['SERVEROS_AGENT_TITLE'])->toBe('Fix #12: Dark mode toggle forgets its setting')
-        ->and($env['SERVEROS_AGENT_PROMPT'])->toContain("#12 Dark mode toggle forgets its setting\n\nIt resets on reload.");
+    expect($env['ATHELNOS_AGENT_REPO'])->toBe('acme/shop')
+        ->and($env['ATHELNOS_AGENT_BRANCH'])->toBe('develop')
+        ->and($env['ATHELNOS_AGENT_TITLE'])->toBe('Fix #12: Dark mode toggle forgets its setting')
+        ->and($env['ATHELNOS_AGENT_PROMPT'])->toContain("#12 Dark mode toggle forgets its setting\n\nIt resets on reload.");
 
     $this->travel(10)->minutes();
     $this->postJson('/api/hooks/workflows/'.$token, [...$issue, 'action' => 'opened'])->assertStatus(202);
@@ -408,13 +408,13 @@ function agentShotLog(string $name, int $parts = 0): array
     $chunks = str_split($payload, 400);
 
     return [
-        "::serveros-shot:: {$name}.jpg ".hash('sha256', $payload).' '.($parts ?: count($chunks)),
-        ...array_map(fn (string $c) => '::serveros-shot-part:: '.$c, $chunks),
+        "::athelnos-shot:: {$name}.jpg ".hash('sha256', $payload).' '.($parts ?: count($chunks)),
+        ...array_map(fn (string $c) => '::athelnos-shot-part:: '.$c, $chunks),
     ];
 }
 
 test('screenshots the agent took of its change go in the pull request and on its page; damaged ones are dropped', function () {
-    Storage::fake('public', ['url' => 'https://serveros.test/storage']);
+    Storage::fake('public', ['url' => 'https://athelnos.test/storage']);
     [$workspace, $machine] = agentWorkspace();
     $base = str_repeat('a', 40);
     Http::swap(new Factory);
@@ -435,8 +435,8 @@ test('screenshots the agent took of its change go in the pull request and on its
     agentJobDone($machine, $job, [
         ...agentShotLog('Checkout_total'),
         ...agentShotLog('Cut_short', parts: 99),
-        '::serveros-shot:: not-an-image.jpg '.hash('sha256', base64_encode('hello')).' 1',
-        '::serveros-shot-part:: '.base64_encode('hello'),
+        '::athelnos-shot:: not-an-image.jpg '.hash('sha256', base64_encode('hello')).' 1',
+        '::athelnos-shot-part:: '.base64_encode('hello'),
         ...agentChangeLog([['path' => 'cart.js', 'mode' => '100644', 'content' => base64_encode("x\n")]], $base),
     ]);
 
@@ -444,7 +444,7 @@ test('screenshots the agent took of its change go in the pull request and on its
     expect($run->state)->toBe('succeeded')
         ->and($shots)->toHaveCount(1)
         ->and($shots[0]['name'])->toBe('Checkout total')
-        ->and($shots[0]['url'])->toStartWith('https://serveros.test/storage/agent-shots/'.$run->id.'/')
+        ->and($shots[0]['url'])->toStartWith('https://athelnos.test/storage/agent-shots/'.$run->id.'/')
         ->and(Storage::disk('public')->allFiles('agent-shots/'.$run->id))->toHaveCount(1);
     Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/pulls')
         && str_contains($r['body'], '<img src="'.$shots[0]['url'].'" alt="Checkout total" width="640">'));
@@ -452,7 +452,7 @@ test('screenshots the agent took of its change go in the pull request and on its
 
 test('the agent gets a browser when its container has one, and sends back what it took as itself', function () {
     expect(AgentSpec::script())
-        ->toContain('serveros-browser')
+        ->toContain('athelnos-browser')
         ->toContain('node -e \'require("playwright")\'')
         ->toContain('run_agent node -e')
         ->toContain('st.isFile()')

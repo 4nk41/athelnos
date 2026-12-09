@@ -1,43 +1,43 @@
-# ServerOS, self-hosted: the panel with PostgreSQL 16 and Redis, from one
+# AthelnOS, self-hosted: the panel with PostgreSQL 16 and Redis, from one
 # image. The install script (docker/self-hosted/install.sh) puts this file and a
-# .env next to it in /opt/serveros; see docs/self-hosting.md.
+# .env next to it in /opt/athelnos; see docs/self-hosting.md.
 #
 #   docker compose up -d       start, or apply a new image or .env
 #   docker compose logs -f     what it's doing
 #
-# Settings come from .env next to this file. SERVEROS_DOMAIN, ACME_EMAIL,
+# Settings come from .env next to this file. ATHELNOS_DOMAIN, ACME_EMAIL,
 # APP_KEY, DB_PASSWORD and DAEMON_GATEWAY_SECRET are required; the install
 # script also sets REDIS_PASSWORD.
 #
 # The image is the official one, ghcr.io/serveroshq/panel: the open source
 # panel plus the paid features (the commercial panel-ee package, under its
 # own license), off until a license key is added in Settings › License.
-# SERVEROS_IMAGE in .env runs another, like a community edition you built.
-name: serveros
+# ATHELNOS_IMAGE in .env runs another, like a community edition you built.
+name: athelnos
 
 x-panel: &panel
-    image: ${SERVEROS_IMAGE:-ghcr.io/serveroshq/panel:latest}
+    image: ${ATHELNOS_IMAGE:-ghcr.io/serveroshq/panel:latest}
     restart: unless-stopped
     env_file:
         - path: .env
           required: false
     environment: &panel-env
-        SERVEROS_EDITION: self-hosted
-        SERVEROS_DOMAIN: ${SERVEROS_DOMAIN:?Set SERVEROS_DOMAIN in .env}
-        APP_NAME: ${APP_NAME:-ServerOS}
+        ATHELNOS_EDITION: self-hosted
+        ATHELNOS_DOMAIN: ${ATHELNOS_DOMAIN:?Set ATHELNOS_DOMAIN in .env}
+        APP_NAME: ${APP_NAME:-AthelnOS}
         APP_ENV: production
         APP_DEBUG: 'false'
         APP_KEY: ${APP_KEY:?Set APP_KEY in .env}
-        APP_URL: https://${SERVEROS_DOMAIN}
-        APP_DOMAIN: ${SERVEROS_DOMAIN}
-        SESSION_DOMAIN: .${SERVEROS_DOMAIN}
+        APP_URL: https://${ATHELNOS_DOMAIN}
+        APP_DOMAIN: ${ATHELNOS_DOMAIN}
+        SESSION_DOMAIN: .${ATHELNOS_DOMAIN}
         SESSION_SECURE_COOKIE: 'true'
         SESSION_DRIVER: database
         DB_CONNECTION: pgsql
         DB_HOST: db
         DB_PORT: '5432'
-        DB_DATABASE: serveros
-        DB_USERNAME: serveros
+        DB_DATABASE: athelnos
+        DB_USERNAME: athelnos
         DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
         REDIS_CLIENT: phpredis
         REDIS_HOST: redis
@@ -53,15 +53,15 @@ x-panel: &panel
         DAEMON_COMMANDS_ENABLED: 'true'
         # Behind a Cloudflare Tunnel machines can't connect on the panel's
         # name, so the gateway gets its own, pointing straight here.
-        SERVEROS_GATEWAY_HOST: ${SERVEROS_GATEWAY_HOST:-}
-        DAEMON_GATEWAY_HOST: ${SERVEROS_GATEWAY_HOST:-${SERVEROS_DOMAIN}}:${GATEWAY_PORT:-8443}
-        SERVEROS_TUNNEL: ${SERVEROS_TUNNEL:-}
+        ATHELNOS_GATEWAY_HOST: ${ATHELNOS_GATEWAY_HOST:-}
+        DAEMON_GATEWAY_HOST: ${ATHELNOS_GATEWAY_HOST:-${ATHELNOS_DOMAIN}}:${GATEWAY_PORT:-8443}
+        ATHELNOS_TUNNEL: ${ATHELNOS_TUNNEL:-}
         DAEMON_GATEWAY_INTERNAL_URL: http://gateway:8090
         DAEMON_GATEWAY_SECRET: ${DAEMON_GATEWAY_SECRET:?Set DAEMON_GATEWAY_SECRET in .env}
         DAEMON_RELEASE_PUBKEY: ${DAEMON_RELEASE_PUBKEY:-5245716675785d7bf5dc36d783fa5c690c705da4d542082f398e3e79543d06f8}
         # The anonymous daily install ping (docs/self-hosting.md, "What your
-        # install sends"): SERVEROS_TELEMETRY=false in .env turns it off.
-        SERVEROS_TELEMETRY: ${SERVEROS_TELEMETRY:-true}
+        # install sends"): ATHELNOS_TELEMETRY=false in .env turns it off.
+        ATHELNOS_TELEMETRY: ${ATHELNOS_TELEMETRY:-true}
     volumes:
         - storage:/app/storage
     depends_on:
@@ -91,7 +91,7 @@ services:
             default:
                 # The gateway reaches the panel by its own name, here.
                 aliases:
-                    - ${SERVEROS_DOMAIN}
+                    - ${ATHELNOS_DOMAIN}
         healthcheck:
             test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:8081/up']
             interval: 10s
@@ -114,14 +114,14 @@ services:
                 condition: service_healthy
 
     gateway:
-        image: ${SERVEROS_IMAGE:-ghcr.io/serveroshq/panel:latest}
+        image: ${ATHELNOS_IMAGE:-ghcr.io/serveroshq/panel:latest}
         restart: unless-stopped
         command: gateway
         environment:
             GATEWAY_LISTEN: 0.0.0.0:8443
             # Only on this network: the panel sends machines their jobs here.
             GATEWAY_INTERNAL: 0.0.0.0:8090
-            GATEWAY_PANEL_URL: https://${SERVEROS_DOMAIN}
+            GATEWAY_PANEL_URL: https://${ATHELNOS_DOMAIN}
             # Set when the panel's certificate isn't a public one (local_certs).
             GATEWAY_PANEL_CA: ${GATEWAY_PANEL_CA:-}
             DAEMON_GATEWAY_SECRET: ${DAEMON_GATEWAY_SECRET:?Set DAEMON_GATEWAY_SECRET in .env}
@@ -152,13 +152,13 @@ services:
         image: postgres:16-bookworm
         restart: unless-stopped
         environment:
-            POSTGRES_DB: serveros
-            POSTGRES_USER: serveros
+            POSTGRES_DB: athelnos
+            POSTGRES_USER: athelnos
             POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
         volumes:
             - database:/var/lib/postgresql/data
         healthcheck:
-            test: ['CMD-SHELL', 'pg_isready -U serveros -d serveros']
+            test: ['CMD-SHELL', 'pg_isready -U athelnos -d athelnos']
             interval: 5s
             timeout: 5s
             retries: 20

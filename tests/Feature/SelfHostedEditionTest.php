@@ -21,7 +21,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 function selfHostedInstall(): void
 {
-    config(['serveros.edition' => 'self-hosted']);
+    config(['athelnos.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);
     app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
@@ -89,7 +89,7 @@ test('the first account on a self-hosted install is its verified owner, with a w
         ->and($workspace->billingSummary())->toMatchArray(['plan' => null, 'onTrial' => false, 'selfHosted' => true]);
 
     auth()->logout();
-    config(['serveros.sign_ups' => 'open']);
+    config(['athelnos.sign_ups' => 'open']);
     $this->post(route('register.store'), [
         'name' => 'Grace Hopper',
         'email' => 'grace@example.com',
@@ -287,7 +287,7 @@ test('a self-hosted install only gets certificates for the names it serves', fun
         ->and($ask('evil.test'))->toBe(404)
         ->and($ask("acme.{$ours}", '203.0.113.9'))->toBe(404);
 
-    config(['serveros.status_page' => 'acme']);
+    config(['athelnos.status_page' => 'acme']);
     expect($ask("status.{$ours}"))->toBe(200);
 });
 

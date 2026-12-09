@@ -25,7 +25,7 @@ final class AddToProject extends Tool
 
     public function description(): string
     {
-        return 'Puts something already deployed by ServerOS on a project: an app, or a database, cache, storage or websockets from a template. It keeps running where it is; nothing restarts. Give the machine and the name it was deployed as (list_deploys shows them). Adding the same thing twice does nothing. To connect an app to a database, then call connect_project_app.';
+        return 'Puts something already deployed by AthelnOS on a project: an app, or a database, cache, storage or websockets from a template. It keeps running where it is; nothing restarts. Give the machine and the name it was deployed as (list_deploys shows them). Adding the same thing twice does nothing. To connect an app to a database, then call connect_project_app.';
     }
 
     public function inputSchema(): array
@@ -53,7 +53,7 @@ final class AddToProject extends Tool
             }
         }
         foreach ($names as $name) {
-            if (preg_match('/^\/?serveros-'.preg_quote($name, '/').'(-[a-z0-9_]+-\d+|-[0-9a-f]{12}(?:-b)?)$/i', $given) === 1) {
+            if (preg_match('/^\/?athelnos-'.preg_quote($name, '/').'(-[a-z0-9_]+-\d+|-[0-9a-f]{12}(?:-b)?)$/i', $given) === 1) {
                 return $name;
             }
         }
@@ -75,7 +75,7 @@ final class AddToProject extends Tool
         $data['service'] = self::deployName(array_values($deployed->pluck('name')->all()), $data['service']);
         if ($deployed->firstWhere('name', $data['service']) === null) {
             $names = $deployed->pluck('name')->implode(', ');
-            throw new ToolError("“{$data['service']}” isn’t something ServerOS deployed on {$machine->name}, or it isn’t there any more.".($names !== '' ? " What can be added: {$names}." : ' Nothing on it can be added yet.'));
+            throw new ToolError("“{$data['service']}” isn’t something AthelnOS deployed on {$machine->name}, or it isn’t there any more.".($names !== '' ? " What can be added: {$names}." : ' Nothing on it can be added yet.'));
         }
 
         $node = $this->actions->addExisting($project, $context->user, $machine, $data['service'], Projects::environment($project, $data['environment'] ?? null));

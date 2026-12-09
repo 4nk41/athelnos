@@ -45,13 +45,13 @@ test('a manager gets a one-time expiring daemon command and a viewer cannot', fu
 
 test('daemon enrolment, gateway handshake and port inventory work together', function () {
     config()->set('daemon.install_ready', true);
-    config()->set('services.ntfy.topic', 'serveros-team');
+    config()->set('services.ntfy.topic', 'athelnos-team');
     Queue::fake([SendNtfy::class]);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
-    $dir = sys_get_temp_dir().'/serveros-ca-test-'.bin2hex(random_bytes(5));
+    $dir = sys_get_temp_dir().'/athelnos-ca-test-'.bin2hex(random_bytes(5));
     config()->set('daemon.ca_cert', $dir.'/ca.crt');
     config()->set('daemon.ca_key', $dir.'/ca.key');
-    config()->set('daemon.gateway_host', 'gateway.serveros.test');
+    config()->set('daemon.gateway_host', 'gateway.athelnos.test');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     Artisan::call('daemon:ca', ['action' => 'init']);
 
@@ -134,10 +134,10 @@ test('a machine keeps the name someone gave it when its daemon reconnects, and f
 test('a machine behind NAT on an overlay network shows the address it connects from, not its overlay address', function () {
     config()->set('daemon.install_ready', true);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
-    $dir = sys_get_temp_dir().'/serveros-ca-test-'.bin2hex(random_bytes(5));
+    $dir = sys_get_temp_dir().'/athelnos-ca-test-'.bin2hex(random_bytes(5));
     config()->set('daemon.ca_cert', $dir.'/ca.crt');
     config()->set('daemon.ca_key', $dir.'/ca.key');
-    config()->set('daemon.gateway_host', 'gateway.serveros.test');
+    config()->set('daemon.gateway_host', 'gateway.athelnos.test');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     Artisan::call('daemon:ca', ['action' => 'init']);
 
@@ -197,15 +197,15 @@ test('a machine on a private network follows its new address after the network c
     expect($machine->fresh()->ip_address)->toBe('10.0.0.20');
 });
 
-test('a machine joining with a command staff left reads as ServerOS Support, with no IP on either row', function () {
+test('a machine joining with a command staff left reads as AthelnOS Support, with no IP on either row', function () {
     config()->set('daemon.install_ready', true);
     Queue::fake([SendNtfy::class]);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $boss = User::factory()->admin()->create(['name' => 'Boss']);
-    $dir = sys_get_temp_dir().'/serveros-ca-test-'.bin2hex(random_bytes(5));
+    $dir = sys_get_temp_dir().'/athelnos-ca-test-'.bin2hex(random_bytes(5));
     config()->set('daemon.ca_cert', $dir.'/ca.crt');
     config()->set('daemon.ca_key', $dir.'/ca.key');
-    config()->set('daemon.gateway_host', 'gateway.serveros.test');
+    config()->set('daemon.gateway_host', 'gateway.athelnos.test');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     Artisan::call('daemon:ca', ['action' => 'init']);
 
@@ -225,7 +225,7 @@ test('a machine joining with a command staff left reads as ServerOS Support, wit
         $joined = Activity::query()->where('action', 'machine.connect')->sole();
         expect($joined->user_id)->toBeNull()
             ->and($joined->impersonation_session_id)->toBe($session->id)
-            ->and(ActivityLine::sentence($joined))->toBe('ServerOS Support connected box-1')
+            ->and(ActivityLine::sentence($joined))->toBe('AthelnOS Support connected box-1')
             ->and($joined->ip)->toBeNull()
             ->and($joined->user_agent)->toBeNull();
         $copy = AdminAction::query()->where('action', 'viewas.write')->get()->firstWhere('meta.action', 'machine.connect');

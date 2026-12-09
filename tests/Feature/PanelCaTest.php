@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\File;
 
 beforeEach(function () {
     config()->set('daemon.install_ready', true);
-    $this->dir = sys_get_temp_dir().'/serveros-panel-ca-'.bin2hex(random_bytes(5));
+    $this->dir = sys_get_temp_dir().'/athelnos-panel-ca-'.bin2hex(random_bytes(5));
     mkdir($this->dir, 0755);
 
     $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp384r1', 'private_key_bits' => 384]);
@@ -46,9 +46,9 @@ test('a panel on its own certificate pins its CA in the install command, and ser
     $hash = hash('sha256', $served->getContent());
     $panel = rtrim((string) config('daemon.panel_url'), '/');
 
-    expect($command)->toStartWith("curl -fsSLk -o serveros-panel-ca.crt '{$panel}/panel-ca.crt' && echo '{$hash}  serveros-panel-ca.crt' | sha256sum -c && curl -fsSL --cacert serveros-panel-ca.crt ")
+    expect($command)->toStartWith("curl -fsSLk -o athelnos-panel-ca.crt '{$panel}/panel-ca.crt' && echo '{$hash}  athelnos-panel-ca.crt' | sha256sum -c && curl -fsSL --cacert athelnos-panel-ca.crt ")
         ->toContain("--panel-ca-sha256={$hash}")
-        ->toEndWith(' && rm -f serveros-panel-ca.crt');
+        ->toEndWith(' && rm -f athelnos-panel-ca.crt');
 });
 
 test('the install command waits while the panel’s CA isn’t written yet', function () {
@@ -77,5 +77,5 @@ test('the MCP tool tells provisioning scripts the pinned command too', function 
     panelCaFile($this->cert);
 
     expect(app(AddMachine::class)->description())->toContain('--panel-ca-sha256='.hash('sha256', $this->cert))
-        ->toContain('--cacert serveros-panel-ca.crt');
+        ->toContain('--cacert athelnos-panel-ca.crt');
 });

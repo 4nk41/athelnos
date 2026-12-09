@@ -65,7 +65,7 @@ const done = computed(
 );
 const dots = computed(() => Math.min(20, Math.max(1, props.setup.waiting)));
 
-// Their words, with the line ServerOS adds for a pull request left out.
+// Their words, with the line AthelnOS adds for a pull request left out.
 const words = computed(() =>
     props.prompt.replace(
         /^You’re working on the open pull request[^\n]*\n+/,
@@ -97,14 +97,14 @@ const words = computed(() =>
         <div
             class="m-auto flex w-full max-w-2xl flex-col px-5 py-14 text-white sm:px-8"
         >
-            <!-- Who's on it: ServerOS's machine and the agent, in one quiet line. -->
+            <!-- Who's on it: AthelnOS's machine and the agent, in one quiet line. -->
             <p
                 class="inline-flex items-center gap-2.5 self-start rounded-full bg-[rgb(2_3_14/.35)] py-1 pr-3.5 pl-1 text-[12.5px]/5 text-white/70 shadow-[inset_0_0_0_0.5px_rgb(255_255_255/.14)] backdrop-blur-md"
             >
                 <span class="flex" aria-hidden="true">
                     <span :class="mark">
                         <img
-                            src="/images/landing/serveros-logo.svg"
+                            src="/images/landing/athelnos-logo.svg"
                             alt=""
                             class="size-3.5 object-contain"
                         />

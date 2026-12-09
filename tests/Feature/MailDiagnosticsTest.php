@@ -17,7 +17,7 @@ use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
 
 beforeEach(function () {
-    config(['serveros.edition' => 'self-hosted']);
+    config(['athelnos.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);
     app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
@@ -156,8 +156,8 @@ test('people who don’t run the install can’t see email settings or send a te
     Mail::assertNothingSent();
 });
 
-test('ServerOS Cloud doesn’t show the panel’s email settings', function () {
-    config(['serveros.edition' => 'cloud']);
+test('AthelnOS Cloud doesn’t show the panel’s email settings', function () {
+    config(['athelnos.edition' => 'cloud']);
     $workspace = Workspace::factory()->create();
     Mail::fake();
 

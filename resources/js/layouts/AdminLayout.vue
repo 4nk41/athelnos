@@ -178,12 +178,12 @@ const focusRing =
             <div class="flex h-full flex-col px-2.5 py-3">
                 <div class="mb-2 flex h-9 items-center gap-2.25 px-2.5">
                     <img
-                        src="/images/landing/serveros-logo.svg"
+                        src="/images/landing/athelnos-logo.svg"
                         alt=""
                         class="size-4 shrink-0 object-contain invert dark:invert-0"
                     />
                     <span class="text-[14px]/4 font-semibold tracking-[-0.01em]"
-                        >ServerOS</span
+                        >AthelnOS</span
                     >
                     <span
                         class="rounded-[4px] bg-(--ds-hover) px-1.5 text-[10px]/4 font-semibold tracking-wide text-(--ds-text-muted) uppercase"

@@ -2,12 +2,12 @@
   <a href="https://serveros.com">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-dark-mode.svg">
-      <img alt="ServerOS" src=".github/assets/logo-light-mode.svg" width="72">
+      <img alt="AthelnOS" src=".github/assets/logo-light-mode.svg" width="72">
     </picture>
   </a>
 </p>
 
-<h1 align="center">ServerOS panel</h1>
+<h1 align="center">AthelnOS panel</h1>
 
 <p align="center">One place to run the Linux servers you already own.</p>
 
@@ -16,20 +16,20 @@
   <a href="https://github.com/serveroshq/panel/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/serveroshq/panel/ci.yml?branch=main&style=flat-square&label=CI"></a>
   <a href="https://github.com/serveroshq/panel/pkgs/container/panel"><img alt="Downloads" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fserveroshq%2Fpanel%2Frefs%2Fheads%2Fbadges%2Fdownloads.json&style=flat-square"></a>
   <a href=".github/CODE_OF_CONDUCT.md"><img alt="Contributor Covenant v2.1 adopted" src="https://img.shields.io/badge/Contributor%20Covenant-v2.1%20adopted-ff69b4?style=flat-square"></a>
-  <a href="https://discord.gg/serveros"><img alt="Discord" src="https://img.shields.io/badge/Discord-Join%20us-5865f2?style=flat-square&logo=discord&logoColor=white"></a>
-  <a href="https://www.linkedin.com/company/serveros"><img alt="Follow ServerOS on LinkedIn" src="https://img.shields.io/badge/Follow-ServerOS-0a66c2?style=flat-square&logo=linkedin&logoColor=white"></a>
+  <a href="https://discord.gg/athelnos"><img alt="Discord" src="https://img.shields.io/badge/Discord-Join%20us-5865f2?style=flat-square&logo=discord&logoColor=white"></a>
+  <a href="https://www.linkedin.com/company/athelnos"><img alt="Follow AthelnOS on LinkedIn" src="https://img.shields.io/badge/Follow-AthelnOS-0a66c2?style=flat-square&logo=linkedin&logoColor=white"></a>
 </p>
 
 <p align="center">
-  <a href="https://serveros.com"><img alt="The ServerOS dashboard: machines, services, uptime and average CPU, what needs a look, the busiest machines, security and backups" src=".github/assets/dashboard.png" width="900"></a>
+  <a href="https://serveros.com"><img alt="The AthelnOS dashboard: machines, services, uptime and average CPU, what needs a look, the busiest machines, security and backups" src=".github/assets/dashboard.png" width="900"></a>
 </p>
 
-ServerOS runs the Linux servers you already own from one place. Connect a VPS from any provider with one command, then deploy apps, sites and databases, watch them, back them up and fix them, without living in a terminal. Your servers stay with your provider, on your account.
+AthelnOS runs the Linux servers you already own from one place. Connect a VPS from any provider with one command, then deploy apps, sites and databases, watch them, back them up and fix them, without living in a terminal. Your servers stay with your provider, on your account.
 
-This repo is the panel, the web app you and your team work in. Each server runs [serverosd](https://github.com/serveroshq/daemon), a small daemon the panel talks to. [serveros.com](https://serveros.com) runs this same panel as a hosted service.
+This repo is the panel, the web app you and your team work in. Each server runs [athelnosd](https://github.com/serveroshq/daemon), a small daemon the panel talks to. [serveros.com](https://serveros.com) runs this same panel as a hosted service.
 
 > [!TIP]
-> **No server yet?** Get your first VPS free for a month on [Synteq](https://serveros.com/synteq/go?from=github), then connect it to ServerOS with one command.
+> **No server yet?** Get your first VPS free for a month on [Synteq](https://serveros.com/synteq/go?from=github), then connect it to AthelnOS with one command.
 
 ## What's in it
 
@@ -42,7 +42,7 @@ This repo is the panel, the web app you and your team work in. Each server runs 
 
 ## Self-hosting
 
-You need a Linux server with Docker, ports 80, 443 and 8443 open, and a domain like `panel.example.com` with an A record pointing at the server. No domain yet? Press Enter when it asks and the panel answers on a name made from the server's IP address; `serveros-panel domain panel.example.com` moves it to your own later.
+You need a Linux server with Docker, ports 80, 443 and 8443 open, and a domain like `panel.example.com` with an A record pointing at the server. No domain yet? Press Enter when it asks and the panel answers on a name made from the server's IP address; `athelnos-panel domain panel.example.com` moves it to your own later.
 
 Then run this on the server:
 
@@ -50,9 +50,9 @@ Then run this on the server:
 curl -fsSL https://serveros.com/panel.sh | sudo bash
 ```
 
-It asks for the domain and your email (or pass them: `sudo bash -s -- --domain=panel.example.com --email=you@example.com`), installs Docker if it's missing, runs the official image (`ghcr.io/serveroshq/panel`) and prints a setup code. Open `https://panel.example.com`, enter it, and the installer walks you through email and your first account. `serveros-panel setup-code` shows the code again if you lose it.
+It asks for the domain and your email (or pass them: `sudo bash -s -- --domain=panel.example.com --email=you@example.com`), installs Docker if it's missing, runs the official image (`ghcr.io/serveroshq/panel`) and prints a setup code. Open `https://panel.example.com`, enter it, and the installer walks you through email and your first account. `athelnos-panel setup-code` shows the code again if you lose it.
 
-Then connect your servers from Machines › Connect machine. Each one runs [serverosd](https://github.com/serveroshq/daemon), the open source daemon, which connects out to your panel on port 8443.
+Then connect your servers from Machines › Connect machine. Each one runs [athelnosd](https://github.com/serveroshq/daemon), the open source daemon, which connects out to your panel on port 8443.
 
 [docs/self-hosting.md](docs/self-hosting.md) covers the rest: building the community edition yourself, installing without Docker, upgrades, backups, connecting machines, and the anonymous daily ping (and how to turn it off).
 
@@ -75,12 +75,12 @@ composer setup   # install, .env, key, migrate, build
 composer dev     # the panel, queue worker, logs and Vite together
 ```
 
-Workspaces live on subdomains, so set these in `.env` and open `http://serveros.localhost:8000`:
+Workspaces live on subdomains, so set these in `.env` and open `http://athelnos.localhost:8000`:
 
 ```dotenv
-APP_URL=http://serveros.localhost:8000
-APP_DOMAIN=serveros.localhost
-SESSION_DOMAIN=.serveros.localhost
+APP_URL=http://athelnos.localhost:8000
+APP_DOMAIN=athelnos.localhost
+SESSION_DOMAIN=.athelnos.localhost
 ```
 
 [CONTRIBUTING.md](.github/CONTRIBUTING.md) has the full setup, the tests and checks CI runs, and how pull requests are reviewed. On Linux, [docker/dev](docker/dev/README.md) runs it all in Docker.
@@ -89,12 +89,12 @@ SESSION_DOMAIN=.serveros.localhost
 
 - Docs: [docs.serveros.com](https://docs.serveros.com)
 - Questions and ideas: [Discussions](https://github.com/serveroshq/panel/discussions)
-- Chat: [Discord](https://discord.gg/serveros)
+- Chat: [Discord](https://discord.gg/athelnos)
 - Bugs: [Issues](https://github.com/serveroshq/panel/issues/new/choose)
 
 Found a security problem? Please don't open an issue; follow [SECURITY.md](.github/SECURITY.md).
 
-Before you open a pull request, read [CONTRIBUTING.md](.github/CONTRIBUTING.md). Everyone who takes part follows the [Code of Conduct](.github/CODE_OF_CONDUCT.md), and first-time contributors sign the [CLA](.github/CLA.md) with a comment on their pull request.
+Before you open a pull request, read [CONTRIBUTING.md](.github/CONTRIBUTING.md). This is a private fork; external pull requests are not accepted.
 
 ## Star history
 
@@ -109,4 +109,4 @@ Before you open a pull request, read [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 The panel is licensed under the [GNU Affero General Public License v3.0](LICENSE). Copyright © 2026 ServerOS Cloud Ltd.
 
-The ServerOS name and logo are trademarks of ServerOS Cloud Ltd and aren't covered by the AGPL. See [TRADEMARKS.md](.github/TRADEMARKS.md).
+The AthelnOS name and logo identify this fork only. AthelnOS is not affiliated with, endorsed by, or sponsored by ServerOS Cloud Ltd. "ServerOS" and the ServerOS logo are trademarks of ServerOS Cloud Ltd. See [TRADEMARKS.md](.github/TRADEMARKS.md).

@@ -33,7 +33,7 @@ test('a Scale workspace can make a role and give it to someone', function () {
 });
 
 test('custom roles need a plan, and fall back to the base role without one', function () {
-    config(['serveros.hard_paywall' => false]);
+    config(['athelnos.hard_paywall' => false]);
     $workspace = Workspace::factory()->trialExpired()->create();
 
     $this->actingAs($workspace->owner)->post(onHost($workspace, '/settings/roles'), [
@@ -93,7 +93,7 @@ test('admins can export the activity log as CSV, viewers cannot', function () {
 
     $response = $this->actingAs($workspace->owner)->get(onHost($workspace, '/activity/export'))->assertOk();
     expect($response->streamedContent())
-        ->toContain('"Time (UTC)",Who,Email,"By ServerOS Support",Source,"MCP client",Action,"What happened",Machine,Details,"IP address","User agent","Request ID"')
+        ->toContain('"Time (UTC)",Who,Email,"By AthelnOS Support",Source,"MCP client",Action,"What happened",Machine,Details,"IP address","User agent","Request ID"')
         ->toContain('member.invite')
         ->toContain(",'=SUM(1),")->toContain(",'+cmd|calc,")
         ->not->toContain(',=SUM(1),')->not->toContain(',+cmd|calc,');

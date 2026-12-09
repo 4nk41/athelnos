@@ -15,7 +15,7 @@ final class SignUps
     public static function open(): bool
     {
         return ! Edition::selfHosted()
-            || config('serveros.sign_ups') === 'open'
+            || config('athelnos.sign_ups') === 'open'
             || User::query()->doesntExist();
     }
 

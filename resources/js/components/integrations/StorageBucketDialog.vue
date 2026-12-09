@@ -163,7 +163,7 @@ const fieldClass =
                             )
                         }}</template>
                         <template v-else>
-                            {{ $t('ServerOS makes a private bucket called') }}
+                            {{ $t('AthelnOS makes a private bucket called') }}
                             <span class="font-ui-mono text-fg-secondary">{{
                                 account.suggestedName
                             }}</span>
@@ -191,7 +191,7 @@ const fieldClass =
                         <span class="text-[12px]/4 text-fg-muted">{{
                             keep === ''
                                 ? $t(
-                                      'ServerOS doesn’t delete backups there, so the bucket keeps growing.',
+                                      'AthelnOS doesn’t delete backups there, so the bucket keeps growing.',
                                   )
                                 : $t(
                                       ':provider deletes each backup that many days after it was made.',

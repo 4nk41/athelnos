@@ -233,7 +233,7 @@ const methodOptions = computed<FieldOption<BuildMethod>[]>(() => {
         options.unshift({
             value: 'template',
             label: methodLabel('template'),
-            hint: trans('Made for the framework ServerOS found'),
+            hint: trans('Made for the framework AthelnOS found'),
         });
     }
 
@@ -270,11 +270,11 @@ const portHint = computed(() => {
 
     if (draft.value.port.trim() === '' && method.value !== 'railpack') {
         return trans(
-            'Empty uses the port the image exposes, or 80. ServerOS sets PORT to it.',
+            'Empty uses the port the image exposes, or 80. AthelnOS sets PORT to it.',
         );
     }
 
-    return trans('The port the app listens on. ServerOS sets PORT to it.');
+    return trans('The port the app listens on. AthelnOS sets PORT to it.');
 });
 
 const portPlaceholder = computed(() =>
@@ -673,7 +673,7 @@ const group =
                 :label="$t('Address for other apps')"
                 :hint="
                     $t(
-                        'Apps on :machine reach it by name on ServerOS’s network, without going through its domain.',
+                        'Apps on :machine reach it by name on AthelnOS’s network, without going through its domain.',
                         { machine: machineName },
                     )
                 "
@@ -715,7 +715,7 @@ const group =
             <template v-if="draft.healthEnabled">
                 <SettingsRow
                     :label="$t('Path')"
-                    :hint="$t('ServerOS asks for this page on the app’s port.')"
+                    :hint="$t('AthelnOS asks for this page on the app’s port.')"
                     label-for="build-health-path"
                     :error="errors['health.path']"
                     :stack="narrow"
@@ -890,7 +890,7 @@ const group =
                         <p class="text-[12px]/4 text-fg-muted">
                             {{
                                 $t(
-                                    'Docker keeps each one as serveros-:app-<name>. Removing one here doesn’t delete its data.',
+                                    'Docker keeps each one as athelnos-:app-<name>. Removing one here doesn’t delete its data.',
                                     { app: deploy.service },
                                 )
                             }}

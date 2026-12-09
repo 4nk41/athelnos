@@ -267,7 +267,7 @@ const hint = 'text-[12px]/4 text-fg-muted';
                         deploy.can.rebuild
                             ? $t('Builds what it runs now from scratch')
                             : (deploy.update ??
-                              $t('Only an app ServerOS builds can do this.'))
+                              $t('Only an app AthelnOS builds can do this.'))
                     }}</span>
                 </span>
             </DropdownMenuItem>

@@ -25,8 +25,8 @@ test('a snapshot of a stopped container isn’t blamed on disk space', function 
 
 test('a template bound to an address the machine doesn’t have says so, not "fix the build"', function () {
     expect(causeOf('build', 'docker compose up exited 1', [
-        'Container serveros-pgtest-postgres-1 Starting',
-        'Error response from daemon: failed to set up container networking: driver failed programming external connectivity on endpoint serveros-pgtest-postgres-1 (9cbb1457f52a): failed to bind host port 172.17.0.1:5432/tcp: cannot assign requested address',
+        'Container athelnos-pgtest-postgres-1 Starting',
+        'Error response from daemon: failed to set up container networking: driver failed programming external connectivity on endpoint athelnos-pgtest-postgres-1 (9cbb1457f52a): failed to bind host port 172.17.0.1:5432/tcp: cannot assign requested address',
     ]))->toContain('address this machine doesn’t have');
 });
 

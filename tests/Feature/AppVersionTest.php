@@ -28,7 +28,7 @@ function deployedApp(): array
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'deploy', 'service' => 'tallyplate',
         'state' => 'succeeded', 'log' => [],
         'command' => ['job' => [
-            'type' => 'deploy', 'service' => 'tallyplate', 'repo' => 'https://serveros.test/api/deploy-sources/old.git',
+            'type' => 'deploy', 'service' => 'tallyplate', 'repo' => 'https://athelnos.test/api/deploy-sources/old.git',
             'commit' => str_repeat('a', 40), 'env' => ['DATABASE_URL' => 'postgres://app@172.17.0.1/app'],
             'domains' => ['unemployment66.com'], 'files' => ['.env.production.local' => 'PUBLIC_URL=https://unemployment66.com'],
         ]],
@@ -68,7 +68,7 @@ test('a new version redeploys with the last settings and the new code', function
 test('the service page knows which deploy is behind a container', function () {
     [, $machine, , $last] = deployedApp();
 
-    expect(AppVersionController::lastDeploy($machine, '/serveros-tallyplate-'.str_repeat('a', 12))?->id)->toBe($last->id)
+    expect(AppVersionController::lastDeploy($machine, '/athelnos-tallyplate-'.str_repeat('a', 12))?->id)->toBe($last->id)
         ->and(AppVersionController::lastDeploy($machine, 'postgres'))->toBeNull();
 });
 

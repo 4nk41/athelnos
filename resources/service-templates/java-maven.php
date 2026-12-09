@@ -11,12 +11,12 @@ return [
     'port_editable' => true,
     'health' => '/',
     'notes' => 'Package a runnable jar (with a Main-Class and its dependencies, like the shade or assembly plugin makes). Listen on 0.0.0.0 and the PORT environment variable.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [
         ['key' => 'JAVA_OPTS', 'label' => 'JVM options', 'default' => '-XX:MaxRAMPercentage=75'],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
 COPY . .

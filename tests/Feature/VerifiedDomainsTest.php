@@ -9,7 +9,7 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     config()->set('services.google.client_id', null);
     config()->set('services.google.client_secret', null);
 });
@@ -50,11 +50,11 @@ test('verified domains show on Pro and Scale without Google sign-in set up', fun
         ->has('emailDomains.domains', 1)
         ->where('emailDomains.domains.0.domain', 'acme.com')
         ->where('emailDomains.domains.0.verified', false)
-        ->where('emailDomains.domains.0.record.name', '_serveros-verify.acme.com'));
+        ->where('emailDomains.domains.0.record.name', '_athelnos-verify.acme.com'));
 })->with([Plan::Pro, Plan::Business]);
 
 test('verified domains aren’t shown without a plan or to people who can’t manage settings', function () {
-    config(['serveros.hard_paywall' => false]);
+    config(['athelnos.hard_paywall' => false]);
     $essential = Workspace::factory()->trialExpired()->create();
     vdSecurity($essential)->assertInertia(fn (Assert $page) => $page->where('emailDomains', null));
 

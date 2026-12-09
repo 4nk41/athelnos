@@ -18,7 +18,7 @@ class ReceiverKey
         File::ensureDirectoryExists($dir, 0700);
 
         try {
-            $result = Process::run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-C', 'serveros-backups', '-f', "{$dir}/key"]);
+            $result = Process::run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-C', 'athelnos-backups', '-f', "{$dir}/key"]);
             if ($result->failed()) {
                 throw new RuntimeException('Could not make a key for the receiving machine.');
             }

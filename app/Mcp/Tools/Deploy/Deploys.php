@@ -72,7 +72,7 @@ final class Deploys
             $service = null;
         }
         $project = (string) ($service['details']['compose_project'] ?? '');
-        $found = $service['app'] ?? (str_starts_with($project, 'serveros-') ? substr($project, 9) : null);
+        $found = $service['app'] ?? (str_starts_with($project, 'athelnos-') ? substr($project, 9) : null);
         if (is_string($found) && $found !== '') {
             return $found;
         }
@@ -81,7 +81,7 @@ final class Deploys
             ->whereNotNull('service')->distinct()->orderBy('service')->limit(20)->pluck('service');
 
         throw new ToolError($service !== null
-            ? "{$service['display']} on {$machine->name} wasn’t deployed by ServerOS, so it has no deploys to work with."
+            ? "{$service['display']} on {$machine->name} wasn’t deployed by AthelnOS, so it has no deploys to work with."
             : "Nothing called “{$name}” was deployed on {$machine->name}.".($known->isNotEmpty() ? ' Deployed there: '.$known->implode(', ').'.' : ' list_deploys shows what was.'));
     }
 
@@ -124,7 +124,7 @@ final class Deploys
                 continue;
             }
             $release = AppReleases::parse($found['name'] ?? null);
-            if (($release['app'] ?? null) === $service || ($found['details']['compose_project'] ?? null) === "serveros-{$service}") {
+            if (($release['app'] ?? null) === $service || ($found['details']['compose_project'] ?? null) === "athelnos-{$service}") {
                 return "{$service} is already deployed on {$machine->name}.";
             }
         }

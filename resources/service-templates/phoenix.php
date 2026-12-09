@@ -10,14 +10,14 @@ return [
     'web' => true,
     'port_editable' => true,
     'health' => '/',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'notes' => 'Using Ecto? Add DATABASE_URL=ecto://USER:PASSWORD@HOST/DATABASE under extra environment.',
     'env' => [
         ['key' => 'SECRET_KEY_BASE', 'label' => 'Secret key base', 'default' => '{random:64}', 'secret' => true],
         ['key' => 'PHX_HOST', 'label' => 'Host', 'default' => 'localhost', 'hint' => 'The domain the app is served on, like app.example.com.'],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM elixir:1.17
 RUN mix local.hex --force && mix local.rebar --force
 WORKDIR /app

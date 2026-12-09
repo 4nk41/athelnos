@@ -10,13 +10,13 @@ return [
     'web' => true,
     'port_editable' => false,
     'health' => '/',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [
         ['key' => 'APP_ENV', 'label' => 'Environment', 'default' => 'prod'],
         ['key' => 'APP_SECRET', 'label' => 'App secret', 'default' => '{random:32}', 'secret' => true],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM composer:2 AS vendor
 WORKDIR /app
 COPY . .

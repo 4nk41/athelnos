@@ -21,7 +21,7 @@ final class SetupCode
 
     public static function directory(): string
     {
-        $directory = config('serveros.install.path');
+        $directory = config('athelnos.install.path');
 
         return is_string($directory) && $directory !== '' ? rtrim($directory, '/') : storage_path('app/private/install');
     }

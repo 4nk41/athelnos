@@ -67,7 +67,7 @@ final class InstallPackages extends Tool
         ServerWork::throttle($context, 'install-packages', 5);
 
         if (! DaemonJobQueue::canAddPackages($machine)) {
-            throw new ToolError("{$machine->name}’s daemon is too old to install new packages. Update it with “sudo serverosd update” on the machine, or install them over SSH.");
+            throw new ToolError("{$machine->name}’s daemon is too old to install new packages. Update it with “sudo athelnosd update” on the machine, or install them over SSH.");
         }
         if (($running = ServerWork::installing($machine)) !== null) {
             throw new ToolError("Packages are already being installed on this machine (job {$running->id}). Wait for it to finish: get_job follows it.");

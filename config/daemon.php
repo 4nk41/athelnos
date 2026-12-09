@@ -82,7 +82,7 @@ return [
     'release_pubkey' => env('DAEMON_RELEASE_PUBKEY'),
     'release_feed_url' => env('DAEMON_RELEASE_FEED_URL', 'https://serveros.com/api/daemon/releases/latest'),
     'releases_path' => env('DAEMON_RELEASES_PATH', public_path('releases/daemon')),
-    'deploy_token' => env('SERVEROS_DEPLOY_TOKEN'),
+    'deploy_token' => env('ATHELNOS_DEPLOY_TOKEN'),
     'local_node_port' => env('DAEMON_LOCAL_NODE_PORT'),
     'local_node_ports' => env('DAEMON_LOCAL_NODE_PORTS', ''),
     'panel_url' => env('DAEMON_PANEL_URL', rtrim((string) env('APP_URL', ''), '/')),

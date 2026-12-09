@@ -19,7 +19,7 @@ test('the monitors list shows each monitor’s machine and the service it watche
         'provider' => 'Hetzner',
         'inventory' => ['services' => [
             ['key' => 'systemd:postgresql.service', 'name' => 'postgres', 'ports' => [5432]],
-            ['key' => 'docker:abc', 'name' => 'serveros-shop-0123456789ab', 'ports' => [], 'details' => ['image' => 'ghcr.io/acme/shop:1']],
+            ['key' => 'docker:abc', 'name' => 'athelnos-shop-0123456789ab', 'ports' => [], 'details' => ['image' => 'ghcr.io/acme/shop:1']],
         ]],
     ]);
     $workspace->monitors()->create([

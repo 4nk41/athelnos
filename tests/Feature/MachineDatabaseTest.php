@@ -109,7 +109,7 @@ function answerDatabaseJob(DaemonJob $job, array|string $output, int $code = 0, 
     ])->save();
 }
 
-test('the Database tab is offered for database containers ServerOS manages, and nothing else', function () {
+test('the Database tab is offered for database containers AthelnOS manages, and nothing else', function () {
     [$workspace, , $url] = databaseMachine();
     $tab = fn (string $key) => $this->actingAs($workspace->owner)->get($url.$key);
 
@@ -122,7 +122,7 @@ test('the Database tab is offered for database containers ServerOS manages, and 
     $this->actingAs($workspace->owner)->postJson($url.'docker:ddd444ddd444/database', ['action' => 'tables'])
         ->assertStatus(409);
     $this->actingAs($workspace->owner)->postJson($url.'docker:eee555eee555/database', ['action' => 'tables'])
-        ->assertStatus(409)->assertJson(['error' => 'Adopt this service first so ServerOS can control it.']);
+        ->assertStatus(409)->assertJson(['error' => 'Adopt this service first so AthelnOS can control it.']);
 });
 
 test('opening a database needs machine access, two-factor and an unlock', function () {
@@ -397,7 +397,7 @@ test('a daemon too old for databases on the machine itself is asked to update, w
 
     $this->actingAs($owner)->postJson($url.'systemd:postgresql@16-main.service/database', ['action' => 'tables'])
         ->assertStatus(409)
-        ->assertJsonPath('error', "Update the ServerOS daemon on {$machine->name} to open databases installed on the machine itself. Containers work on any version.");
+        ->assertJsonPath('error', "Update the AthelnOS daemon on {$machine->name} to open databases installed on the machine itself. Containers work on any version.");
     $this->actingAs($owner)->postJson($url.'docker:aaa111aaa111/database', ['action' => 'tables'])->assertAccepted();
 });
 
@@ -411,12 +411,12 @@ test('the answer from a database on the machine itself reads like a container’
     $id = $this->actingAs($owner)->postJson($url."{$key}/database", ['action' => 'query', 'query' => 'SELECT datname FROM pg_database'])->json('jobId');
     $job = DaemonJob::query()->findOrFail($id);
     $nonce = $job->command['job']['nonce'];
-    answerDatabaseJob($job, ['name,size', 'postgres,7503 kB', 'serveros,31 GB', "{$nonce} 2"], database: 'postgres');
+    answerDatabaseJob($job, ['name,size', 'postgres,7503 kB', 'athelnos,31 GB', "{$nonce} 2"], database: 'postgres');
 
     $this->actingAs($owner)->getJson($url."{$key}/database/{$id}")->assertOk()->assertJson(['state' => 'succeeded', 'error' => null, 'result' => [
         'database' => 'postgres',
         'columns' => ['name', 'size'],
-        'rows' => [['postgres', '7503 kB'], ['serveros', '31 GB']],
+        'rows' => [['postgres', '7503 kB'], ['athelnos', '31 GB']],
         'truncated' => false,
         'error' => null,
     ]]);

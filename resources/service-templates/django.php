@@ -10,14 +10,14 @@ return [
     'web' => true,
     'port_editable' => true,
     'health' => '/',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [
         ['key' => 'DJANGO_WSGI', 'label' => 'WSGI module', 'default' => 'config.wsgi', 'hint' => 'The module that holds your WSGI application.'],
         ['key' => 'DJANGO_SECRET_KEY', 'label' => 'Secret key', 'default' => '{random:50}', 'secret' => true],
         ['key' => 'DJANGO_DEBUG', 'label' => 'Debug', 'default' => 'False'],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app

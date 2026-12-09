@@ -22,7 +22,7 @@ class MachineLimitReached extends RuntimeException
         if (! Edition::selfHosted()) {
             return null;
         }
-        $message = __('This install allows :count machines per workspace. Remove one, or ask whoever runs this install to raise SERVEROS_SELF_HOSTED_MACHINES.', ['count' => (int) $workspace->machineLimit()]);
+        $message = __('This install allows :count machines per workspace. Remove one, or ask whoever runs this install to raise ATHELNOS_SELF_HOSTED_MACHINES.', ['count' => (int) $workspace->machineLimit()]);
 
         return is_string($message) ? $message : null;
     }

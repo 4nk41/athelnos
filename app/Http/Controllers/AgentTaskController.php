@@ -85,7 +85,7 @@ class AgentTaskController extends Controller
     {
         $this->enabled();
         Gate::authorize('manageMachines', $workspace);
-        // Agents on ServerOS's machines need no plan: they're paid in agent time.
+        // Agents on AthelnOS's machines need no plan: they're paid in agent time.
         if (! $request->boolean('hosted')) {
             $this->canRun($request, $workspace);
         }
@@ -304,7 +304,7 @@ class AgentTaskController extends Controller
 
     private function enabled(): void
     {
-        abort_unless((bool) config('serveros.agents'), 404);
+        abort_unless((bool) config('athelnos.agents'), 404);
     }
 
     private function own(Workspace $workspace, AgentTask $task): void

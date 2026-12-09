@@ -13,7 +13,7 @@ final class Dashboard
 {
     public static function host(): string
     {
-        $configured = config('serveros.dashboard_domain');
+        $configured = config('athelnos.dashboard_domain');
         if (is_string($configured) && trim($configured) !== '') {
             return strtolower(trim($configured));
         }

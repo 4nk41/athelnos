@@ -10,12 +10,12 @@ return [
     'web' => true,
     'port_editable' => true,
     'health' => '/',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [
         ['key' => 'APP_MODULE', 'label' => 'App module', 'default' => 'main:app'],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1
 WORKDIR /app

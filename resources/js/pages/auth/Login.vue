@@ -205,7 +205,7 @@ function clear(field: 'email' | 'password'): void {
         </div>
 
         <div class="text-center text-[14px]/5 text-(--ds-text-muted)">
-            {{ ' ' + $t('New to ServerOS?') }}
+            {{ ' ' + $t('New to AthelnOS?') }}
             <TextLink :href="register()" :tabindex="5">{{
                 $t('Create an account')
             }}</TextLink>

@@ -75,7 +75,7 @@ test('an OpenAI-compatible API needs an address and a model, and only it takes a
     Http::assertNothingSent();
 });
 
-test('on ServerOS cloud the address must be https and must not point into a private network', function (string $url, string $error) {
+test('on AthelnOS cloud the address must be https and must not point into a private network', function (string $url, string $error) {
     Http::fake();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
@@ -92,7 +92,7 @@ test('on ServerOS cloud the address must be https and must not point into a priv
 ]);
 
 test('a self-hosted panel can use a model on its own network, like Ollama, once private addresses are allowed', function () {
-    config()->set(['serveros.edition' => 'self-hosted', 'monitors.allow_private' => false]);
+    config()->set(['athelnos.edition' => 'self-hosted', 'monitors.allow_private' => false]);
     Http::fake(['ollama.internal:11434/v1/models' => Http::response(['object' => 'list', 'data' => [['id' => 'llama3.1']]])]);
     $workspace = Workspace::factory()->create();
     $put = fn () => $this->actingAs($workspace->owner)->put(customAiUrl($workspace, '/settings/ai/custom'), ['url' => 'http://ollama.internal:11434/v1', 'key' => 'ollama', 'model' => 'llama3.1']);
@@ -108,7 +108,7 @@ test('a self-hosted panel can use a model on its own network, like Ollama, once 
 });
 
 test('link-local addresses, like the metadata service, are refused even when private addresses are allowed', function (string $url, string $host) {
-    config()->set(['serveros.edition' => 'self-hosted', 'monitors.allow_private' => true]);
+    config()->set(['athelnos.edition' => 'self-hosted', 'monitors.allow_private' => true]);
     app()->instance(HostResolver::class, new class extends HostResolver
     {
         protected function addresses(string $host): array
@@ -188,7 +188,7 @@ test('moving to another address checks the saved key there first', function () {
     Http::assertSent(fn (Request $r) => $r->url() === 'https://api.deepseek.com/models' && $r->header('Authorization')[0] === 'Bearer sk-or-v1-theirs');
 });
 
-test('server fixes run on the OpenAI-compatible API, not on ServerOS’s model', function () {
+test('server fixes run on the OpenAI-compatible API, not on AthelnOS’s model', function () {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     customAiKey($workspace, 'https://api.deepseek.com', 'deepseek-chat');
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);

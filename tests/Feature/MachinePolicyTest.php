@@ -93,7 +93,7 @@ test('a join command can carry a policy and tags, and the daemon gets the settin
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $quiet = $workspace->machinePolicies()->create(['name' => 'Quiet', 'discovery' => false, 'logs' => false, 'updates' => 'approve']);
     $london = Tag::query()->forceCreate(['workspace_id' => $workspace->id, 'name' => 'London', 'key' => 'london']);
-    $dir = sys_get_temp_dir().'/serveros-ca-test-'.bin2hex(random_bytes(5));
+    $dir = sys_get_temp_dir().'/athelnos-ca-test-'.bin2hex(random_bytes(5));
     config()->set('daemon.ca_cert', $dir.'/ca.crt');
     config()->set('daemon.ca_key', $dir.'/ca.key');
     Artisan::call('daemon:ca', ['action' => 'init']);

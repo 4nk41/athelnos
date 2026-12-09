@@ -21,12 +21,12 @@ final class InstallPing
 
     public static function enabled(): bool
     {
-        return Edition::selfHosted() && (bool) config('serveros.telemetry.enabled', true);
+        return Edition::selfHosted() && (bool) config('athelnos.telemetry.enabled', true);
     }
 
     public static function url(): string
     {
-        return (string) (config('serveros.telemetry.url') ?: self::DEFAULT_URL);
+        return (string) (config('athelnos.telemetry.url') ?: self::DEFAULT_URL);
     }
 
     public static function installId(): string
@@ -52,7 +52,7 @@ final class InstallPing
 
     public static function version(): string
     {
-        $file = (string) config('serveros.updates.version_file', base_path('VERSION'));
+        $file = (string) config('athelnos.updates.version_file', base_path('VERSION'));
         $version = is_file($file) ? trim((string) file_get_contents($file)) : '';
 
         return $version !== '' ? Str::limit($version, 40, '') : 'dev';
@@ -64,7 +64,7 @@ final class InstallPing
         return [
             'install_id' => self::installId(),
             'version' => self::version(),
-            'edition' => (string) config('serveros.edition'),
+            'edition' => (string) config('athelnos.edition'),
             'licensed' => false,
             'workspaces' => Workspace::query()->count(),
             'users' => User::query()->count(),
@@ -79,7 +79,7 @@ final class InstallPing
         try {
             $response = Http::timeout(5)
                 ->connectTimeout(3)
-                ->withUserAgent('ServerOS install ping')
+                ->withUserAgent('AthelnOS install ping')
                 ->acceptJson()
                 ->asJson()
                 ->post(self::url(), self::payload());

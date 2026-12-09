@@ -3,7 +3,7 @@ import { Head, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
 import DashButton from '@/components/dash/DashButton.vue';
-import serverosMark from '@/components/dash/assets/serveros-mark.svg?raw';
+import athelnosMark from '@/components/dash/assets/athelnos-mark.svg?raw';
 import ViewingAsFrame from '@/layouts/ViewingAsFrame.vue';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import linkRoutes from '@/routes/workspace/integrations/slack/link';
@@ -55,11 +55,11 @@ function link(): void {
             <span
                 class="flex h-[18px] w-[15.93px] shrink-0 text-fg-primary"
                 aria-hidden="true"
-                v-html="serverosMark"
+                v-html="athelnosMark"
             />
             <span
                 class="text-[15px]/5 font-medium tracking-[-0.005em] text-fg-primary"
-                >ServerOS</span
+                >AthelnOS</span
             >
         </div>
 
@@ -143,7 +143,7 @@ function link(): void {
                 }}</template>
                 <template v-else-if="state === 'expired'">{{
                     $t(
-                        'Links work once, for 30 minutes. Press the button in Slack again, or type /serveros status, for a new one.',
+                        'Links work once, for 30 minutes. Press the button in Slack again, or type /athelnos status, for a new one.',
                     )
                 }}</template>
                 <template v-else>

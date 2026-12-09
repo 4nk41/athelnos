@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 /** @return array{0: Workspace, 1: Machine, 2: string} */
 function machineNameSetup(): array
 {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -23,7 +23,7 @@ function machineNameSetup(): array
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1', 'ip_address' => '10.0.0.5']);
     $machine->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'daemon_version' => '0.1.1-pre.51', 'facts' => ['docker_version' => '27.1'], 'inventory' => ['services' => [
-        ['key' => 'docker:shop1234', 'name' => 'serveros-shop-cccccccccccc', 'kind' => 'app', 'ports' => [3000], 'details' => ['managed' => 'true']],
+        ['key' => 'docker:shop1234', 'name' => 'athelnos-shop-cccccccccccc', 'kind' => 'app', 'ports' => [3000], 'details' => ['managed' => 'true']],
     ]]])->save();
     $member = User::factory()->create();
     $workspace->members()->attach($member, ['role' => 'member']);
@@ -75,7 +75,7 @@ test('a backup of a machine whose stored name has line breaks sends a one-line p
     $vault = Machine::factory()->for($workspace)->create(['name' => 'vault', 'ip_address' => '203.0.113.9']);
     $vault->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'inventory' => ['services' => []]])->save();
     $destination = new BackupDestination(['name' => 'Vault', 'type' => 'machine', 'machine_id' => $vault->id]);
-    $destination->forceFill(['workspace_id' => $workspace->id, 'status' => 'ready', 'public_key' => 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID3ubrWIidC40h+ZxYSYIaudOGNpgpQmmMymSHis6Jzp serveros-backups', 'private_key' => 'test-private-key', 'host_key' => 'ssh-ed25519 AAAAhost'])->save();
+    $destination->forceFill(['workspace_id' => $workspace->id, 'status' => 'ready', 'public_key' => 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID3ubrWIidC40h+ZxYSYIaudOGNpgpQmmMymSHis6Jzp athelnos-backups', 'private_key' => 'test-private-key', 'host_key' => 'ssh-ed25519 AAAAhost'])->save();
     $machine->forceFill(['backup_destination_id' => $destination->id])->save();
     // As a row saved before names were checked.
     DB::table('machines')->where('id', $machine->id)->update(['name' => "web-1\n!echo marker\n-mkdir x"]);

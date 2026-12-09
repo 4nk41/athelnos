@@ -202,7 +202,7 @@ final class IncidentRouter
     {
         return [
             'id' => (string) Str::uuid(),
-            'dedup' => 'serveros:'.$problem->workspace->id.':'.$problem->key,
+            'dedup' => 'athelnos:'.$problem->workspace->id.':'.$problem->key,
             'kind' => $problem->kind,
             'title' => $problem->title,
             'lines' => $problem->lines,

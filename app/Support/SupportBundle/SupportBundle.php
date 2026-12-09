@@ -38,7 +38,7 @@ final class SupportBundle
                 'version' => PanelUpdates::current(),
                 'latest_known' => PanelUpdates::lastCheck()['release']['version'] ?? null,
                 'edition' => Edition::selfHosted() ? 'self-hosted' : 'cloud',
-                'docker' => (bool) config('serveros.install.docker'),
+                'docker' => (bool) config('athelnos.install.docker'),
                 'env' => (string) config('app.env'),
                 'debug' => (bool) config('app.debug'),
                 'url' => (string) config('app.url'),
@@ -102,7 +102,7 @@ final class SupportBundle
     /** Writes the bundle to a temporary zip and returns its path. */
     public function zip(): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'serveros-support');
+        $path = tempnam(sys_get_temp_dir(), 'athelnos-support');
         if ($path === false) {
             throw new RuntimeException('Could not create a temporary file.');
         }
@@ -113,7 +113,7 @@ final class SupportBundle
         $zip->addFromString('summary.json', (string) json_encode($this->summary(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         $log = $this->logTail();
         $zip->addFromString('laravel.log', $log === [] ? "No log yet.\n" : implode("\n", $log)."\n");
-        $zip->addFromString('README.txt', "ServerOS support bundle.\nPasswords, keys, tokens and cookies are replaced with ".Redactor::MASK.". Check the files before you share them.\n");
+        $zip->addFromString('README.txt', "AthelnOS support bundle.\nPasswords, keys, tokens and cookies are replaced with ".Redactor::MASK.". Check the files before you share them.\n");
         $zip->close();
 
         return $path;

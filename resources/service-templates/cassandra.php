@@ -23,7 +23,7 @@ services:
     environment:
       MAX_HEAP_SIZE: ${MAX_HEAP_SIZE}
       HEAP_NEWSIZE: 256M
-      CASSANDRA_CLUSTER_NAME: serveros
+      CASSANDRA_CLUSTER_NAME: athelnos
     ports:
       - "127.0.0.1:${PORT}:9042"
       - "${DOCKER_BRIDGE}:${PORT}:9042"

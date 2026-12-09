@@ -32,9 +32,9 @@ class PanelUpdateController extends Controller
         $check = PanelUpdates::check();
         $available = PanelUpdates::available();
         Inertia::flash('toast', match (true) {
-            ! $check['reached'] => ['type' => 'warning', 'message' => __('Couldn’t reach :host to check for updates.', ['host' => (string) parse_url((string) config('serveros.updates.feed_url'), PHP_URL_HOST)])],
-            $available !== null => ['type' => 'success', 'message' => __('ServerOS :version is out.', ['version' => $available['version']])],
-            default => ['type' => 'success', 'message' => __('ServerOS is up to date.')],
+            ! $check['reached'] => ['type' => 'warning', 'message' => __('Couldn’t reach :host to check for updates.', ['host' => (string) parse_url((string) config('athelnos.updates.feed_url'), PHP_URL_HOST)])],
+            $available !== null => ['type' => 'success', 'message' => __('AthelnOS :version is out.', ['version' => $available['version']])],
+            default => ['type' => 'success', 'message' => __('AthelnOS is up to date.')],
         });
 
         return back();

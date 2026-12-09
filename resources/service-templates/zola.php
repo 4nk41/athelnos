@@ -11,10 +11,10 @@ return [
     'port_editable' => false,
     'health' => '/',
     'notes' => 'Uses the base_url in your config.toml.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM alpine:3.20 AS build
 RUN apk add --no-cache zola
 WORKDIR /site

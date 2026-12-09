@@ -11,10 +11,10 @@ return [
     'port_editable' => false,
     'health' => '/',
     'notes' => 'Installs requirements.txt if you have one, otherwise mkdocs-material. Set site_url in mkdocs.yml to the address you serve it on.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM python:3.12-slim AS build
 WORKDIR /docs
 COPY . .

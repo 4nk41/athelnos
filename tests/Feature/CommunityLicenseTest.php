@@ -12,12 +12,12 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
 });
 
 function communityLicenseInstall(string $edition, bool $packageLicensePage = false): void
 {
-    config(['serveros.edition' => $edition]);
+    config(['athelnos.edition' => $edition]);
     app()->forgetInstance(Entitlements::class);
 
     app()->instance(Extensions::class, $extensions = new Extensions);
@@ -58,7 +58,7 @@ function communityLicenseSettingsKeys(Workspace $workspace, User $user): array
 
 test('a self-hosted install built from source has its own License page, saying how to get the paid features', function () {
     communityLicenseInstall('self-hosted');
-    config(['serveros.install.docker' => true]);
+    config(['athelnos.install.docker' => true]);
     $workspace = Workspace::factory()->create();
 
     expect(communityLicenseSettingsKeys($workspace, $workspace->owner))->toBe(['community-license']);

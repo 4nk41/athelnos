@@ -75,7 +75,7 @@ final class InstallUpdates extends Tool
             throw new ToolError("Updates are already being installed on this machine (job {$running->id}). get_updates_result follows it.");
         }
         if (isset($data['packages']) && ! MachineUpdatesController::canPick($machine)) {
-            throw new ToolError('This machine’s daemon can only install every update. Update it with “sudo serverosd update” to pick which ones.');
+            throw new ToolError('This machine’s daemon can only install every update. Update it with “sudo athelnosd update” to pick which ones.');
         }
 
         $packages = isset($data['packages']) ? array_values(array_unique($data['packages'])) : null;

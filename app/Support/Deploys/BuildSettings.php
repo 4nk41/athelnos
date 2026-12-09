@@ -31,13 +31,13 @@ final class BuildSettings
 
     public const string IMAGE = 'image';
 
-    // ServerOS's own Dockerfile for a framework (a template's files).
+    // AthelnOS's own Dockerfile for a framework (a template's files).
     public const string TEMPLATE = 'template';
 
     /** What a person can choose. A template's own Dockerfile is only ever kept. */
     public const array METHODS = [self::RAILPACK, self::DOCKERFILE, self::COMPOSE, self::IMAGE];
 
-    public const string NETWORK = 'serveros';
+    public const string NETWORK = 'athelnos';
 
     public const string PUBLIC_ENV = '/^(NEXT_PUBLIC_|VITE_|NUXT_PUBLIC_|PUBLIC_|REACT_APP_|EXPO_PUBLIC_)/';
 
@@ -173,7 +173,7 @@ final class BuildSettings
             ($build['method'] ?? null) === self::IMAGE => self::IMAGE,
             ($build['method'] ?? null) === self::RAILPACK => self::RAILPACK,
             $compose !== null => self::COMPOSE,
-            $dockerfile !== null && str_starts_with($dockerfile, '.serveros/') => self::TEMPLATE,
+            $dockerfile !== null && str_starts_with($dockerfile, '.athelnos/') => self::TEMPLATE,
             default => self::DOCKERFILE,
         };
         $text = fn (mixed $value): ?string => is_string($value) && $value !== '' ? $value : null;
@@ -354,7 +354,7 @@ final class BuildSettings
     {
         $errors = [];
         $new = DaemonJobQueue::canDeployBuild($machine);
-        $old = $machine->name.'’s daemon is too old for this. It updates itself, or run “sudo serverosd update” on the server, then deploy again.';
+        $old = $machine->name.'’s daemon is too old for this. It updates itself, or run “sudo athelnosd update” on the server, then deploy again.';
 
         if (! $new) {
             $newOnly = [
@@ -401,7 +401,7 @@ final class BuildSettings
             $errors[$prefix.'port'] = 'Give the port the app listens on.';
         }
         if (filled($this->baseDir) && ! DaemonJobQueue::canBuildFromFolder($machine)) {
-            $errors[$prefix.'base_dir'] = $machine->name.'’s daemon is too old to build an app from a folder of its repository. It updates itself, or run “sudo serverosd update” on the server, then deploy again.';
+            $errors[$prefix.'base_dir'] = $machine->name.'’s daemon is too old to build an app from a folder of its repository. It updates itself, or run “sudo athelnosd update” on the server, then deploy again.';
         }
 
         if ($errors !== []) {
@@ -440,7 +440,7 @@ final class BuildSettings
                 break;
             case self::TEMPLATE:
                 unset($spec['compose_file']);
-                $spec['dockerfile'] ??= '.serveros/Dockerfile';
+                $spec['dockerfile'] ??= '.athelnos/Dockerfile';
                 break;
             default:
                 unset($spec['compose_file']);
@@ -557,7 +557,7 @@ final class BuildSettings
 
     /**
      * Every setting's value a spec holds, from `env` and `build.args`,
-     * without the ones ServerOS adds itself.
+     * without the ones AthelnOS adds itself.
      *
      * @param  array<string, mixed>  $spec
      * @return array<string, string>
@@ -606,7 +606,7 @@ final class BuildSettings
      */
     private static function withoutTemplateFiles(array $files): array
     {
-        return array_filter($files, fn (string $name) => ! str_starts_with($name, '.serveros/'), ARRAY_FILTER_USE_KEY);
+        return array_filter($files, fn (string $name) => ! str_starts_with($name, '.athelnos/'), ARRAY_FILTER_USE_KEY);
     }
 
     /** @return array<string, string> */

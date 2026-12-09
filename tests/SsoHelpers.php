@@ -35,7 +35,7 @@ function ssoWorkspace(string $type = 'oidc', array $connection = [], Plan $plan 
         'require_encrypted_assertions' => false,
     ] : [
         'issuer' => SSO_ISSUER,
-        'client_id' => 'serveros-client',
+        'client_id' => 'athelnos-client',
         'client_secret' => 'shh-secret',
     ])->forceFill(['enabled' => true, 'tested_at' => now(), ...$connection])->save();
 
@@ -102,7 +102,7 @@ function ssoIdToken(array $claims, string $kid = 'key-1', string $alg = 'RS256')
 {
     $claims += [
         'iss' => SSO_ISSUER,
-        'aud' => 'serveros-client',
+        'aud' => 'athelnos-client',
         'sub' => 'idp-user-1',
         'email' => 'ada@acme.com',
         'name' => 'Ada Lovelace',
@@ -154,7 +154,7 @@ function ssoSpEncryptionKeys(string $name = 'sp'): array
 {
     static $pairs = [];
     if (! isset($pairs[$name])) {
-        $pair = SamlClient::generateKeyPair("ServerOS test {$name}", 2048);
+        $pair = SamlClient::generateKeyPair("AthelnOS test {$name}", 2048);
         $pairs[$name] = ['cert' => $pair['certificate'], 'key' => $pair['key']];
     }
 

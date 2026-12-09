@@ -11,12 +11,12 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
-    config()->set('serveros.install.docker', true);
+    config()->set('athelnos.install.docker', true);
 });
 
 function backupsPanel(): void
 {
-    config(['serveros.edition' => 'self-hosted']);
+    config(['athelnos.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);
     app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
@@ -52,7 +52,7 @@ test('the install’s first account sees the backup schedule; an admin of the wo
         ->assertInertia(fn (Assert $page) => $page->where('panelBackups', null));
     $this->actingAs($admin)->put(backupsUrl($workspace), ['frequency' => 'daily', 'time' => '01:00', 'keep' => 3])->assertNotFound();
 
-    config()->set('serveros.install.docker', false);
+    config()->set('athelnos.install.docker', false);
     $this->actingAs($workspace->owner)->get(backupsUrl($workspace, 'general'))
         ->assertInertia(fn (Assert $page) => $page->where('panelBackups', null));
     $this->actingAs($workspace->owner)->put(backupsUrl($workspace), ['frequency' => 'daily', 'time' => '01:00', 'keep' => 3])->assertNotFound();
@@ -72,7 +72,7 @@ test('choosing a weekly backup tells the server, and says so in Activity', funct
     expect(PanelBackups::settings())->toBe(['frequency' => 'weekly', 'time' => '22:05', 'weekday' => 0, 'keep' => 30]);
     $this->artisan('panel:backup-schedule')->expectsOutput('5 22 0 30')->assertSuccessful();
     expect(ActivityLine::sentence(Activity::query()->where('action', 'panel.backups')->sole()))
-        ->toBe("{$workspace->owner->name} changed the backup schedule of ServerOS");
+        ->toBe("{$workspace->owner->name} changed the backup schedule of AthelnOS");
 
     $this->actingAs($workspace->owner)
         ->put(backupsUrl($workspace), ['frequency' => 'daily', 'weekday' => 3, 'time' => '00:00', 'keep' => 1])

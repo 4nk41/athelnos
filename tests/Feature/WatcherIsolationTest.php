@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
 beforeEach(function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     config()->set('daemon.gateway_secret', 'wis-secret');
     Notification::fake();
 });

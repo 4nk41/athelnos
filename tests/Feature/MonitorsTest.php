@@ -97,7 +97,7 @@ test('a monitor is created, and its address is checked first', function () {
 });
 
 test('the plan sets how many monitors and how often they check', function () {
-    config(['serveros.hard_paywall' => false]);
+    config(['athelnos.hard_paywall' => false]);
     $workspace = monitorWorkspace(Plan::Essential);
 
     $this->actingAs($workspace->owner)->post(monitorsUrl($workspace), monitorPayload(['interval' => 60]))
@@ -169,7 +169,7 @@ test('a keyword or an exact status can be required', function () {
 });
 
 test('a port is checked by connecting to it', function () {
-    config()->set(['monitors.allow_private' => true, 'serveros.edition' => 'self-hosted']);
+    config()->set(['monitors.allow_private' => true, 'athelnos.edition' => 'self-hosted']);
     $workspace = monitorWorkspace();
     $server = stream_socket_server('tcp://127.0.0.1:0');
     $port = (int) substr(strrchr(stream_socket_get_name($server, false), ':'), 1);

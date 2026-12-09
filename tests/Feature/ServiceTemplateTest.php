@@ -406,8 +406,8 @@ test('an app template builds the repository with our Dockerfile behind a domain'
     $job = sentJob();
 
     expect($job['repo'])->toBe('https://github.com/example/shop.git')
-        ->and($job['dockerfile'])->toBe('.serveros/Dockerfile')
-        ->and($job['files'])->toHaveKey('.serveros/Dockerfile')
+        ->and($job['dockerfile'])->toBe('.athelnos/Dockerfile')
+        ->and($job['files'])->toHaveKey('.athelnos/Dockerfile')
         ->and($job['port'])->toBe(8080)
         ->and($job['health']['path'])->toBe('/up')
         ->and($job['domains'])->toBe(['shop.example.com'])
@@ -431,7 +431,7 @@ test('a Discord bot builds from its repository with the token, and no web page o
 
     $job = sentJob();
 
-    expect($job['dockerfile'])->toBe('.serveros/Dockerfile')
+    expect($job['dockerfile'])->toBe('.athelnos/Dockerfile')
         ->and($job['health'])->toBeNull()
         ->and($job['domains'])->toBe([])
         ->and($job['env']['DISCORD_TOKEN'])->toBe('secret-token')
@@ -607,8 +607,8 @@ test('the deploy dialog learns which names and ports are taken, so a second data
     $this->actingAs($workspace->owner)->postJson($url, ['template' => 'postgres', 'service' => 'postgres'])->assertAccepted();
     $machine->forceFill(['inventory' => [
         'services' => [
-            ['key' => 'docker:abc', 'name' => 'serveros-postgres-postgres-1', 'details' => ['compose_project' => 'serveros-postgres']],
-            ['key' => 'docker:def', 'name' => '/serveros-shop-0123456789ab', 'details' => []],
+            ['key' => 'docker:abc', 'name' => 'athelnos-postgres-postgres-1', 'details' => ['compose_project' => 'athelnos-postgres']],
+            ['key' => 'docker:def', 'name' => '/athelnos-shop-0123456789ab', 'details' => []],
             ['key' => 'systemd:nginx.service', 'name' => 'nginx'],
         ],
         'listeners' => [['address' => '0.0.0.0', 'port' => 80, 'proto' => 'tcp'], ['address' => '127.0.0.1', 'port' => 5432, 'proto' => 'tcp']],
@@ -675,6 +675,6 @@ test('Laravel Rust and Laravel Go apps are told apart from plain Rust and Go', f
         expect($template->port)->toBe(8000)
             ->and($template->health)->toBe('/up')
             ->and(array_column($template->env, 'key'))->toContain('APP_KEY', 'APP_URL', 'DATABASE_URL')
-            ->and($template->files['.serveros/Dockerfile'])->toContain('SERVER_HOST=0.0.0.0', 'migrate --force');
+            ->and($template->files['.athelnos/Dockerfile'])->toContain('SERVER_HOST=0.0.0.0', 'migrate --force');
     }
 });

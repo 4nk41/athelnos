@@ -9,7 +9,7 @@ use App\Support\Auth\TxtRecords;
 require_once __DIR__.'/../../SsoHelpers.php';
 
 beforeEach(function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     config()->set('services.google.client_id', null);
     config()->set('services.google.client_secret', null);
 });

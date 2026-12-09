@@ -9,10 +9,10 @@ use Illuminate\Testing\TestResponse;
 
 require_once __DIR__.'/../../SsoHelpers.php';
 
-const SSO_SCRIPT_ADDRESS = "javascript://serveros/%0Avoid(document.title='MARKER')";
+const SSO_SCRIPT_ADDRESS = "javascript://athelnos/%0Avoid(document.title='MARKER')";
 
 beforeEach(function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     ssoFakeDns();
     Http::preventStrayRequests();
 });

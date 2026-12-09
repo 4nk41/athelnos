@@ -25,7 +25,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
- * What a button press or a /serveros command does, after Slack has had its
+ * What a button press or a /athelnos command does, after Slack has had its
  * answer (it wants one within three seconds): it works out which workspace
  * and member it's for, checks they may, does it as them, and says how it
  * went by redrawing the message or answering only them.
@@ -76,7 +76,7 @@ final class SlackRequests
         $post = $value['post'] === null ? null : ChatPost::query()->find($value['post']);
         $integration = $post !== null && SlackBlocks::isPost($post) ? Integration::query()->find($post->integration_id) : null;
         if ($post === null || ! $integration instanceof Integration || ! self::sameTeam($integration, $team)) {
-            SlackClient::respond($url, SlackBlocks::ephemeral('This message isn’t from a ServerOS workspace connected to this Slack any more.'));
+            SlackClient::respond($url, SlackBlocks::ephemeral('This message isn’t from a AthelnOS workspace connected to this Slack any more.'));
 
             return;
         }
@@ -130,7 +130,7 @@ final class SlackRequests
     }
 
     /**
-     * A /serveros command (form fields as Slack sends them).
+     * A /athelnos command (form fields as Slack sends them).
      *
      * @param  array<string, mixed>  $fields
      */
@@ -182,7 +182,7 @@ final class SlackRequests
             '• `'.SlackApp::COMMAND.' status`: machines, services and monitors that are down',
             '• `'.SlackApp::COMMAND.' machine <name>`: how one machine is doing',
             '• `'.SlackApp::COMMAND.' deploy <app>`: deploy an app’s latest code once you confirm (add `on <machine>` when it runs on several)',
-            'Buttons and commands run as your ServerOS account, and changes need a role that can manage machines. The first time, ServerOS links your Slack account by its email, or sends you a link to sign in and link it.',
+            'Buttons and commands run as your AthelnOS account, and changes need a role that can manage machines. The first time, AthelnOS links your Slack account by its email, or sends you a link to sign in and link it.',
         ]);
     }
 
@@ -216,7 +216,7 @@ final class SlackRequests
         ['machine' => $machine, 'last' => $last] = $found->first();
         $repo = (string) ($last->command['job']['repo'] ?? '');
         if (Deploys::fromUpload($repo)) {
-            $say("{$app}’s code was uploaded as a .zip, so there’s nothing to fetch a new version from. Upload the new version on its page in ServerOS.");
+            $say("{$app}’s code was uploaded as a .zip, so there’s nothing to fetch a new version from. Upload the new version on its page in AthelnOS.");
 
             return;
         }
@@ -250,7 +250,7 @@ final class SlackRequests
     {
         $integration = $value['i'] === null ? null : Integration::query()->where('provider', 'slack')->find($value['i']);
         if (! $integration instanceof Integration || ! self::sameTeam($integration, $team) || $value['m'] === null || $value['app'] === null || $value['commit'] === null) {
-            SlackClient::respond($url, SlackBlocks::ephemeral('This isn’t from a ServerOS workspace connected to this Slack any more.', replace: true));
+            SlackClient::respond($url, SlackBlocks::ephemeral('This isn’t from a AthelnOS workspace connected to this Slack any more.', replace: true));
 
             return;
         }
@@ -323,7 +323,7 @@ final class SlackRequests
             return $user;
         }
         SlackClient::respond($url, SlackBlocks::ephemeral(
-            SlackBlocks::escape("Link your Slack account to your ServerOS account in {$integration->workspace->name} first, so what you do here runs as you. The link works once, for ".SlackPeople::LINK_MINUTES.' minutes.'),
+            SlackBlocks::escape("Link your Slack account to your AthelnOS account in {$integration->workspace->name} first, so what you do here runs as you. The link works once, for ".SlackPeople::LINK_MINUTES.' minutes.'),
             [SlackBlocks::link('Link my account', SlackPeople::linkUrl($integration, $slackUser, $name), SlackBlocks::LINK)],
         ));
 
@@ -331,7 +331,7 @@ final class SlackRequests
     }
 
     /**
-     * The connected account a command is for. Several ServerOS workspaces can
+     * The connected account a command is for. Several AthelnOS workspaces can
      * share a Slack: the command can start with the workspace, or it's the
      * one whose channel it was typed in.
      *
@@ -342,7 +342,7 @@ final class SlackRequests
         $accounts = Integration::query()->where('provider', 'slack')->where('status', Integration::CONNECTED)
             ->where('meta->team_id', $team)->with('workspace')->orderBy('id')->get();
         if ($team === '' || $accounts->isEmpty()) {
-            return [null, $text, 'This Slack isn’t connected to a ServerOS workspace.'];
+            return [null, $text, 'This Slack isn’t connected to a AthelnOS workspace.'];
         }
         $first = mb_strtolower((string) Str::before($text.' ', ' '));
         $named = $accounts->first(fn (Integration $i) => $i->workspace->slug === $first);
@@ -358,7 +358,7 @@ final class SlackRequests
         }
         $slugs = $accounts->map(fn (Integration $i) => $i->workspace->slug)->unique()->values();
 
-        return [null, $text, 'Several ServerOS workspaces use this Slack: '.$slugs->implode(', ').'. Start with the one you mean, like '.SlackApp::COMMAND.' '.$slugs->first().' status.'];
+        return [null, $text, 'Several AthelnOS workspaces use this Slack: '.$slugs->implode(', ').'. Start with the one you mean, like '.SlackApp::COMMAND.' '.$slugs->first().' status.'];
     }
 
     /** @return Collection<int, array{machine: Machine, last: DaemonJob}> */

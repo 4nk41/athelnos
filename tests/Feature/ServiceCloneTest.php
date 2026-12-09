@@ -92,7 +92,7 @@ test('only adopted containers on a new enough daemon can be cloned, by people wh
     $payload = ['name' => 'copy', 'port' => 15432, 'copy_data' => false];
 
     $this->actingAs($workspace->owner)->postJson($url.'docker:ccc333ddd444/clone', $payload)
-        ->assertConflict()->assertJson(['error' => 'Adopt this service first so ServerOS can control it.']);
+        ->assertConflict()->assertJson(['error' => 'Adopt this service first so AthelnOS can control it.']);
     $this->actingAs($workspace->owner)->postJson($url.'systemd:nginx.service/clone', $payload)
         ->assertConflict()->assertJson(['error' => 'Only containers can be cloned for now.']);
 
@@ -102,7 +102,7 @@ test('only adopted containers on a new enough daemon can be cloned, by people wh
 
     $machine->forceFill(['daemon_version' => 'v0.1.1-pre.22'])->save();
     $this->actingAs($workspace->owner)->postJson($url.'docker:aaa111bbb222/clone', $payload)
-        ->assertConflict()->assertJsonFragment(['error' => 'This machine’s daemon is too old to clone services. It updates itself, or run “sudo serverosd update” on the server.']);
+        ->assertConflict()->assertJsonFragment(['error' => 'This machine’s daemon is too old to clone services. It updates itself, or run “sudo athelnosd update” on the server.']);
     expect(DaemonJob::query()->count())->toBe(0);
 });
 

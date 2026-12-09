@@ -22,7 +22,7 @@ defineOptions({
     inheritAttrs: false,
     layout: {
         title: trans('Connect an AI app'),
-        description: trans('An app wants to work in ServerOS for you.'),
+        description: trans('An app wants to work in AthelnOS for you.'),
     },
 });
 
@@ -146,7 +146,7 @@ function decide(decision: 'approve' | 'deny'): void {
                 class="flex size-12 items-center justify-center rounded-[12px] bg-(--ds-field) ring-1 ring-(--ds-border)"
             >
                 <img
-                    src="/images/landing/serveros-logo.svg"
+                    src="/images/landing/athelnos-logo.svg"
                     alt=""
                     class="size-6 dark:invert-0"
                 />
@@ -191,7 +191,7 @@ function decide(decision: 'approve' | 'deny'): void {
                 {{
                     ' ' +
                     $t(
-                        'ServerOS can’t verify this app. Only continue if you started this from an app you trust.',
+                        'AthelnOS can’t verify this app. Only continue if you started this from an app you trust.',
                     ) +
                     ' '
                 }}

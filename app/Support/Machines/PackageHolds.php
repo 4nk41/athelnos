@@ -26,7 +26,7 @@ final class PackageHolds
         foreach ($machines as $machine) {
             $reason = match (true) {
                 ($why = $this->queue->unavailable($machine)) !== null => $why,
-                ! DaemonJobQueue::canInstallVersions($machine) => 'Its daemon is too old to hold packages. Update it first with “sudo serverosd update”.',
+                ! DaemonJobQueue::canInstallVersions($machine) => 'Its daemon is too old to hold packages. Update it first with “sudo athelnosd update”.',
                 default => null,
             };
             if ($reason === null) {

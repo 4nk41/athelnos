@@ -41,7 +41,7 @@ test('serveros.com never schedules the install ping', function () {
 });
 
 test('a self-hosted install sends it once a day at its own minute, unless telemetry is off', function () {
-    config(['serveros.edition' => 'self-hosted']);
+    config(['athelnos.edition' => 'self-hosted']);
 
     $event = installPingEvent();
     [$hour, $minute] = array_map('intval', explode(':', InstallPing::dailyAt()));
@@ -51,8 +51,8 @@ test('a self-hosted install sends it once a day at its own minute, unless teleme
         ->and($event->withoutOverlapping)->toBeTrue();
 });
 
-test('SERVEROS_TELEMETRY=false keeps it off the schedule', function () {
-    config(['serveros.edition' => 'self-hosted', 'serveros.telemetry.enabled' => false]);
+test('ATHELNOS_TELEMETRY=false keeps it off the schedule', function () {
+    config(['athelnos.edition' => 'self-hosted', 'athelnos.telemetry.enabled' => false]);
 
     expect(installPingEvent())->toBeNull();
 });
@@ -88,7 +88,7 @@ test('the install id is made once and kept in the database', function () {
 });
 
 test('it sends only the allowed fields, as plain counts', function () {
-    config(['serveros.edition' => 'self-hosted']);
+    config(['athelnos.edition' => 'self-hosted']);
     $workspace = Workspace::factory()->create();
     User::factory()->count(2)->create();
     Machine::factory()->for($workspace)->create(['last_seen_at' => now()->subDay()]);
@@ -116,7 +116,7 @@ test('it sends only the allowed fields, as plain counts', function () {
 });
 
 test('--show prints exactly what would be sent, and sends nothing', function () {
-    config(['serveros.edition' => 'self-hosted']);
+    config(['athelnos.edition' => 'self-hosted']);
     Http::fake();
     Workspace::factory()->create();
 
@@ -130,7 +130,7 @@ test('--show prints exactly what would be sent, and sends nothing', function () 
 });
 
 test('install:ping sends the payload as JSON to serveros.com', function () {
-    config(['serveros.edition' => 'self-hosted']);
+    config(['athelnos.edition' => 'self-hosted']);
     Http::fake(['serveros.com/*' => Http::response(null, 204)]);
 
     $this->artisan('install:ping')->expectsOutput('Sent.')->assertSuccessful();
@@ -139,11 +139,11 @@ test('install:ping sends the payload as JSON to serveros.com', function () {
     Http::assertSent(fn (Request $request) => $request->method() === 'POST'
         && $request->url() === InstallPing::DEFAULT_URL
         && $request->data() === InstallPing::payload()
-        && $request->header('User-Agent') === ['ServerOS install ping']);
+        && $request->header('User-Agent') === ['AthelnOS install ping']);
 });
 
 test('the address can be changed', function () {
-    config(['serveros.edition' => 'self-hosted', 'serveros.telemetry.url' => 'https://telemetry.example.test/ping']);
+    config(['athelnos.edition' => 'self-hosted', 'athelnos.telemetry.url' => 'https://telemetry.example.test/ping']);
     Http::fake();
 
     $this->artisan('install:ping')->assertSuccessful();
@@ -156,14 +156,14 @@ test('serveros.com, or an install with telemetry off, sends nothing even when as
 
     $this->artisan('install:ping')->expectsOutputToContain('Only self-hosted installs')->assertSuccessful();
 
-    config(['serveros.edition' => 'self-hosted', 'serveros.telemetry.enabled' => false]);
-    $this->artisan('install:ping')->expectsOutputToContain('SERVEROS_TELEMETRY=false')->assertSuccessful();
+    config(['athelnos.edition' => 'self-hosted', 'athelnos.telemetry.enabled' => false]);
+    $this->artisan('install:ping')->expectsOutputToContain('ATHELNOS_TELEMETRY=false')->assertSuccessful();
 
     Http::assertNothingSent();
 });
 
 test('a ping that fails is logged and never fails anything', function (Closure $answer, string $error) {
-    config(['serveros.edition' => 'self-hosted']);
+    config(['athelnos.edition' => 'self-hosted']);
     Log::spy();
     Http::fake($answer);
 

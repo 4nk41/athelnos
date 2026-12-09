@@ -7,7 +7,7 @@ use App\Support\Deploys\ServiceLabels;
 
 function pteroContainer(string $image, string $kind = 'app', string $name = '10279aa4-91dd-4187-a5d6-3231719a725d'): array
 {
-    return ['key' => 'docker:'.substr(md5($name.$image), 0, 12), 'name' => $name, 'kind' => $kind, 'details' => ['image' => $image, 'mounts' => '/var/lib/serveros/volumes/x:/home/container']];
+    return ['key' => 'docker:'.substr(md5($name.$image), 0, 12), 'name' => $name, 'kind' => $kind, 'details' => ['image' => $image, 'mounts' => '/var/lib/athelnos/volumes/x:/home/container']];
 }
 
 test('images say what a container runs', function () {
@@ -27,7 +27,7 @@ test('containers named by a UUID go by what they run, with the UUID’s first bl
 
     expect(ContainerNames::found(['key' => 'docker:x', 'name' => 'mc', 'details' => ['image' => 'itzg/minecraft-server', 'mounts' => '/run/wings/machine-id/x:/etc/machine-id']]))->toBe('Minecraft server');
 
-    expect(ContainerNames::found(['key' => 'docker:y', 'name' => 'serveros-shop-db-1', 'details' => ['image' => 'postgres:16']]))->toBeNull()
+    expect(ContainerNames::found(['key' => 'docker:y', 'name' => 'athelnos-shop-db-1', 'details' => ['image' => 'postgres:16']]))->toBeNull()
         ->and(ContainerNames::found(['key' => 'systemd:nginx.service', 'name' => '10279aa4-91dd-4187-a5d6-3231719a725d', 'details' => []]))->toBeNull();
 });
 

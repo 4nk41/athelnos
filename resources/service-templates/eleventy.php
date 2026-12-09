@@ -11,10 +11,10 @@ return [
     'port_editable' => false,
     'health' => '/',
     'notes' => 'Runs your build script if you have one, otherwise npx @11ty/eleventy. Expects the default _site output folder.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./

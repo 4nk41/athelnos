@@ -602,13 +602,13 @@ onBeforeUnmount(() =>
                     class="mx-auto mb-7 flex w-fit items-center gap-2.5 text-white"
                 >
                     <img
-                        src="/images/landing/serveros-logo.svg"
+                        src="/images/landing/athelnos-logo.svg"
                         alt=""
                         class="size-[22px] object-contain"
                     />
                     <span
                         class="text-[19px]/6 font-semibold tracking-[-0.025em]"
-                        >ServerOS</span
+                        >AthelnOS</span
                     >
                 </span>
                 <div
@@ -647,7 +647,7 @@ onBeforeUnmount(() =>
                             <p class="text-[14px]/5 text-(--ds-text-muted)">
                                 {{
                                     $t(
-                                        'We’ll set ServerOS up to match. You can change this later.',
+                                        'We’ll set AthelnOS up to match. You can change this later.',
                                     )
                                 }}
                             </p>
@@ -815,7 +815,7 @@ onBeforeUnmount(() =>
                             <h1
                                 class="text-[22px]/7 font-medium tracking-[-0.02em]"
                             >
-                                {{ $t('What should ServerOS do?') }}
+                                {{ $t('What should AthelnOS do?') }}
                             </h1>
                             <p class="text-[14px]/5 text-(--ds-text-muted)">
                                 {{

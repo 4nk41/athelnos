@@ -159,7 +159,7 @@ final class ReadmeFacts
             $details = is_array($service['details'] ?? null) ? $service['details'] : [];
             $app = is_string($service['app'] ?? null) ? $service['app'] : null;
             $compose = is_string($details['compose_project'] ?? null) ? $details['compose_project'] : null;
-            $node = $app !== null ? $projects->get($app) : ($compose !== null && str_starts_with($compose, 'serveros-') ? $projects->get(substr($compose, 9)) : null);
+            $node = $app !== null ? $projects->get($app) : ($compose !== null && str_starts_with($compose, 'athelnos-') ? $projects->get(substr($compose, 9)) : null);
             $deploy = $app !== null ? ($deploys[$app] ?? null) : null;
             $job = is_array($deploy?->command['job'] ?? null) ? $deploy->command['job'] : [];
             $ports = self::ports($service['ports'] ?? []);
@@ -588,7 +588,7 @@ final class ReadmeFacts
                         ? self::t('The fix is in the security update waiting for :machine.', ['machine' => $machine->name])
                         : self::t('The fix is in the :count security updates waiting for :machine.', ['count' => $machine->security_updates_count, 'machine' => $machine->name]),
                     $p['fixed'] => self::t('An update that fixes it is waiting for :machine.', ['machine' => $machine->name]),
-                    default => self::t('There’s no fix from :os yet. ServerOS checks again every 15 minutes.', ['os' => self::system($machine) ?? self::t('the system')]),
+                    default => self::t('There’s no fix from :os yet. AthelnOS checks again every 15 minutes.', ['os' => self::system($machine) ?? self::t('the system')]),
                 },
                 'action' => $p['fixed'] ? self::t('Install updates') : self::t('See updates'),
                 'href' => $base.'/system-updates',
@@ -687,8 +687,8 @@ final class ReadmeFacts
         $people = MachineSshAccess::query()->where('machine_id', $machine->id)->where('state', MachineSshAccess::ACTIVE)->count();
         if ($people > 0) {
             $good[] = ['id' => 'ssh-access', 'text' => $people === 1
-                ? self::t('SSH access is given and taken back in ServerOS. 1 person has it now.')
-                : self::t('SSH access is given and taken back in ServerOS. :count people have it now.', ['count' => $people])];
+                ? self::t('SSH access is given and taken back in AthelnOS. 1 person has it now.')
+                : self::t('SSH access is given and taken back in AthelnOS. :count people have it now.', ['count' => $people])];
         }
         if (($machine->facts['security']['auto_updates'] ?? null) === true) {
             $good[] = ['id' => 'auto-updates', 'text' => self::t('Security updates install on their own.')];

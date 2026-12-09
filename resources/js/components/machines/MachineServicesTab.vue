@@ -476,7 +476,7 @@ function serviceUrl(key: string): string {
                                         >
                                     </template>
                                     <template v-if="task.ours">
-                                        {{ ' ' + $t('· set up by ServerOS') }}
+                                        {{ ' ' + $t('· set up by AthelnOS') }}
                                     </template>
                                 </span>
                             </span>

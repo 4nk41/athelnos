@@ -20,7 +20,7 @@ test('Redis asks for the password the install sets, and the panel sends it', fun
     expect(implode(' ', $compose['services']['redis']['command']))->toContain('--requirepass')
         ->and($compose['x-panel']['environment'])->toHaveKey('REDIS_PASSWORD')
         ->and(selfHostedFile('docker/self-hosted/install.sh'))->toContain('REDIS_PASSWORD=%s')
-        ->and(selfHostedFile('docker/self-hosted/serveros-panel'))->toContain('set_env REDIS_PASSWORD');
+        ->and(selfHostedFile('docker/self-hosted/athelnos-panel'))->toContain('set_env REDIS_PASSWORD');
 });
 
 test('the gateway is built from the daemon commit the panel is tested with', function () {
@@ -43,7 +43,7 @@ test('a self-hosted panel needs one DNS record, and nothing asks for a wildcard'
 
     expect($script)->not->toContain('*.$DOMAIN')
         ->not->toContain('*.panel.example.com')
-        ->not->toContain('serveros-check-')
+        ->not->toContain('athelnos-check-')
         ->and(selfHostedFile('README.md'))->not->toContain('*.panel.example.com')
         ->and(selfHostedFile('docs/self-hosting.md'))->toContain("there's no wildcard record to add");
 });
@@ -60,7 +60,7 @@ test('without a domain the installer uses a name made from the server’s addres
         ->and($run('is_ipv4 203.0.113.10 && echo yes'))->toBe('yes')
         ->and($run('is_ipv4 panel.example.com || echo no'))->toBe('no')
         ->and($script)->toContain('[ "$IP_DOMAIN" = 1 ] && [ -z "$EMAIL" ]')
-        ->toContain('serveros-panel domain panel.example.com');
+        ->toContain('athelnos-panel domain panel.example.com');
 });
 
 test('the docs only run commands in containers the compose file defines', function () {
@@ -72,10 +72,10 @@ test('the docs only run commands in containers the compose file defines', functi
 });
 
 test('the panel command moves an install to another domain', function () {
-    $panel = selfHostedFile('docker/self-hosted/serveros-panel');
+    $panel = selfHostedFile('docker/self-hosted/athelnos-panel');
 
     expect($panel)->toContain('domain) domain "$@" ;;')
-        ->toContain('set_env SERVEROS_DOMAIN "$name"')
-        ->toContain('serveros-panel domain <name> [email]')
-        ->and(selfHostedFile('docs/self-hosting.md'))->toContain('serveros-panel domain panel.example.com you@example.com');
+        ->toContain('set_env ATHELNOS_DOMAIN "$name"')
+        ->toContain('athelnos-panel domain <name> [email]')
+        ->and(selfHostedFile('docs/self-hosting.md'))->toContain('athelnos-panel domain panel.example.com you@example.com');
 });

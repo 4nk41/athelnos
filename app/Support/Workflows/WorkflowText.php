@@ -37,7 +37,7 @@ final class WorkflowText
             if (isset($at[$i])) {
                 [$size, $key] = $at[$i];
                 if (! isset($names[$key])) {
-                    $names[$key] = 'SERVEROS_V'.(count($names) + 1);
+                    $names[$key] = 'ATHELNOS_V'.(count($names) + 1);
                     $env[$names[$key]] = $lookup($key);
                 }
                 $out .= $state === "'" ? "'\"\${{$names[$key]}}\"'" : "\${{$names[$key]}}";

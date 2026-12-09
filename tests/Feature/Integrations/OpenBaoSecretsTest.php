@@ -499,7 +499,7 @@ test('a deploy that can’t get its secrets is refused with the reason, and noth
     'a daemon that can’t fetch secrets yet' => [
         fn (Workspace $w) => tap(secretsMachine($w, deploySecrets: false), fn () => secretsAccount($w)),
         ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD'],
-        'This machine’s daemon, or the gateway between it and ServerOS, is too old to fetch secrets from OpenBao. Update whichever is older, then deploy again.',
+        'This machine’s daemon, or the gateway between it and AthelnOS, is too old to fetch secrets from OpenBao. Update whichever is older, then deploy again.',
     ],
     'a reference outside the connected mount' => [
         fn (Workspace $w) => secretsAccount($w),
@@ -509,7 +509,7 @@ test('a deploy that can’t get its secrets is refused with the reason, and noth
     'a reference that isn’t one' => [
         fn (Workspace $w) => secretsAccount($w),
         ['DB_PASSWORD' => 'bao://secret/shop'],
-        'DB_PASSWORD isn’t a secret reference ServerOS can read. Write it like bao://secret/shop#DB_PASSWORD: the mount, the secret, then the key.',
+        'DB_PASSWORD isn’t a secret reference AthelnOS can read. Write it like bao://secret/shop#DB_PASSWORD: the mount, the secret, then the key.',
     ],
     'a reference with a newline at the end' => [
         fn (Workspace $w) => secretsAccount($w),
@@ -519,7 +519,7 @@ test('a deploy that can’t get its secrets is refused with the reason, and noth
     'a reference with a newline before its key' => [
         fn (Workspace $w) => secretsAccount($w),
         ['DB_PASSWORD' => "bao://secret/shop\n#DB_PASSWORD"],
-        'DB_PASSWORD isn’t a secret reference ServerOS can read. Write it like bao://secret/shop#DB_PASSWORD: the mount, the secret, then the key.',
+        'DB_PASSWORD isn’t a secret reference AthelnOS can read. Write it like bao://secret/shop#DB_PASSWORD: the mount, the secret, then the key.',
     ],
     'a reference pasted with a space in front' => [
         fn (Workspace $w) => secretsAccount($w),
@@ -534,7 +534,7 @@ test('a deploy that can’t get its secrets is refused with the reason, and noth
     'a key longer than machines take' => [
         fn (Workspace $w) => secretsAccount($w),
         ['DB_PASSWORD' => 'bao://secret/shop#'.str_repeat('k', 129)],
-        'DB_PASSWORD isn’t a secret reference ServerOS can read. Write it like bao://secret/shop#DB_PASSWORD: the mount, the secret, then the key.',
+        'DB_PASSWORD isn’t a secret reference AthelnOS can read. Write it like bao://secret/shop#DB_PASSWORD: the mount, the secret, then the key.',
     ],
     'a path longer than machines take' => [
         fn (Workspace $w) => secretsAccount($w),
@@ -621,7 +621,7 @@ test('a daemon says in its hello whether deploys can carry secrets, and one that
     $hello([]);
     expect($machine->refresh()->deploy_secrets)->toBeFalse()
         ->and(fn () => secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))
-        ->toThrow(RuntimeException::class, 'This machine’s daemon, or the gateway between it and ServerOS, is too old to fetch secrets from OpenBao. Update whichever is older, then deploy again.')
+        ->toThrow(RuntimeException::class, 'This machine’s daemon, or the gateway between it and AthelnOS, is too old to fetch secrets from OpenBao. Update whichever is older, then deploy again.')
         ->and(secretsSent())->toHaveCount(1);
 });
 
@@ -677,10 +677,10 @@ test('a machine that isn’t sent secrets is told which side to update, once the
         ->and(secretsSent())->toBe([]);
 })->with([
     // The daemon says deploy_secrets from 0.1.1-pre.60, so one at or past it lost it on the way: the gateway is older.
-    'a daemon that says it, through a gateway that drops it' => ['0.1.1-pre.60', '0.1.1-pre.61', 'This machine’s daemon can fetch secrets from OpenBao, but the gateway between it and ServerOS is older and leaves that out. Update the gateway, then deploy again.'],
+    'a daemon that says it, through a gateway that drops it' => ['0.1.1-pre.60', '0.1.1-pre.61', 'This machine’s daemon can fetch secrets from OpenBao, but the gateway between it and AthelnOS is older and leaves that out. Update the gateway, then deploy again.'],
     'a daemon older than that' => ['0.1.1-pre.60', '0.1.1-pre.59', 'This machine’s daemon can’t fetch secrets from OpenBao yet. Update it, then deploy again.'],
-    'a daemon version the panel can’t read' => ['0.1.1-pre.60', 'nightly', 'This machine’s daemon, or the gateway between it and ServerOS, is too old to fetch secrets from OpenBao. Update whichever is older, then deploy again.'],
-    'no release known to say it yet' => [null, '0.1.1-pre.61', 'This machine’s daemon, or the gateway between it and ServerOS, is too old to fetch secrets from OpenBao. Update whichever is older, then deploy again.'],
+    'a daemon version the panel can’t read' => ['0.1.1-pre.60', 'nightly', 'This machine’s daemon, or the gateway between it and AthelnOS, is too old to fetch secrets from OpenBao. Update whichever is older, then deploy again.'],
+    'no release known to say it yet' => [null, '0.1.1-pre.61', 'This machine’s daemon, or the gateway between it and AthelnOS, is too old to fetch secrets from OpenBao. Update whichever is older, then deploy again.'],
 ]);
 
 test('a token something else unwrapped first is in the activity log by app, machine and setting, and other events are left alone', function () {
@@ -810,7 +810,7 @@ test('a deploy refused as it is sent never mints a token, since tokens are asked
     secretsAccount($workspace);
     // A private repository on a daemon too old to be given its token: GitHubAppTest's set-up, refused as the repository token is added.
     openssl_pkey_export(openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]), $pem);
-    config()->set('services.github_app', ['id' => '12345', 'slug' => 'serveros', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh', 'private_key' => base64_encode($pem)]);
+    config()->set('services.github_app', ['id' => '12345', 'slug' => 'athelnos', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh', 'private_key' => base64_encode($pem)]);
     config()->set('daemon.repo_token_since', '9.0.0');
     $workspace->githubInstallations()->create(['installation_id' => 777, 'account_login' => 'acme', 'account_type' => 'Organization']);
     Http::fake(['api.github.com/app/installations/777/access_tokens' => Http::response(['token' => 'ghs_deploy'], 201)]);
@@ -872,7 +872,7 @@ test('a proxy that drops the wrap header gets the deploy refused, and the plain 
     Exceptions::fake();
 
     expect(fn () => secretsDeploy(secretsMachine($workspace), ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))
-        ->toThrow(RuntimeException::class, 'OpenBao answered without a one-time token for the secret. Check nothing between ServerOS and OpenBao drops the X-Vault-Wrap-TTL header.');
+        ->toThrow(RuntimeException::class, 'OpenBao answered without a one-time token for the secret. Check nothing between AthelnOS and OpenBao drops the X-Vault-Wrap-TTL header.');
 
     // OpenBao did answer with the value: the panel read it and threw it away.
     expect(collect($bao->calls)->where('path', 'secret/data/shop')->count())->toBe(1)

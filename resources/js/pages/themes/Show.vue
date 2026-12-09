@@ -23,7 +23,7 @@ const props = defineProps<{
     workspaces: { slug: string; name: string }[];
 }>();
 
-const appName = computed(() => String(usePage().props.name ?? 'ServerOS'));
+const appName = computed(() => String(usePage().props.name ?? 'AthelnOS'));
 const form = useForm({ workspace: props.workspaces[0]?.slug ?? '' });
 const css = ref(props.theme.css);
 const copied = ref(false);
@@ -80,7 +80,7 @@ function download(): void {
                 class="flex items-center gap-2 rounded-[6px] text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
             >
                 <img
-                    src="/images/landing/serveros-logo.svg"
+                    src="/images/landing/athelnos-logo.svg"
                     alt=""
                     class="size-[18px] object-contain invert dark:invert-0"
                 />

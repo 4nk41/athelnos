@@ -55,7 +55,7 @@ class DaemonCertificateAuthority
 
     private function extensionConfig(): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'serveros-ca-');
+        $path = tempnam(sys_get_temp_dir(), 'athelnos-ca-');
         if ($path === false) {
             throw new RuntimeException('Could not prepare daemon certificate extensions.');
         }

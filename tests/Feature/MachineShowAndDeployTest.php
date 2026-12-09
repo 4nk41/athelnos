@@ -69,7 +69,7 @@ test('deploy is permission checked, queued through the gateway, and updated by d
     $this->postJson('/api/gateway/machines/'.$machine->uid.'/ingest', [
         'envelopes' => [['v' => 1, 'kind' => 'job_update', 'payload' => [
             'job_id' => $job->id, 'state' => 'succeeded', 'phase' => 'verify', 'progress' => 100,
-            'log' => ['Health check passed'], 'result' => ['container' => 'serveros-my-app', 'port' => 30000],
+            'log' => ['Health check passed'], 'result' => ['container' => 'athelnos-my-app', 'port' => 30000],
         ]]],
     ], ['X-Gateway-Secret' => 'test-gateway-secret'])->assertOk();
     expect($job->fresh()->state)->toBe('succeeded')
@@ -135,9 +135,9 @@ test('a removed service leaves the inventory at once, with the rest of its Compo
     $machine->forceFill([
         'uid' => (string) Str::uuid(),
         'inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
-            $container('aaa', 'serveros-blog'),
-            $container('bbb', 'serveros-blog'),
-            $container('ccc', 'serveros-shop'),
+            $container('aaa', 'athelnos-blog'),
+            $container('bbb', 'athelnos-blog'),
+            $container('ccc', 'athelnos-shop'),
             $container('ddd', null),
         ]],
     ])->save();

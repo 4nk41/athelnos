@@ -149,7 +149,7 @@ const fieldClass =
                         >
                             {{
                                 $t(
-                                    'ServerOS checks it with :name before saving it.',
+                                    'AthelnOS checks it with :name before saving it.',
                                     { name: provider.name },
                                 )
                             }}
@@ -186,7 +186,7 @@ const fieldClass =
                             class="text-[12px]/4 text-fg-muted"
                             >{{
                                 $t(
-                                    'ServerOS checks the token can do this before saving it. If it can’t, add the permissions in :provider or paste a new token.',
+                                    'AthelnOS checks the token can do this before saving it. If it can’t, add the permissions in :provider or paste a new token.',
                                     {
                                         provider:
                                             provider.reuse?.provider ?? '',

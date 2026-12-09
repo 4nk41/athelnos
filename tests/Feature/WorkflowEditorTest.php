@@ -15,7 +15,7 @@ function editorWorkspace(): array
     $machine->forceFill([
         'uid' => (string) Str::uuid(),
         'inventory' => ['services' => [
-            ['key' => 'docker:aaa', 'name' => 'serveros-shop-0123456789ab', 'details' => ['managed' => 'true', 'image' => 'ghcr.io/acme/shop:1']],
+            ['key' => 'docker:aaa', 'name' => 'athelnos-shop-0123456789ab', 'details' => ['managed' => 'true', 'image' => 'ghcr.io/acme/shop:1']],
         ]],
     ])->save();
 

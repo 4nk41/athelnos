@@ -66,7 +66,7 @@ const canUpdate = computed(
 
 // The updater runs from the server's cron. An install upgraded from before
 // 1.4.0 gets it after its nightly backup, or straight away with this.
-const UPDATE_COMMAND = 'serveros-panel upgrade && serveros-panel schedule';
+const UPDATE_COMMAND = 'athelnos-panel upgrade && athelnos-panel schedule';
 
 const needsUpdater = computed(
     () =>
@@ -93,12 +93,12 @@ const headline = computed(() => {
         return trans('Updating to :version', { version: update.version });
     }
     if (state.value.available && latest) {
-        return trans('ServerOS :version is out', { version: latest.version });
+        return trans('AthelnOS :version is out', { version: latest.version });
     }
 
     return current === 'dev'
         ? trans('A development build')
-        : trans('ServerOS :version', { version: current });
+        : trans('AthelnOS :version', { version: current });
 });
 
 const details = computed(() => {
@@ -215,7 +215,7 @@ function update(): void {
     if (
         !window.confirm(
             trans(
-                'Update ServerOS to :version? It backs up first, and the panel is unavailable for a minute or two while it restarts.',
+                'Update AthelnOS to :version? It backs up first, and the panel is unavailable for a minute or two while it restarts.',
                 { version: state.value.latest?.version ?? '' },
             ),
         )
@@ -245,7 +245,7 @@ onBeforeUnmount(() => clearInterval(timer));
         id="updates"
         :title="$t('Updates')"
         :description="
-            $t('This install of ServerOS, and the daemon on your machines.')
+            $t('This install of AthelnOS, and the daemon on your machines.')
         "
         :icon="Download"
     >

@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Http;
  */
 final class FakeProxmox
 {
-    public const string TOKEN = 'serveros@pve!panel=fake-proxmox-secret-for-tests';
+    public const string TOKEN = 'athelnos@pve!panel=fake-proxmox-secret-for-tests';
 
     public const string HOST = 'pve.example.com';
 
@@ -485,7 +485,7 @@ final class FakeProxmox
             return $this->error(500, 'QEMU guest agent is not running');
         }
         $pid = $this->nextPid++;
-        $this->execs[$pid] = ['vmid' => $vmid, 'command' => $body['command'] ?? null, 'input' => (string) ($body['input-data'] ?? ''), 'polls' => $this->execPolls, 'exitcode' => 0, 'out' => "Installed serverosd.\n"];
+        $this->execs[$pid] = ['vmid' => $vmid, 'command' => $body['command'] ?? null, 'input' => (string) ($body['input-data'] ?? ''), 'polls' => $this->execPolls, 'exitcode' => 0, 'out' => "Installed athelnosd.\n"];
 
         return $this->ok(['pid' => $pid]);
     }

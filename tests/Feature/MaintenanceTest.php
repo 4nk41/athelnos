@@ -145,7 +145,7 @@ test('the weekly summary says everything is running when nothing is watched', fu
 
 test('search finds machines, services, monitors and workflows in the workspace only', function () {
     [$workspace, $machine] = maintenanceMachine();
-    $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:abc', 'name' => 'serveros-umami-umami-1', 'status' => 'running']]]])->save();
+    $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:abc', 'name' => 'athelnos-umami-umami-1', 'status' => 'running']]]])->save();
     $workspace->monitors()->create(['name' => 'Umami site', 'type' => 'http', 'url' => 'https://umami.example.com', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'status' => 'up']);
     $workspace->workflows()->create(['name' => 'Redeploy umami', 'graph' => ['nodes' => [], 'edges' => []]]);
     [$other] = maintenanceMachine();

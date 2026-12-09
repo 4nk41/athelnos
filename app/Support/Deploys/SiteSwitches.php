@@ -170,7 +170,7 @@ final class SiteSwitches
             throw ValidationException::withMessages(['domain' => 'Give the app a domain first.']);
         }
         if (! DaemonJobQueue::canSetSiteOptions($machine)) {
-            throw new RuntimeException($machine->name.'’s daemon is too old for these. It updates itself, or run “sudo serverosd update” on the server.');
+            throw new RuntimeException($machine->name.'’s daemon is too old for these. It updates itself, or run “sudo athelnosd update” on the server.');
         }
         if (($reason = $this->queue->unavailable($machine)) !== null) {
             throw new RuntimeException($reason);

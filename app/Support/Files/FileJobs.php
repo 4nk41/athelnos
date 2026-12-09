@@ -19,7 +19,7 @@ final class FileJobs
 
     public const array KINDS = ['file_list', 'file_read', 'file_write', 'file_delete'];
 
-    public const string APPS_DIR = '/var/lib/serveros/apps';
+    public const string APPS_DIR = '/var/lib/athelnos/apps';
 
     public const int MAX_WRITE_BYTES = 512 * 1024;
 
@@ -79,7 +79,7 @@ final class FileJobs
         return $places;
     }
 
-    public const string JOBS_DIR = '/var/lib/serveros/jobs';
+    public const string JOBS_DIR = '/var/lib/athelnos/jobs';
 
     private const array SYSTEM_ROOTS = [
         '/etc', '/proc', '/sys', '/dev', '/run', '/var/run', '/boot', '/root', '/bin', '/sbin',

@@ -10,10 +10,10 @@ return [
     'web' => true,
     'port_editable' => false,
     'health' => '/',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM hugomods/hugo:exts AS build
 WORKDIR /src
 COPY . .

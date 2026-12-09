@@ -22,7 +22,7 @@ class SelfHostedEntitlements implements Entitlements
 
     public function limit(Workspace $workspace, Limit $limit): ?int
     {
-        $value = config('serveros.self_hosted.'.$limit->value);
+        $value = config('athelnos.self_hosted.'.$limit->value);
 
         // Set but empty in .env: not set.
         return $value === null || $value === '' ? null : (int) $value;

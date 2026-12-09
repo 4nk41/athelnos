@@ -113,7 +113,7 @@ test('GitHub is connected from the workspace’s real installations, and connect
 
     expect(integrationsByKey($workspace)['github']['action'])->toBe(['label' => 'Connect', 'unavailable' => true]);
 
-    config()->set('services.github_app', ['id' => '1', 'slug' => 'serveros', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh', 'private_key' => base64_encode('key')]);
+    config()->set('services.github_app', ['id' => '1', 'slug' => 'athelnos', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh', 'private_key' => base64_encode('key')]);
     expect(integrationsByKey($workspace)['github']['action'])->toBe(['label' => 'Connect', 'href' => '/settings/github/connect']);
 
     $workspace->githubInstallations()->create(['installation_id' => 77, 'account_login' => 'acme', 'account_type' => 'Organization', 'repository_ids' => [1, 2, 3, 4, 5, 6]]);
@@ -298,7 +298,7 @@ test('Integrations sits in the main sidebar under Activity, and stays lit on an 
 });
 
 test('a self-hosted panel says what works today in the not available dialog', function () {
-    config()->set('serveros.edition', 'self-hosted');
+    config()->set('athelnos.edition', 'self-hosted');
     $workspace = Workspace::factory()->create();
     $member = integrationsMember($workspace, 'member');
 

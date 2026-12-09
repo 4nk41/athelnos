@@ -150,14 +150,14 @@ class AppServiceProvider extends ServiceProvider
         });
 
         VerifyEmail::toMailUsing(fn (object $notifiable, string $url) => BrandMail::apply((new MailMessage)
-            ->subject('Confirm your email for ServerOS')
+            ->subject('Confirm your email for AthelnOS')
             ->line('One click and your workspace is ready.')
             ->action('Confirm email', $url), [
                 'image' => 'verify',
                 'heading' => 'Confirm your email',
-                'paragraphs' => ['One click and your workspace is ready. Then connect a server you already run, and ServerOS finds everything on it.'],
+                'paragraphs' => ['One click and your workspace is ready. Then connect a server you already run, and AthelnOS finds everything on it.'],
                 'button' => ['label' => 'Confirm email', 'url' => $url],
-                'note' => 'The link works for '.self::minutes((int) config('auth.verification.expire', 60)).'. If you didn’t sign up for ServerOS, ignore this email and nothing else will arrive.',
+                'note' => 'The link works for '.self::minutes((int) config('auth.verification.expire', 60)).'. If you didn’t sign up for AthelnOS, ignore this email and nothing else will arrive.',
             ]));
 
         ResetPassword::toMailUsing(function (object $notifiable, string $token) {
@@ -166,12 +166,12 @@ class AppServiceProvider extends ServiceProvider
             $expires = self::minutes((int) config('auth.passwords.'.config('auth.defaults.passwords').'.expire', 60));
 
             return BrandMail::apply((new MailMessage)
-                ->subject('Reset your ServerOS password')
-                ->line('Someone asked to reset the password for your ServerOS account.')
+                ->subject('Reset your AthelnOS password')
+                ->line('Someone asked to reset the password for your AthelnOS account.')
                 ->action('Choose a new password', $url), [
                     'image' => 'reset',
                     'heading' => 'Reset your password',
-                    'paragraphs' => ['Someone asked to reset the password for your ServerOS account. If it was you, choose a new one and you’re back in.'],
+                    'paragraphs' => ['Someone asked to reset the password for your AthelnOS account. If it was you, choose a new one and you’re back in.'],
                     'button' => ['label' => 'Choose a new password', 'url' => $url],
                     'note' => "The link works for {$expires}. If you didn’t ask for this, ignore this email and your password stays as it is.",
                 ]);

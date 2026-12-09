@@ -10,9 +10,9 @@ afterEach(function () {
 });
 
 test('the account menu shows the panel version an install runs', function () {
-    $this->versionFile = tempnam(sys_get_temp_dir(), 'serveros-version');
+    $this->versionFile = tempnam(sys_get_temp_dir(), 'athelnos-version');
     file_put_contents($this->versionFile, "1.11.5\n");
-    config()->set('serveros.updates.version_file', $this->versionFile);
+    config()->set('athelnos.updates.version_file', $this->versionFile);
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)
@@ -21,7 +21,7 @@ test('the account menu shows the panel version an install runs', function () {
 });
 
 test('the account menu says dev for a build without a version', function () {
-    config()->set('serveros.updates.version_file', sys_get_temp_dir().'/serveros-no-version-'.uniqid());
+    config()->set('athelnos.updates.version_file', sys_get_temp_dir().'/athelnos-no-version-'.uniqid());
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)

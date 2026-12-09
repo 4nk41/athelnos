@@ -15,7 +15,7 @@ return new class extends Migration
 
         $emails = array_filter(array_map(
             fn (string $email) => strtolower(trim($email)),
-            explode(',', (string) config('serveros.legacy_admin_emails', '')),
+            explode(',', (string) config('athelnos.legacy_admin_emails', '')),
         ));
         if ($emails !== []) {
             DB::table('users')->whereIn(DB::raw('lower(email)'), $emails)->update(['is_admin' => true]);

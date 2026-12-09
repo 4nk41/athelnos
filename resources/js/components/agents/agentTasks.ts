@@ -244,7 +244,7 @@ export function since(iso: string | null): string {
     return `${Math.floor(s / 86400)}d`;
 }
 
-/** ServerOS's own machines, when the workspace can run agents there (AgentHosting::offer). */
+/** AthelnOS's own machines, when the workspace can run agents there (AgentHosting::offer). */
 export type Hosting = {
     label: string;
     detail: string;

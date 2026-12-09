@@ -13,7 +13,7 @@ use Throwable;
 
 /**
  * A tailnet's devices as last seen, and which of them are the workspace's
- * machines: the device ServerOS put there, then one with the machine's own
+ * machines: the device AthelnOS put there, then one with the machine's own
  * Tailscale address, then one whose public endpoint is the machine's IP,
  * then one with the machine's hostname. A match has to be the only one.
  */
@@ -189,7 +189,7 @@ final class TailscaleDevices
             ],
             'change' => $change === null ? null : TailnetChanges::props($change),
             'blocked' => TailnetChanges::blocker($machine),
-            'installed' => TailscaleInstall::container($machine) !== null ? 'serveros' : (TailscaleInstall::native($machine) ? 'native' : null),
+            'installed' => TailscaleInstall::container($machine) !== null ? 'athelnos' : (TailscaleInstall::native($machine) ? 'native' : null),
             'hostname' => TailscaleInstall::hostname($machine),
         ];
     }

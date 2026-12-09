@@ -172,5 +172,5 @@ test('done steps say what got done', function () {
             ->where('results.members.summary', '2 members')
             ->has('results.members.people', 2)
             ->where('results.security.summary', null)
-            ->where('discordUrl', config('serveros.brand.discord_url')));
+            ->where('discordUrl', config('athelnos.brand.discord_url')));
 });

@@ -4,7 +4,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
-docker stop serveros-daemon-test >/dev/null 2>&1 || true
+docker stop athelnos-daemon-test >/dev/null 2>&1 || true
 
 php -r '
   require "vendor/autoload.php";

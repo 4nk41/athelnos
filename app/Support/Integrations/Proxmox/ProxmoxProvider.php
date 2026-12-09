@@ -30,7 +30,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Sleep;
 
 /**
- * Proxmox VE, one node or a whole cluster. QEMU VMs are servers ServerOS
+ * Proxmox VE, one node or a whole cluster. QEMU VMs are servers AthelnOS
  * manages; LXC containers are listed and linked, but read only.
  *
  * A server's id is its VMID, which is unique in a cluster; the node it's on
@@ -40,14 +40,14 @@ use Illuminate\Support\Sleep;
  *
  * Proxmox can't take cloud-init user data through its API (snippets can't
  * be uploaded), so a new VM is cloned from a template, given its size and
- * cloud-init user, keys and network, started, and ServerOS is installed
+ * cloud-init user, keys and network, started, and AthelnOS is installed
  * through the QEMU guest agent (RunsCommands).
  */
 final class ProxmoxProvider extends Provider implements LimitsServers, ManagesServers, PreparesServers, RunsCommands, SizesFreely
 {
     private const string SKIP_INTERFACES = '/^(?:lo|docker\d*|br-|veth|virbr|cni|flannel|cali|kube|tun|tap|wg|tailscale|zt)/';
 
-    /** What ServerOS asks a token for, and the guest agent's own privilege before Proxmox VE 9. */
+    /** What AthelnOS asks a token for, and the guest agent's own privilege before Proxmox VE 9. */
     private const array PRIVILEGES = ['VM.Audit', 'VM.PowerMgmt', 'VM.Config.CPU', 'VM.Config.Memory', 'VM.Config.Disk', 'VM.Config.Cloudinit', 'VM.Snapshot', 'VM.Clone', 'VM.Allocate', 'Datastore.AllocateSpace'];
 
     public function key(): string
@@ -75,7 +75,7 @@ final class ProxmoxProvider extends Provider implements LimitsServers, ManagesSe
                 key: 'token',
                 label: self::t('API token'),
                 help: self::t('In Proxmox, open Datacenter › Permissions › API Tokens and add one. Give it the PVEVMAdmin role on / (or untick Privilege Separation), and paste it as user@realm!tokenid=secret.'),
-                placeholder: 'serveros@pve!panel=…',
+                placeholder: 'athelnos@pve!panel=…',
                 rules: ['required', 'string', 'max:300'],
             ),
             new ConnectField(
@@ -103,7 +103,7 @@ final class ProxmoxProvider extends Provider implements LimitsServers, ManagesSe
     {
         return match ($capability) {
             Capability::Servers => self::t('Lists the VMs and containers on every node, and matches them to your machines by the addresses the guest agent reports. Containers are read only.'),
-            Capability::CreateServers => self::t('Clones a VM from a template you pick, sets its size and cloud-init, starts it and installs ServerOS through the QEMU guest agent. Without the agent, you get one command to run on it.'),
+            Capability::CreateServers => self::t('Clones a VM from a template you pick, sets its size and cloud-init, starts it and installs AthelnOS through the QEMU guest agent. Without the agent, you get one command to run on it.'),
             Capability::Resize => self::t('Changes a linked VM’s cores and memory, live where Proxmox can and with a restart where it can’t, and grows its disk.'),
             Capability::Power => self::t('Restarts a linked VM, or stops and starts it, even when its daemon is offline.'),
             Capability::Snapshots => self::t('Takes, lists and deletes snapshots of a linked VM. Roll back from Proxmox.'),
@@ -209,8 +209,8 @@ final class ProxmoxProvider extends Provider implements LimitsServers, ManagesSe
         $out = [];
         if ($containers > 0) {
             $out[] = $containers === 1
-                ? self::t('1 container is listed read only. ServerOS doesn’t change containers.')
-                : self::t(':count containers are listed read only. ServerOS doesn’t change containers.', ['count' => $containers]);
+                ? self::t('1 container is listed read only. AthelnOS doesn’t change containers.')
+                : self::t(':count containers are listed read only. AthelnOS doesn’t change containers.', ['count' => $containers]);
         }
         if ($made > 0) {
             $out[] = $made === 1 ? self::t('1 new VM is being made here.') : self::t(':count new VMs are being made here.', ['count' => $made]);
@@ -299,7 +299,7 @@ final class ProxmoxProvider extends Provider implements LimitsServers, ManagesSe
             'newid' => (int) $vmid,
             'name' => $server->name,
             'full' => 1,
-            'description' => 'Made from ServerOS.',
+            'description' => 'Made from AthelnOS.',
         ]);
         $size = $server->size ?? new ServerSize(self::vcpus([]), 2, (int) round((float) ($template['maxdisk'] ?? 0) / 1024 ** 3));
 
@@ -460,7 +460,7 @@ final class ProxmoxProvider extends Provider implements LimitsServers, ManagesSe
 
     public function action(Integration $integration, string $actionId): ActionState
     {
-        $node = ProxmoxClient::nodeOfTask($actionId) ?? throw new IntegrationFailed(self::t('Something went wrong on ServerOS’s side. Check the server in the provider’s console.'));
+        $node = ProxmoxClient::nodeOfTask($actionId) ?? throw new IntegrationFailed(self::t('Something went wrong on AthelnOS’s side. Check the server in the provider’s console.'));
 
         return self::taskState((array) $this->client($integration)->read("nodes/{$node}/tasks/".rawurlencode($actionId).'/status'));
     }
@@ -597,7 +597,7 @@ final class ProxmoxProvider extends Provider implements LimitsServers, ManagesSe
     }
 
     /**
-     * The client, node and listing of a VM ServerOS may change.
+     * The client, node and listing of a VM AthelnOS may change.
      *
      * @return array{0: ProxmoxClient, 1: string, 2: array<string, mixed>}
      */
@@ -609,7 +609,7 @@ final class ProxmoxProvider extends Provider implements LimitsServers, ManagesSe
             throw new IntegrationFailed(self::t('That VM isn’t in Proxmox any more.'), IntegrationFailed::NOT_FOUND);
         }
         if (($guest['type'] ?? null) !== 'qemu') {
-            throw new IntegrationFailed(self::t('ServerOS doesn’t change containers. Use Proxmox for that.'));
+            throw new IntegrationFailed(self::t('AthelnOS doesn’t change containers. Use Proxmox for that.'));
         }
 
         return [$client, (string) $guest['node'], $guest];
@@ -882,7 +882,7 @@ final class ProxmoxProvider extends Provider implements LimitsServers, ManagesSe
     }
 
     /**
-     * The token's privileges that ServerOS uses and it doesn't have, from its
+     * The token's privileges that AthelnOS uses and it doesn't have, from its
      * effective permissions. Running the install needs VM.Monitor before
      * Proxmox VE 9 and VM.GuestAgent.Unrestricted from 9 on.
      *

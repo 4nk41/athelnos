@@ -46,10 +46,10 @@ const args = computed(() => ({
 type Filter = 'all' | 'machines' | 'other';
 const filter = ref<Filter>('all');
 const devices = computed(() => account?.devices ?? []);
-const onServerOS = computed(() => devices.value.filter((d) => d.machine));
+const onAthelnOS = computed(() => devices.value.filter((d) => d.machine));
 const shown = computed(() =>
     filter.value === 'machines'
-        ? onServerOS.value
+        ? onAthelnOS.value
         : filter.value === 'other'
           ? devices.value.filter((d) => !d.machine)
           : devices.value,
@@ -59,23 +59,23 @@ const pills = computed(() => [
     {
         value: 'machines' as const,
         label: trans('Machines'),
-        count: onServerOS.value.length,
+        count: onAthelnOS.value.length,
     },
     {
         value: 'other' as const,
         label: trans('Other devices'),
-        count: devices.value.length - onServerOS.value.length,
+        count: devices.value.length - onAthelnOS.value.length,
     },
 ]);
 const meta = computed(() =>
     account
         ? devices.value.length === 1
-            ? trans('1 device, :machines on ServerOS', {
-                  machines: String(onServerOS.value.length),
+            ? trans('1 device, :machines on AthelnOS', {
+                  machines: String(onAthelnOS.value.length),
               })
-            : trans(':count devices, :machines on ServerOS', {
+            : trans(':count devices, :machines on AthelnOS', {
                   count: String(devices.value.length),
-                  machines: String(onServerOS.value.length),
+                  machines: String(onAthelnOS.value.length),
               })
         : null,
 );
@@ -374,7 +374,7 @@ const fieldClass =
                         <span v-else class="text-[12px]/4 text-fg-muted">{{
                             device.external
                                 ? $t('Shared with you')
-                                : $t('Not in ServerOS')
+                                : $t('Not in AthelnOS')
                         }}</span>
                     </span>
                 </li>
@@ -410,7 +410,7 @@ const fieldClass =
                     type="text"
                     autocomplete="off"
                     spellcheck="false"
-                    placeholder="tag:serveros"
+                    placeholder="tag:athelnos"
                     :class="fieldClass"
                     :aria-invalid="!!tagsError"
                 />
@@ -447,7 +447,7 @@ const fieldClass =
                     <DialogDescription class="text-[13px]/5 text-fg-tertiary">
                         {{
                             $t(
-                                'ServerOS installs Tailscale on each one with a one-off key that runs out in minutes, then links the device that turns up.',
+                                'AthelnOS installs Tailscale on each one with a one-off key that runs out in minutes, then links the device that turns up.',
                             )
                         }}
                     </DialogDescription>

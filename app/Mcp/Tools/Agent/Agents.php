@@ -15,7 +15,7 @@ final class Agents
     /** The tools are there while the Agents page is. */
     public static function enabled(): bool
     {
-        return (bool) config('serveros.agents');
+        return (bool) config('athelnos.agents');
     }
 
     /** @return array<string, mixed> */
@@ -54,15 +54,15 @@ final class Agents
     public static function requireCanRun(McpContext $context, bool $hosted = false): void
     {
         $context->require(WorkspacePermission::ManageMachines);
-        // ServerOS's machines are paid for in agent time: no plan or two-factor needed there.
+        // AthelnOS's machines are paid for in agent time: no plan or two-factor needed there.
         if ($hosted) {
             return;
         }
         if (! $context->workspace->hasAutomations()) {
-            throw new ToolError('Agents come with Pro. The person can choose Pro or Scale in ServerOS under Settings → Billing.');
+            throw new ToolError('Agents come with Pro. The person can choose Pro or Scale in AthelnOS under Settings → Billing.');
         }
         if (! $context->user->hasEnabledTwoFactorAuthentication()) {
-            throw new ToolError('Turn on two-factor authentication to run agents: the person can do that in ServerOS under Settings → Security.');
+            throw new ToolError('Turn on two-factor authentication to run agents: the person can do that in AthelnOS under Settings → Security.');
         }
     }
 

@@ -12,7 +12,7 @@ use Throwable;
 
 class MonitorProbe
 {
-    public const USER_AGENT = 'ServerOS-Monitor/1.0 (+https://serveros.com)';
+    public const USER_AGENT = 'AthelnOS-Monitor/1.0 (+https://serveros.com)';
 
     public function __construct(private readonly HostResolver $resolver) {}
 

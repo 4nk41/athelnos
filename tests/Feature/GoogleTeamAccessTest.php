@@ -18,7 +18,7 @@ use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as ProviderUser;
 
 beforeEach(function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     foreach (['google', 'github'] as $provider) {
         config()->set("services.{$provider}.client_id", 'id');
         config()->set("services.{$provider}.client_secret", 'secret');
@@ -71,14 +71,14 @@ test('a domain is added, then verified by its TXT record', function () {
     $domain = WorkspaceEmailDomain::query()->sole();
     expect($domain->domain)->toBe('acme.com')
         ->and($domain->isVerified())->toBeFalse()
-        ->and($domain->recordName())->toBe('_serveros-verify.acme.com')
-        ->and($domain->recordValue())->toStartWith('serveros-domain-verification=');
+        ->and($domain->recordName())->toBe('_athelnos-verify.acme.com')
+        ->and($domain->recordValue())->toStartWith('athelnos-domain-verification=');
 
     $this->actingAs($workspace->owner)->post(gtaHost($workspace, "/settings/email-domains/{$domain->id}/check"));
     expect($domain->fresh()->isVerified())->toBeFalse()
         ->and($domain->fresh()->checked_at)->not->toBeNull();
 
-    txtFake()->records['_serveros-verify.acme.com'] = ['v=spf1 -all', $domain->recordValue()];
+    txtFake()->records['_athelnos-verify.acme.com'] = ['v=spf1 -all', $domain->recordValue()];
     $this->actingAs($workspace->owner)->post(gtaHost($workspace, "/settings/email-domains/{$domain->id}/check"));
 
     expect($domain->fresh()->isVerified())->toBeTrue()
@@ -104,7 +104,7 @@ test('public mail domains and ours are refused', function (string $input) {
         ->assertSessionHasErrors('domain');
 
     expect(WorkspaceEmailDomain::count())->toBe(0);
-})->with(['gmail.com', 'Outlook.com', 'yahoo.com', 'icloud.com', 'proton.me', 'serveros.test', 'acme.serveros.test', 'not a domain']);
+})->with(['gmail.com', 'Outlook.com', 'yahoo.com', 'icloud.com', 'proton.me', 'athelnos.test', 'acme.athelnos.test', 'not a domain']);
 
 test('a domain verified by another workspace cannot be verified again', function () {
     $other = verifiedDomainFor();
@@ -115,7 +115,7 @@ test('a domain verified by another workspace cannot be verified again', function
         ->assertSessionHasErrors('domain');
 
     $mine = $workspace->emailDomains()->create(['domain' => 'acme.com']);
-    txtFake()->records['_serveros-verify.acme.com'] = [$mine->recordValue()];
+    txtFake()->records['_athelnos-verify.acme.com'] = [$mine->recordValue()];
     $this->actingAs($workspace->owner)->post(gtaHost($workspace, "/settings/email-domains/{$mine->id}/check"));
 
     expect($mine->fresh()->isVerified())->toBeFalse()
@@ -123,7 +123,7 @@ test('a domain verified by another workspace cannot be verified again', function
 });
 
 test('verified domains need a plan, and settings rights', function () {
-    config(['serveros.hard_paywall' => false]);
+    config(['athelnos.hard_paywall' => false]);
     $essential = Workspace::factory()->trialExpired()->create();
     $this->actingAs($essential->owner)
         ->post(gtaHost($essential, '/settings/email-domains'), ['domain' => 'acme.com'])
@@ -143,9 +143,9 @@ test('the daily check unverifies a domain whose record is gone, but not on a DNS
     $workspace = verifiedDomainFor();
     $domain = $workspace->emailDomains()->sole();
     $kept = verifiedDomainFor(domain: 'globex.com')->emailDomains()->sole();
-    txtFake()->records['_serveros-verify.globex.com'] = [$kept->recordValue()];
+    txtFake()->records['_athelnos-verify.globex.com'] = [$kept->recordValue()];
     $flaky = verifiedDomainFor(domain: 'initech.com')->emailDomains()->sole();
-    txtFake()->failing = ['_serveros-verify.initech.com', 'initech.com'];
+    txtFake()->failing = ['_athelnos-verify.initech.com', 'initech.com'];
 
     $this->artisan('email-domains:recheck')->assertSuccessful();
 
@@ -176,9 +176,9 @@ test('somewhere they were going already wins', function () {
     $workspace = verifiedDomainFor();
     googleReturns(googleAccount('ada@acme.com', 'acme.com'));
 
-    $this->withSession(['url.intended' => 'https://serveros.test/settings/profile'])
+    $this->withSession(['url.intended' => 'https://athelnos.test/settings/profile'])
         ->get('/auth/google/callback')
-        ->assertRedirect('https://serveros.test/settings/profile');
+        ->assertRedirect('https://athelnos.test/settings/profile');
 
     expect($workspace->members()->where('email', 'ada@acme.com')->exists())->toBeTrue();
 });
@@ -232,7 +232,7 @@ test('joining as a custom role sits it on top of Viewer, on Scale', function () 
 });
 
 test('the join role needs a plan, and is one of this workspace’s roles', function () {
-    config(['serveros.hard_paywall' => false]);
+    config(['athelnos.hard_paywall' => false]);
     $lapsed = Workspace::factory()->trialExpired()->create();
     $this->actingAs($lapsed->owner)
         ->put(gtaHost($lapsed, '/settings/domain-join'), ['mode' => 'auto', 'role' => 'admin'])
@@ -270,7 +270,7 @@ test('asking to join: admins hear about it and decide', function () {
     $workspace->members()->attach($admin, ['role' => 'admin']);
     googleReturns(googleAccount('ada@acme.com', 'acme.com'));
 
-    $this->get('/auth/google/callback')->assertRedirect('https://serveros.test/join-requests');
+    $this->get('/auth/google/callback')->assertRedirect('https://athelnos.test/join-requests');
 
     $ada = User::query()->where('email', 'ada@acme.com')->sole();
     $request = WorkspaceJoinRequest::query()->sole();
@@ -279,7 +279,7 @@ test('asking to join: admins hear about it and decide', function () {
         ->and($request->domain)->toBe('acme.com');
     Notification::assertSentTo([$workspace->owner, $admin], WorkspaceJoinRequested::class);
 
-    $this->get('https://serveros.test/join-requests')
+    $this->get('https://athelnos.test/join-requests')
         ->assertInertia(fn (Assert $page) => $page->component('auth/JoinRequested')->where('workspaces', [$workspace->name]));
 
     auth()->logout();
@@ -443,7 +443,7 @@ test('turning it on needs a verified domain, and a way in for whoever does it', 
 });
 
 test('turning it on needs a plan', function () {
-    config(['serveros.hard_paywall' => false]);
+    config(['athelnos.hard_paywall' => false]);
     $workspace = verifiedDomainFor(join: 'off');
     $workspace->forceFill(['plan' => null, 'trial_ends_at' => now()->subDay()])->save();
 
@@ -458,7 +458,7 @@ test('sign in with Google from the page: signed out, then back to the workspace'
     $workspace->members()->attach($sam, ['role' => 'member']);
 
     $this->actingAs($sam)->post(gtaHost($workspace, '/sign-in/google'))
-        ->assertRedirect('https://serveros.test/auth/google/redirect');
+        ->assertRedirect('https://athelnos.test/auth/google/redirect');
 
     $this->assertGuest();
     expect(session('url.intended'))->toBe($workspace->url());

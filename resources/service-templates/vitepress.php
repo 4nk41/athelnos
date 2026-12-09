@@ -11,10 +11,10 @@ return [
     'port_editable' => false,
     'health' => '/',
     'notes' => 'Runs the docs:build script (or build if there is none) and serves whichever .vitepress/dist it makes. Clean URLs work.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./
@@ -25,10 +25,10 @@ RUN if node -e "process.exit(require('./package.json').scripts?.['docs:build'] ?
     test -n "$dist" && mkdir -p /out && cp -r "$dist"/. /out/
 
 FROM nginx:1.27-alpine
-COPY .serveros/nginx.conf /etc/nginx/conf.d/default.conf
+COPY .athelnos/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /out /usr/share/nginx/html
 DOCKERFILE,
-        '.serveros/nginx.conf' => <<<'NGINX'
+        '.athelnos/nginx.conf' => <<<'NGINX'
 server {
     listen 80;
     root /usr/share/nginx/html;

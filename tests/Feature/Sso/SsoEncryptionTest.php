@@ -19,7 +19,7 @@ use RobRichards\XMLSecLibs\XMLSecurityKey;
 require_once __DIR__.'/../../SsoHelpers.php';
 
 beforeEach(function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     ssoFakeDns();
 });
 
@@ -150,13 +150,13 @@ test('signatures and digests weaker than SHA-256 are refused', function (string 
 
     ssoSamlPost($this, $connection, ssoSamlResponse($connection, ['inResponseTo' => $requestId, 'sigAlg' => $signature, 'digestAlg' => $digest]), $relay)
         ->assertRedirect(ssoRoot('/login'))
-        ->assertSessionHas('oauth_error', fn (string $message) => str_contains($message, 'signs the sign-in with an algorithm ServerOS doesn’t accept'));
+        ->assertSessionHas('oauth_error', fn (string $message) => str_contains($message, 'signs the sign-in with an algorithm AthelnOS doesn’t accept'));
     $this->assertGuest();
 
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
     ssoSamlPost($this, $connection, ssoSamlResponse($connection, ['inResponseTo' => $requestId, 'sigAlg' => $signature, 'digestAlg' => $digest, 'encrypt' => ssoSpEncryptionKeys()['cert']]), $relay)
         ->assertRedirect(ssoRoot('/login'))
-        ->assertSessionHas('oauth_error', fn (string $message) => str_contains($message, 'algorithm ServerOS doesn’t accept'));
+        ->assertSessionHas('oauth_error', fn (string $message) => str_contains($message, 'algorithm AthelnOS doesn’t accept'));
 
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
     WorkspaceSsoConnection::forWorkspace($workspace)->update(['want_assertions_signed' => false]);
@@ -311,7 +311,7 @@ test('the encryption certificate downloads as PEM, for managers only', function 
     $this->actingAs($workspace->owner)->get(ssoHost($workspace, "/settings/sso/{$connection->uid}/certificate"))
         ->assertOk()
         ->assertHeader('Content-Type', 'application/x-pem-file')
-        ->assertHeader('Content-Disposition', 'attachment; filename="serveros-sso-'.$workspace->slug.'-encryption.pem"')
+        ->assertHeader('Content-Disposition', 'attachment; filename="athelnos-sso-'.$workspace->slug.'-encryption.pem"')
         ->assertContent((string) $connection->sp_encryption_certificate);
     $this->actingAs($workspace->owner)->get(ssoHost($workspace, "/settings/sso/{$connection->uid}/certificate?use=next"))->assertNotFound();
     $this->actingAs($workspace->owner)->get(ssoHost($workspace, "/settings/sso/{$connection->uid}/certificate?use=signing"))->assertNotFound();

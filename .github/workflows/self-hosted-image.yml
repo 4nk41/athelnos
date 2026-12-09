@@ -135,24 +135,24 @@ jobs:
                   file: docker/self-hosted/Dockerfile
                   platforms: linux/${{ matrix.arch }}
                   secret-envs: composer_auth=COMPOSER_AUTH
-                  build-args: SERVEROS_VERSION=${{ needs.prepare.outputs.version }}
+                  build-args: ATHELNOS_VERSION=${{ needs.prepare.outputs.version }}
                   outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
                   cache-from: type=gha,scope=self-hosted-${{ matrix.arch }}
                   cache-to: type=gha,mode=max,scope=self-hosted-${{ matrix.arch }}
                   provenance: false
                   labels: |
-                      org.opencontainers.image.title=ServerOS panel
-                      org.opencontainers.image.description=The ServerOS panel for your own server. Contains the commercial serveroshq/panel-ee package, off until a license key is added.
+                      org.opencontainers.image.title=AthelnOS panel
+                      org.opencontainers.image.description=The AthelnOS panel for your own server. Contains the commercial serveroshq/panel-ee package, off until a license key is added.
                       org.opencontainers.image.url=https://serveros.com
                       org.opencontainers.image.source=https://github.com/serveroshq/panel
                       org.opencontainers.image.documentation=https://github.com/serveroshq/panel/blob/main/docs/self-hosting.md
-                      org.opencontainers.image.vendor=ServerOS Cloud Ltd
+                      org.opencontainers.image.vendor=AthelnOS Cloud Ltd
                       org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
                       org.opencontainers.image.created=${{ needs.prepare.outputs.created }}
                       org.opencontainers.image.revision=${{ github.sha }}
-                      org.opencontainers.image.licenses=AGPL-3.0-only AND LicenseRef-ServerOS-Commercial
-                      com.serveros.edition=official
-                      com.serveros.license-note=The panel is AGPL-3.0-only (source at github.com/serveroshq/panel). This image also contains serveroshq/panel-ee under the ServerOS Commercial License (vendor/serveroshq/panel-ee/LICENSE).
+                      org.opencontainers.image.licenses=AGPL-3.0-only AND LicenseRef-AthelnOS-Commercial
+                      com.athelnos.edition=official
+                      com.athelnos.license-note=The panel is AGPL-3.0-only (source at github.com/serveroshq/panel). This image also contains serveroshq/panel-ee under the AthelnOS Commercial License (vendor/serveroshq/panel-ee/LICENSE).
 
             - name: Note the digest
               env:
@@ -211,9 +211,9 @@ jobs:
                   done
                   [ "${#digests[@]}" -eq 2 ] || { echo "::error::Expected 2 digests, got ${#digests[@]}"; exit 1; }
                   docker buildx imagetools create "${args[@]}" \
-                      --annotation "index:org.opencontainers.image.description=The ServerOS panel for your own server. Contains the commercial serveroshq/panel-ee package, off until a license key is added." \
+                      --annotation "index:org.opencontainers.image.description=The AthelnOS panel for your own server. Contains the commercial serveroshq/panel-ee package, off until a license key is added." \
                       --annotation "index:org.opencontainers.image.source=https://github.com/serveroshq/panel" \
-                      --annotation "index:org.opencontainers.image.licenses=AGPL-3.0-only AND LicenseRef-ServerOS-Commercial" \
+                      --annotation "index:org.opencontainers.image.licenses=AGPL-3.0-only AND LicenseRef-AthelnOS-Commercial" \
                       --annotation "index:org.opencontainers.image.version=$VERSION" \
                       "${digests[@]}"
                   docker buildx imagetools inspect "$IMAGE:$VERSION"

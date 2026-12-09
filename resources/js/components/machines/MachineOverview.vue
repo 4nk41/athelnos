@@ -182,7 +182,7 @@ const summary = computed<
     {
         label: trans('Agent'),
         value: props.machine.daemonVersion
-            ? `serverosd ${props.machine.daemonVersion}`
+            ? `athelnosd ${props.machine.daemonVersion}`
             : '–',
     },
     { label: trans('Up for'), value: upFor.value },
@@ -653,7 +653,7 @@ function resize(): void {
     }
     if (props.cloudServer) {
         toast.info(
-            trans('ServerOS can’t resize this :provider server.', {
+            trans('AthelnOS can’t resize this :provider server.', {
                 provider: props.cloudServer.integration.name,
             }),
         );

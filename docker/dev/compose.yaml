@@ -1,14 +1,14 @@
-# Local development for the ServerOS panel, for Linux hosts.
+# Local development for the AthelnOS panel, for Linux hosts.
 # Start it with docker/dev/dev.sh (see docker/dev/README.md).
 #
 # Host networking: the panel and Vite listen on your machine's own
-# localhost, so http://serveros.localhost:8000 and every workspace's
-# http://{name}.serveros.localhost:8000 work in the browser with no
+# localhost, so http://athelnos.localhost:8000 and every workspace's
+# http://{name}.athelnos.localhost:8000 work in the browser with no
 # /etc/hosts entries or port mapping.
-name: serveros-dev
+name: athelnos-dev
 
 x-app: &app
-    image: serveros-dev
+    image: athelnos-dev
     build:
         context: .
         args:

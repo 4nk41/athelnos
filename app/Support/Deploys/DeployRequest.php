@@ -97,7 +97,7 @@ final class DeployRequest
     public static function assertTemplateSupported(Machine $machine, ServiceTemplate $template): void
     {
         if ($template->needsDeployBuild() && ! DaemonJobQueue::canDeployBuild($machine)) {
-            throw ValidationException::withMessages(['template' => $machine->name.'’s daemon is too old to '.($template->isImage() ? 'run a prebuilt image' : 'build an app without a Dockerfile').'. It updates itself, or run “sudo serverosd update” on the server, then deploy again.']);
+            throw ValidationException::withMessages(['template' => $machine->name.'’s daemon is too old to '.($template->isImage() ? 'run a prebuilt image' : 'build an app without a Dockerfile').'. It updates itself, or run “sudo athelnosd update” on the server, then deploy again.']);
         }
     }
 
@@ -198,7 +198,7 @@ final class DeployRequest
     public static function assertBaseDir(Machine $machine, ?string $baseDir): void
     {
         if (filled($baseDir) && ! DaemonJobQueue::canBuildFromFolder($machine)) {
-            throw ValidationException::withMessages(['base_dir' => $machine->name.'’s daemon is too old to build an app from a folder of its repository. It updates itself, or run “sudo serverosd update” on the server, then deploy again.']);
+            throw ValidationException::withMessages(['base_dir' => $machine->name.'’s daemon is too old to build an app from a folder of its repository. It updates itself, or run “sudo athelnosd update” on the server, then deploy again.']);
         }
     }
 
@@ -214,7 +214,7 @@ final class DeployRequest
     public static function assertComposeFromRepo(Machine $machine, ServiceTemplate $template): void
     {
         if ($template->composeFromRepo() && ! DaemonJobQueue::canComposeFromRepo($machine)) {
-            throw ValidationException::withMessages(['form' => $machine->name.'’s daemon is too old to run a Compose file from a repository. It updates itself, or run “sudo serverosd update” on the server, then deploy again.']);
+            throw ValidationException::withMessages(['form' => $machine->name.'’s daemon is too old to run a Compose file from a repository. It updates itself, or run “sudo athelnosd update” on the server, then deploy again.']);
         }
     }
 
@@ -271,7 +271,7 @@ final class DeployRequest
             throw ValidationException::withMessages([$field => 'Add a domain first: wildcard subdomains sit under it.']);
         }
         if (! DaemonJobQueue::canWildcard($machine)) {
-            throw ValidationException::withMessages([$field => 'This machine’s daemon is too old for wildcard subdomains. It updates itself, or run “sudo serverosd update” on the server.']);
+            throw ValidationException::withMessages([$field => 'This machine’s daemon is too old for wildcard subdomains. It updates itself, or run “sudo athelnosd update” on the server.']);
         }
     }
 
@@ -289,7 +289,7 @@ final class DeployRequest
         $effective = blank($proxy) ? $current : $proxy;
         if ($effective === 'none') {
             if (! DaemonJobQueue::canUseExternalProxy($machine)) {
-                throw ValidationException::withMessages(['proxy' => $machine->name.'’s daemon is too old to deploy without a reverse proxy. It updates itself, or run “sudo serverosd update” on the server.']);
+                throw ValidationException::withMessages(['proxy' => $machine->name.'’s daemon is too old to deploy without a reverse proxy. It updates itself, or run “sudo athelnosd update” on the server.']);
             }
         } else {
             self::assertPortsFree($machine, $effective, $current);
@@ -299,7 +299,7 @@ final class DeployRequest
             return null;
         }
         if (! DaemonJobQueue::canChooseProxy($machine)) {
-            throw ValidationException::withMessages(['proxy' => $machine->name.'’s daemon is too old to switch reverse proxy. It updates itself, or run “sudo serverosd update” on the server.']);
+            throw ValidationException::withMessages(['proxy' => $machine->name.'’s daemon is too old to switch reverse proxy. It updates itself, or run “sudo athelnosd update” on the server.']);
         }
 
         return $proxy;
@@ -335,9 +335,9 @@ final class DeployRequest
         $who = collect($held)->map(fn (string $name, int $port) => "{$name} is using port {$port}")->implode(' and ');
         $next = DaemonJobQueue::canUseExternalProxy($machine)
             ? 'Choose None as the reverse proxy and point your tunnel or proxy at the app’s port, or free ports 80 and 443.'
-            : 'Free ports 80 and 443, or update this machine’s daemon and choose None. It updates itself, or run “sudo serverosd update” on the server.';
+            : 'Free ports 80 and 443, or update this machine’s daemon and choose None. It updates itself, or run “sudo athelnosd update” on the server.';
 
-        throw ValidationException::withMessages(['proxy' => $who.'. ServerOS will not stop it. '.$next]);
+        throw ValidationException::withMessages(['proxy' => $who.'. AthelnOS will not stop it. '.$next]);
     }
 
     /** @param  array<string, mixed>  $listener */
@@ -383,7 +383,7 @@ final class DeployRequest
         }
         if (! DaemonJobQueue::canChooseHttps($machine)) {
             if (! $https) {
-                throw ValidationException::withMessages(['https' => $machine->name.'’s daemon is too old to serve a domain without HTTPS. It updates itself, or run “sudo serverosd update” on the server.']);
+                throw ValidationException::withMessages(['https' => $machine->name.'’s daemon is too old to serve a domain without HTTPS. It updates itself, or run “sudo athelnosd update” on the server.']);
             }
 
             return null;
@@ -446,12 +446,12 @@ final class DeployRequest
         // A newer daemon installs Docker itself, from the dashboard.
         if (DaemonJobQueue::canDeployBuild($machine)) {
             throw ValidationException::withMessages(['docker' => $rescanning
-                ? 'Docker isn’t showing on '.$machine->name.' yet, so ServerOS is checking the machine again now. If you’ve just installed it, deploy again in a few seconds. If not, install it here first.'
+                ? 'Docker isn’t showing on '.$machine->name.' yet, so AthelnOS is checking the machine again now. If you’ve just installed it, deploy again in a few seconds. If not, install it here first.'
                 : 'Docker isn’t installed on '.$machine->name.'. Install it here first (it takes a few minutes), then deploy again.']);
         }
 
         throw ValidationException::withMessages(['form' => $rescanning
-            ? 'Docker isn’t showing on '.$machine->name.' yet, so ServerOS is checking the machine again now. If you’ve just installed it, deploy again in a few seconds. If not, run `curl -fsSL https://get.docker.com | sh` on it as root first.'
+            ? 'Docker isn’t showing on '.$machine->name.' yet, so AthelnOS is checking the machine again now. If you’ve just installed it, deploy again in a few seconds. If not, run `curl -fsSL https://get.docker.com | sh` on it as root first.'
             : 'Docker isn’t installed on '.$machine->name.'. Run `curl -fsSL https://get.docker.com | sh` on it as root, then deploy again.']);
     }
 

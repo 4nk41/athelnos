@@ -36,7 +36,7 @@ function pushGitHubApp(): void
     openssl_pkey_export($key, $pem);
     config()->set('services.github_app', [
         ...(array) config('services.github_app'),
-        'id' => '12345', 'slug' => 'serveros', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh', 'private_key' => base64_encode($pem),
+        'id' => '12345', 'slug' => 'athelnos', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh', 'private_key' => base64_encode($pem),
     ]);
 }
 

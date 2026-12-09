@@ -1,6 +1,6 @@
 # Security policy
 
-ServerOS runs on servers people care about, so we take security reports seriously and we're grateful for them.
+AthelnOS runs on servers people care about, so we take security reports seriously and we're grateful for them.
 
 ## Reporting a vulnerability
 
@@ -28,7 +28,7 @@ Please include:
 ## What's in scope
 
 - The panel code in this repo.
-- [serveros.com](https://serveros.com) and ServerOS Cloud. Report those by email.
+- [serveros.com](https://serveros.com) and AthelnOS Cloud. Report those by email.
 - The daemon has its own repo: report daemon issues at [serveroshq/daemon](https://github.com/serveroshq/daemon/security/advisories/new) or by email.
 
 ## Supported versions
@@ -37,7 +37,7 @@ Until 1.0, only the latest release gets security fixes. Please update before rep
 
 ## Rules for testing
 
-Test against your own install wherever you can. On serveros.com and ServerOS Cloud:
+Test against your own install wherever you can. On serveros.com and AthelnOS Cloud:
 
 - only use accounts and servers you own
 - don't read, change or delete anyone else's data, and stop as soon as you reach any

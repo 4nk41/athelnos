@@ -2,7 +2,7 @@
 import { usePage } from '@inertiajs/vue3';
 import { X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
-import serverosMark from '@/components/dash/assets/serveros-mark.svg?raw';
+import athelnosMark from '@/components/dash/assets/athelnos-mark.svg?raw';
 import SectionLabel from '@/components/dash/SectionLabel.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import AccountMenu from '@/components/workspace/AccountMenu.vue';
@@ -88,7 +88,7 @@ const focusRing =
                     <span
                         class="flex h-[18px] w-[15.93px] shrink-0 text-fg-primary"
                         aria-hidden="true"
-                        v-html="serverosMark"
+                        v-html="athelnosMark"
                     />
                     <span
                         class="truncate text-[14px]/5 font-medium tracking-[-0.015em] text-fg-primary"
@@ -130,7 +130,7 @@ const focusRing =
                 <span
                     class="flex h-[18px] w-[15.93px] group-hover:hidden group-focus-visible:hidden"
                     aria-hidden="true"
-                    v-html="serverosMark"
+                    v-html="athelnosMark"
                 />
                 <span
                     class="hidden text-fg-tertiary group-hover:flex group-focus-visible:flex"

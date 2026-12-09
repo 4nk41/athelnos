@@ -36,13 +36,13 @@ test('a workspace off Scale writes to ours again, daily limit and all, until it�
 });
 
 test('a failed connection is explained in plain words', function (string $driver, string $expected) {
-    $store = new WorkspaceLogStore(['host' => 'db.example.com', 'port' => 5432, 'database' => 'logs', 'username' => 'serveros']);
+    $store = new WorkspaceLogStore(['host' => 'db.example.com', 'port' => 5432, 'database' => 'logs', 'username' => 'athelnos']);
 
     expect(LogStore::explain(new RuntimeException($driver), $store))->toContain($expected);
 })->with([
     ['SQLSTATE[08006] [7] connection to server at "db.example.com", port 5432 failed: timeout expired', 'Timed out reaching db.example.com:5432'],
     ['SQLSTATE[08006] [7] connection to server failed: Connection refused', 'refused the connection'],
-    ['SQLSTATE[08006] [7] FATAL: password authentication failed for user "serveros"', 'The user or password isn’t right.'],
+    ['SQLSTATE[08006] [7] FATAL: password authentication failed for user "athelnos"', 'The user or password isn’t right.'],
     ['SQLSTATE[08006] [7] FATAL: database "logs" does not exist', 'There’s no database called logs'],
     ['SQLSTATE[08006] [7] server does not support SSL, but SSL was required', 'doesn’t accept encrypted (SSL) connections'],
     ['SQLSTATE[08006] [7] FATAL: no pg_hba.conf entry for host "1.2.3.4"', 'pg_hba.conf'],

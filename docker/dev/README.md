@@ -11,9 +11,9 @@ Composer and Node 22 in one image, your checkout mounted into it.
 | `scheduler` | `php artisan schedule:work`      |
 
 The containers use host networking, so the panel is at
-http://serveros.localhost:8000 and each workspace at
-`http://serveros.localhost:8000/{name}` (or
-`http://cloud.serveros.localhost:8000/{name}` with the serveros.com package
+http://athelnos.localhost:8000 and each workspace at
+`http://athelnos.localhost:8000/{name}` (or
+`http://cloud.athelnos.localhost:8000/{name}` with the serveros.com package
 installed, which makes it the cloud edition). Browsers send every
 `*.localhost` name to 127.0.0.1 themselves, so no `/etc/hosts` entries are
 needed.
@@ -27,7 +27,7 @@ docker/dev/dev.sh up      # start the four services
 ```
 
 `setup` points `APP_URL`, `APP_DOMAIN` and `SESSION_DOMAIN` in `.env` at
-`serveros.localhost`. Then register at http://serveros.localhost:8000/register.
+`athelnos.localhost`. Then register at http://athelnos.localhost:8000/register.
 Mail goes to `storage/logs/laravel.log`.
 
 ## Day to day

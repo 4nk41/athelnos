@@ -78,7 +78,7 @@ function runningCopies(Machine $machine, int $copies, ?float $cpu = null, int $s
     $stats = [];
     for ($n = 1; $n <= $copies; $n++) {
         $key = 'docker:'.str_pad((string) $n, 12, '0', STR_PAD_LEFT);
-        $name = 'serveros-shop-'.substr(SCALED_COMMIT, 0, 12).($n > 1 ? "-c{$n}" : '');
+        $name = 'athelnos-shop-'.substr(SCALED_COMMIT, 0, 12).($n > 1 ? "-c{$n}" : '');
         $services[] = ['key' => $key, 'name' => $name, 'kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'origin' => 'created', 'details' => ['managed' => 'true']];
         $stats[$key] = ['cpu' => $cpu, 'memUsed' => $memUsed, 'at' => now()->getTimestamp()];
         if ($cpu !== null) {
@@ -189,10 +189,10 @@ test('apps that aren’t safe to copy are refused, and so is an older daemon', f
 })->with([
     'volumes' => [['volumes' => [['name' => 'uploads', 'path' => '/app/uploads']]], null, 'This app keeps data in volumes, and copies would share it. Keep the data in a database or object storage instead.'],
     'no health check' => [['health' => null], null, 'This app has no health check, so a new copy can’t be told to be up before it gets requests. Add one in its deploy settings.'],
-    'no domain' => [['domains' => []], null, 'Copies share requests through ServerOS’s reverse proxy, so the app needs a domain it serves.'],
+    'no domain' => [['domains' => []], null, 'Copies share requests through AthelnOS’s reverse proxy, so the app needs a domain it serves.'],
     'compose' => [['compose_file' => 'compose.yaml'], null, 'This app runs from a Compose file. Set replicas there instead.'],
     'database' => [['repo' => '', 'build' => ['method' => 'image', 'image' => 'postgres:17']], null, 'This app is a database. Copies of it would each keep their own data, so it runs as one.'],
-    'old daemon' => [[], '0.1.1-pre.53', 'web-1’s daemon is too old to run an app as several copies. It updates itself, or run “sudo serverosd update” on the server.'],
+    'old daemon' => [[], '0.1.1-pre.53', 'web-1’s daemon is too old to run an app as several copies. It updates itself, or run “sudo athelnosd update” on the server.'],
 ]);
 
 test('an app with scheduled commands is refused', function () {
@@ -402,15 +402,15 @@ test('turning on auto-scaling is logged, and the Scaling tab shows the log with 
 });
 
 test('a scaled app’s copies are listed as the app, not as services of their own', function () {
-    expect(AppReleases::parse('serveros-shop-aaaaaaaaaaaa-c3'))->toBe(['app' => 'shop', 'commit' => 'aaaaaaaaaaaa', 'copy' => 3])
-        ->and(AppReleases::parse('serveros-shop-aaaaaaaaaaaa-b-c2'))->toBe(['app' => 'shop', 'commit' => 'aaaaaaaaaaaa', 'copy' => 2])
-        ->and(AppReleases::parse('serveros-shop-aaaaaaaaaaaa'))->toBe(['app' => 'shop', 'commit' => 'aaaaaaaaaaaa', 'copy' => 1]);
+    expect(AppReleases::parse('athelnos-shop-aaaaaaaaaaaa-c3'))->toBe(['app' => 'shop', 'commit' => 'aaaaaaaaaaaa', 'copy' => 3])
+        ->and(AppReleases::parse('athelnos-shop-aaaaaaaaaaaa-b-c2'))->toBe(['app' => 'shop', 'commit' => 'aaaaaaaaaaaa', 'copy' => 2])
+        ->and(AppReleases::parse('athelnos-shop-aaaaaaaaaaaa'))->toBe(['app' => 'shop', 'commit' => 'aaaaaaaaaaaa', 'copy' => 1]);
 
     [, $machine] = scaledApp();
     runningCopies($machine, 3);
     $visible = AppReleases::visible($machine->fresh());
-    expect(array_column($visible, 'name'))->toBe(['serveros-shop-aaaaaaaaaaaa'])
-        ->and(AppReleases::find($machine->fresh(), 'shop')['name'])->toBe('serveros-shop-aaaaaaaaaaaa')
+    expect(array_column($visible, 'name'))->toBe(['athelnos-shop-aaaaaaaaaaaa'])
+        ->and(AppReleases::find($machine->fresh(), 'shop')['name'])->toBe('athelnos-shop-aaaaaaaaaaaa')
         ->and(AppScaling::containers($machine->fresh(), 'shop'))->toHaveCount(3);
 });
 
@@ -712,9 +712,9 @@ test('copies that keep stopping are started again three times in half an hour, t
 });
 
 test('a copy limit left empty in a self-hosted panel’s .env is no limit', function () {
-    config()->set('serveros.self_hosted.app_copies', '');
+    config()->set('athelnos.self_hosted.app_copies', '');
     expect((new SelfHostedEntitlements)->limit(Workspace::factory()->create(), Limit::AppCopies))->toBeNull();
-    config()->set('serveros.self_hosted.app_copies', '4');
+    config()->set('athelnos.self_hosted.app_copies', '4');
     expect((new SelfHostedEntitlements)->limit(Workspace::factory()->create(), Limit::AppCopies))->toBe(4);
 });
 
@@ -723,7 +723,7 @@ test('copies set by hand are never started again over a limit lowered since', fu
     runningCopies($machine, 1);
     $this->actingAs($workspace->owner)->putJson($url, ['mode' => 'manual', 'replicas' => 5])->assertOk();
     DaemonJob::query()->where('kind', 'scale')->update(['state' => 'succeeded', 'result' => json_encode(['replicas' => 5]), 'finished_at' => now()->subMinutes(10)]);
-    config()->set('serveros.self_hosted.app_copies', 3);
+    config()->set('athelnos.self_hosted.app_copies', 3);
     app()->instance(Entitlements::class, new SelfHostedEntitlements);
     runningCopies($machine->fresh(), 2);
     $machine->forceFill(['inventory_scanned_at' => now()])->save();
@@ -792,7 +792,7 @@ test('removing the app takes its scaling and log with it, and removing an older 
 
     // An older release of it.
     $inventory = $machine->fresh()->inventory;
-    $inventory['services'][] = ['key' => 'docker:old', 'name' => 'serveros-shop-bbbbbbbbbbbb', 'kind' => 'app', 'manager' => 'docker', 'status' => 'exited', 'ports' => []];
+    $inventory['services'][] = ['key' => 'docker:old', 'name' => 'athelnos-shop-bbbbbbbbbbbb', 'kind' => 'app', 'manager' => 'docker', 'status' => 'exited', 'ports' => []];
     $machine->forceFill(['inventory' => $inventory])->save();
     $remove('docker:old');
     expect(AppScaling::setting($machine->fresh(), 'shop')['mode'])->toBe('auto')

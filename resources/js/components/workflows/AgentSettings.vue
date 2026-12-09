@@ -165,7 +165,7 @@ const hint = 'text-[12px]/4 text-(--wf-faint)';
             {{
                 ' ' +
                 $t(
-                    'ServerOS adds what started the run, and a failed deploy’s build log. You can use',
+                    'AthelnOS adds what started the run, and a failed deploy’s build log. You can use',
                 ) +
                 ' '
             }}
@@ -208,7 +208,7 @@ const hint = 'text-[12px]/4 text-(--wf-faint)';
         <span :class="hint">
             {{
                 $t(
-                    'Cloned fresh for each run, through ServerOS’s GitHub App or the container’s GH_TOKEN. Leave it empty for none.',
+                    'Cloned fresh for each run, through AthelnOS’s GitHub App or the container’s GH_TOKEN. Leave it empty for none.',
                 )
             }}
         </span>
@@ -326,7 +326,7 @@ const hint = 'text-[12px]/4 text-(--wf-faint)';
                     />
                     <span :class="hint">{{
                         $t(
-                            'The agent is asked to make it pass; ServerOS runs it again after, and opens nothing if it fails.',
+                            'The agent is asked to make it pass; AthelnOS runs it again after, and opens nothing if it fails.',
                         )
                     }}</span>
                 </label>

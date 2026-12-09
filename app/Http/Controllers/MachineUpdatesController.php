@@ -45,7 +45,7 @@ class MachineUpdatesController extends Controller
             return response()->json(['error' => 'Updates are already being installed on this machine.'], 409);
         }
         if (isset($data['packages']) && ! self::canPick($machine)) {
-            return response()->json(['error' => 'This machine’s daemon can only install every update. Update it with “sudo serverosd update” to pick which ones.'], 409);
+            return response()->json(['error' => 'This machine’s daemon can only install every update. Update it with “sudo athelnosd update” to pick which ones.'], 409);
         }
 
         $packages = isset($data['packages']) ? array_values(array_unique($data['packages'])) : null;

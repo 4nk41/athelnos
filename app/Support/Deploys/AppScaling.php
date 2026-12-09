@@ -201,7 +201,7 @@ final class AppScaling
     public static function unsafeReason(Machine $machine, string $app, ?array $spec): ?ScalingReason
     {
         if ($spec === null || ! AppDeploys::isApp($spec)) {
-            return ScalingReason::of('Only apps ServerOS builds or runs from an image can run as several copies.');
+            return ScalingReason::of('Only apps AthelnOS builds or runs from an image can run as several copies.');
         }
         if (filled($spec['compose_file'] ?? null)) {
             return ScalingReason::of('This app runs from a Compose file. Set replicas there instead.');
@@ -220,7 +220,7 @@ final class AppScaling
         }
         $domains = array_filter((array) ($spec['domains'] ?? []), 'is_string');
         if ($domains === [] || $machine->proxy === 'none') {
-            return ScalingReason::of('Copies share requests through ServerOS’s reverse proxy, so the app needs a domain it serves.');
+            return ScalingReason::of('Copies share requests through AthelnOS’s reverse proxy, so the app needs a domain it serves.');
         }
 
         return null;
@@ -256,7 +256,7 @@ final class AppScaling
     public static function unavailableReason(Machine $machine, string $app, ?array $spec): ?ScalingReason
     {
         if (! DaemonJobQueue::canScale($machine)) {
-            return ScalingReason::of(':machine’s daemon is too old to run an app as several copies. It updates itself, or run “sudo serverosd update” on the server.', ['machine' => $machine->name]);
+            return ScalingReason::of(':machine’s daemon is too old to run an app as several copies. It updates itself, or run “sudo athelnosd update” on the server.', ['machine' => $machine->name]);
         }
 
         return self::unsafeReason($machine, $app, $spec);
@@ -768,7 +768,7 @@ final class AppScaling
                 $fail(__('Copies on other machines share a project’s private network. Add :app to a project first.', ['app' => $app]), 'nodes');
             }
             if (! DaemonJobQueue::canRunElsewhere($machine)) {
-                $fail(__(':machine’s daemon is too old to share :app’s requests with other machines. It updates itself, or run “sudo serverosd update” on the server.', ['machine' => $machine->name, 'app' => $app]), 'nodes');
+                $fail(__(':machine’s daemon is too old to share :app’s requests with other machines. It updates itself, or run “sudo athelnosd update” on the server.', ['machine' => $machine->name, 'app' => $app]), 'nodes');
             }
             foreach ($nodes as $id) {
                 $node = $usable->get($id);
@@ -781,7 +781,7 @@ final class AppScaling
                     default => null,
                 };
                 if (! DaemonJobQueue::canRunElsewhere($node)) {
-                    $fail(__(':machine’s daemon is too old to run copies for another machine. It updates itself, or run “sudo serverosd update” on the server.', ['machine' => $node->name]), 'nodes');
+                    $fail(__(':machine’s daemon is too old to run copies for another machine. It updates itself, or run “sudo athelnosd update” on the server.', ['machine' => $node->name]), 'nodes');
                 }
             }
         }

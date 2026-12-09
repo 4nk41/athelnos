@@ -38,7 +38,7 @@ function imageApp(array $domains = ['acme.io'], string $image = 'ghcr.io/acme/we
         'last_seen_at' => now(),
         'daemon_version' => 'v0.2.0',
         'inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
-            ['key' => 'docker:'.substr($commit, 0, 12), 'name' => 'serveros-web-'.substr($commit, 0, 12), 'kind' => 'container', 'manager' => 'docker',
+            ['key' => 'docker:'.substr($commit, 0, 12), 'name' => 'athelnos-web-'.substr($commit, 0, 12), 'kind' => 'container', 'manager' => 'docker',
                 'status' => 'running', 'ports' => [8080], 'confidence' => 90, 'details' => ['managed' => 'true', 'image' => 'ghcr.io/acme/web:1.4']],
         ]],
     ])->save();

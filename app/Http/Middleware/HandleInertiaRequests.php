@@ -78,8 +78,8 @@ class HandleInertiaRequests extends Middleware
             'appUrl' => rtrim((string) config('app.url'), '/'),
             'dashboardUrl' => Dashboard::root(),
             'siteOrigin' => $this->siteOrigin($request),
-            'openSource' => (bool) config('serveros.open_source'),
-            'statusUrl' => filled(config('serveros.status_page')) ? 'https://status.'.config('app.domain') : null,
+            'openSource' => (bool) config('athelnos.open_source'),
+            'statusUrl' => filled(config('athelnos.status_page')) ? 'https://status.'.config('app.domain') : null,
             'brand' => Brand::shared(),
             'docsUrl' => DocsUrl::home(),
             'feedbackUrl' => Router::has('feedback.index') ? rtrim(route('feedback.index'), '/') : null,
@@ -147,7 +147,7 @@ class HandleInertiaRequests extends Middleware
             'githubApp' => GitHubApp::enabled(),
             'githubAppSetup' => fn () => $request->routeIs('workspace.*') && ($workspace = $request->route('workspace')) instanceof Workspace
                 && GitHubAppSetupController::canManage($request->user(), $workspace),
-            'agentsPreview' => (bool) config('serveros.agents'),
+            'agentsPreview' => (bool) config('athelnos.agents'),
             'panelVersion' => fn () => $request->user() === null ? null : InstallPing::version(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'staff' => fn () => [

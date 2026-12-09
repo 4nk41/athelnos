@@ -361,7 +361,7 @@ class WorkspaceSsoController extends Controller
         };
         abort_if(blank($pem), 404);
 
-        $file = 'serveros-sso-'.$workspace->slug.'-'.match ($use) {
+        $file = 'athelnos-sso-'.$workspace->slug.'-'.match ($use) {
             'next' => 'encryption-next',
             'signing' => 'signing',
             default => 'encryption',

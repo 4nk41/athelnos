@@ -9,7 +9,7 @@ final class MailSetup
 {
     public const KEYS = ['MAIL_MAILER', 'MAIL_SCHEME', 'MAIL_HOST', 'MAIL_PORT', 'MAIL_USERNAME', 'MAIL_PASSWORD', 'MAIL_FROM_ADDRESS', 'MAIL_FROM_NAME'];
 
-    private const MAILER = 'serveros_install';
+    private const MAILER = 'athelnos_install';
 
     /** @param  array{host: string, port: int, username: string|null, password: string|null, from_address: string, from_name: string|null}  $settings */
     public function test(array $settings, string $to): ?string
@@ -28,10 +28,10 @@ final class MailSetup
 
         try {
             Mail::mailer(self::MAILER)->raw(
-                "This is a test from your new ServerOS panel. Email works, so invitations, alerts and password resets will arrive.\n\n".config('app.url'),
+                "This is a test from your new AthelnOS panel. Email works, so invitations, alerts and password resets will arrive.\n\n".config('app.url'),
                 fn ($message) => $message->to($to)
-                    ->from($settings['from_address'], $settings['from_name'] ?: 'ServerOS')
-                    ->subject('ServerOS can send email'),
+                    ->from($settings['from_address'], $settings['from_name'] ?: 'AthelnOS')
+                    ->subject('AthelnOS can send email'),
             );
 
             return null;
@@ -56,7 +56,7 @@ final class MailSetup
             'MAIL_USERNAME' => (string) $settings['username'],
             'MAIL_PASSWORD' => (string) $settings['password'],
             'MAIL_FROM_ADDRESS' => $settings['from_address'],
-            'MAIL_FROM_NAME' => (string) ($settings['from_name'] ?: 'ServerOS'),
+            'MAIL_FROM_NAME' => (string) ($settings['from_name'] ?: 'AthelnOS'),
         ];
     }
 

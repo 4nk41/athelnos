@@ -17,7 +17,7 @@ beforeEach(function () {
     Http::fake(['127.0.0.1:8090/*' => Http::response(['ok' => true])]);
 
     // Enrolling signs the daemon's certificate, so each test gets its own CA.
-    $this->caDir = sys_get_temp_dir().'/serveros-ca-test-'.bin2hex(random_bytes(5));
+    $this->caDir = sys_get_temp_dir().'/athelnos-ca-test-'.bin2hex(random_bytes(5));
     config()->set('daemon.ca_cert', $this->caDir.'/ca.crt');
     config()->set('daemon.ca_key', $this->caDir.'/ca.key');
     Artisan::call('daemon:ca', ['action' => 'init']);
@@ -63,12 +63,12 @@ test('a package’s machine joins without using the allowance, and doesn’t cou
     $join = app(CreateJoinCommand::class);
 
     expect($join->create($workspace, $workspace->owner))->toBeNull();
-    $joined = $join->create($workspace, $workspace->owner, hostedBy: 'serveros-agents');
-    expect($joined)->not->toBeNull()->and($joined['enrolment']->hosted_by)->toBe('serveros-agents');
+    $joined = $join->create($workspace, $workspace->owner, hostedBy: 'athelnos-agents');
+    expect($joined)->not->toBeNull()->and($joined['enrolment']->hosted_by)->toBe('athelnos-agents');
 
     $this->postJson('/api/daemon/enrol', hostedEnrol($joined['token']))->assertCreated();
 
-    $machine = Machine::query()->where('hosted_by', 'serveros-agents')->sole();
+    $machine = Machine::query()->where('hosted_by', 'athelnos-agents')->sole();
     expect($machine->workspace_id)->toBe($workspace->id)
         ->and($workspace->countedMachines()->count())->toBe((int) $workspace->machineLimit())
         ->and($workspace->billingSummary()['machineCount'])->toBe((int) $workspace->machineLimit())
@@ -77,23 +77,23 @@ test('a package’s machine joins without using the allowance, and doesn’t cou
 
 test('a package’s machine can join again as the same record, with a fresh server behind it', function () {
     $workspace = hostedFullWorkspace();
-    $machine = new Machine(['name' => 'ServerOS agents', 'ip_address' => '0.0.0.0', 'provider' => 'Latitude.sh', 'environment' => 'production', 'services_count' => 0]);
+    $machine = new Machine(['name' => 'AthelnOS agents', 'ip_address' => '0.0.0.0', 'provider' => 'Latitude.sh', 'environment' => 'production', 'services_count' => 0]);
     $machine->workspace()->associate($workspace);
-    $machine->hosted_by = 'serveros-agents';
+    $machine->hosted_by = 'athelnos-agents';
     $machine->save();
     $join = app(CreateJoinCommand::class);
 
-    $first = $join->create($workspace, $workspace->owner, hostedBy: 'serveros-agents', machine: $machine);
+    $first = $join->create($workspace, $workspace->owner, hostedBy: 'athelnos-agents', machine: $machine);
     $this->postJson('/api/daemon/enrol', hostedEnrol($first['token'], 'sos-agents-a'))->assertCreated();
     $uid = $machine->refresh()->uid;
     $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:old']]], 'disconnected_at' => now()])->save();
 
-    $second = $join->create($workspace, $workspace->owner, hostedBy: 'serveros-agents', machine: $machine);
+    $second = $join->create($workspace, $workspace->owner, hostedBy: 'athelnos-agents', machine: $machine);
     $this->postJson('/api/daemon/enrol', hostedEnrol($second['token'], 'sos-agents-b'))->assertCreated();
 
     $machine->refresh();
-    expect(Machine::query()->where('hosted_by', 'serveros-agents')->count())->toBe(1)
-        ->and($machine->name)->toBe('ServerOS agents')
+    expect(Machine::query()->where('hosted_by', 'athelnos-agents')->count())->toBe(1)
+        ->and($machine->name)->toBe('AthelnOS agents')
         ->and($machine->uid)->not->toBe($uid)
         ->and($machine->inventory)->toBeNull()
         ->and($machine->disconnected_at)->toBeNull()
@@ -104,6 +104,6 @@ test('only a package’s own machine can be joined as again', function () {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $own = Machine::factory()->for($workspace)->create();
 
-    expect(fn () => app(CreateJoinCommand::class)->create($workspace, $workspace->owner, hostedBy: 'serveros-agents', machine: $own))
+    expect(fn () => app(CreateJoinCommand::class)->create($workspace, $workspace->owner, hostedBy: 'athelnos-agents', machine: $own))
         ->toThrow(RuntimeException::class);
 });

@@ -33,7 +33,7 @@ test('it initializes and answers pings without a session', function () {
     mcpRequest($workspace, $key, 'initialize', ['protocolVersion' => '2025-06-18', 'capabilities' => [], 'clientInfo' => ['name' => 'test', 'version' => '1']])
         ->assertOk()
         ->assertJsonPath('result.protocolVersion', '2025-06-18')
-        ->assertJsonPath('result.serverInfo.name', 'serveros')
+        ->assertJsonPath('result.serverInfo.name', 'athelnos')
         ->assertJsonPath('result.capabilities.tools.listChanged', false)
         ->assertJson(fn ($json) => $json->where('result.instructions', fn ($text) => str_contains($text, 'EXPERIMENTAL'))->etc());
 

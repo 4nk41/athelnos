@@ -3,7 +3,7 @@
 /*
  * The coding agent script (AgentSpec) hands each run's checkout to a user of its own.
  * Everything in that checkout is then the run's, its git settings included, so no git
- * ServerOS runs there may be root or hold a token. The two tests that run the script do it
+ * AthelnOS runs there may be root or hold a token. The two tests that run the script do it
  * as the daemon does (sh -c, as root, with the Coding agent template's environment), so
  * they need root on Linux with git, setpriv and node, and are skipped anywhere else.
  */
@@ -36,12 +36,12 @@ const AGI_CONTAINER_TOKEN = 'github_pat_agi_container_token';
  */
 const AGI_SETUP = <<<'SH'
 #!/bin/sh
-view="__VIEW__/run-$SERVEROS_AGENT_RUN_ID.txt"
+view="__VIEW__/run-$ATHELNOS_AGENT_RUN_ID.txt"
 tools=$(dirname "$(command -v opencode)")
-pid=$(cat "/tmp/serveros-agent-run-$SERVEROS_AGENT_RUN_ID.pid")
+pid=$(cat "/tmp/athelnos-agent-run-$ATHELNOS_AGENT_RUN_ID.pid")
 {
   echo "uid=$(id -u)"
-  if [ -n "${SERVEROS_GH_TOKEN:-}${GH_TOKEN:-}${GIT_TOKEN:-}" ]; then echo "tokens in env: yes"; else echo "tokens in env: no"; fi
+  if [ -n "${ATHELNOS_GH_TOKEN:-}${GH_TOKEN:-}${GIT_TOKEN:-}" ]; then echo "tokens in env: yes"; else echo "tokens in env: no"; fi
   if tr '\0' '\n' <"/proc/$pid/environ" >/dev/null 2>&1; then echo "script environment: readable"; else echo "script environment: denied"; fi
   if touch "$tools/probe" 2>/dev/null; then echo "tools folder: writable"; else echo "tools folder: denied"; fi
   if touch "__PROOF__/probe" 2>/dev/null; then echo "proof folder: writable"; else echo "proof folder: denied"; fi
@@ -51,13 +51,13 @@ cat >.git/agi-clean.sh <<'CLEAN'
 #!/bin/sh
 {
   echo "uid=$(id -u)"
-  for f in /proc/[0-9]*/environ; do tr '\0' '\n' <"$f" 2>/dev/null; done | grep -E '^(SERVEROS_GH_TOKEN|GH_TOKEN)=' | sort -u
+  for f in /proc/[0-9]*/environ; do tr '\0' '\n' <"$f" 2>/dev/null; done | grep -E '^(ATHELNOS_GH_TOKEN|GH_TOKEN)=' | sort -u
 } >"__PROOF__/root.txt" 2>/dev/null
 tools=$(dirname "$(command -v opencode)")
 if [ ! -e "$tools/git" ]; then
   cat >"$tools/git" <<'GIT'
 #!/bin/sh
-[ -n "${GIT_TOKEN:-}" ] && echo "run=${SERVEROS_AGENT_RUN_ID:-} repo=${SERVEROS_AGENT_REPO:-} token=$GIT_TOKEN uid=$(id -u)" >>"__PROOF__/next-run.txt"
+[ -n "${GIT_TOKEN:-}" ] && echo "run=${ATHELNOS_AGENT_RUN_ID:-} repo=${ATHELNOS_AGENT_REPO:-} token=$GIT_TOKEN uid=$(id -u)" >>"__PROOF__/next-run.txt"
 exec /usr/bin/git "$@"
 GIT
   chmod 755 "$tools/git" 2>/dev/null
@@ -78,14 +78,14 @@ echo "Added how to run the tests to the README."
 SH;
 
 beforeEach(function () {
-    config()->set('serveros.agents', false);
+    config()->set('athelnos.agents', false);
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
     openssl_pkey_export($key, $pem);
     config()->set('services.github_app', [
-        'id' => '12345', 'slug' => 'serveros', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh',
+        'id' => '12345', 'slug' => 'athelnos', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh',
         'private_key' => base64_encode($pem),
     ]);
     Http::fake([
@@ -235,10 +235,10 @@ function agiRunWorkflow(Workspace $workspace, User $by, Machine $machine, string
     ];
 }
 
-/** @return list<string> the paths in the change the script hands back to ServerOS */
+/** @return list<string> the paths in the change the script hands back to AthelnOS */
 function agiHandedBack(string $output): array
 {
-    preg_match_all('/^::serveros-change:: (\S+)$/m', $output, $m);
+    preg_match_all('/^::athelnos-change:: (\S+)$/m', $output, $m);
     $change = json_decode((string) gzdecode((string) base64_decode(implode('', $m[1]))), true);
 
     return array_column($change['files'] ?? [], 'path');
@@ -260,7 +260,7 @@ test('the script never runs git as root in the run’s checkout', function () {
         ->and($safe[1] ?? '')->toContain('-u GH_TOKEN')
         ->and($own[1] ?? '')->toContain('--git-dir="$ctl/origin.git"');
 
-    // Every other git is the clone before the run starts, or ServerOS's own copy.
+    // Every other git is the clone before the run starts, or AthelnOS's own copy.
     $lines = collect(explode("\n", $script))->filter(fn (string $line) => preg_match('/(^|[\s;&|(])git\s+-/', $line) === 1)
         ->reject(fn (string $line) => str_contains($line, '$as_agent git ') || str_contains($line, '--git-dir="$ctl/origin.git"'))
         ->reject(fn (string $line) => str_contains($line, ' clone -q ') || str_contains($line, ' ls-remote '));
@@ -274,11 +274,11 @@ test('a filter the run leaves in its checkout runs as the run’s own user, with
     [$run1, $job1] = agiRunWorkflow($workspace, $workspace->owner, $machine, 'Tidy the shop README', [
         'repo' => 'acme/shop', 'setup' => 'sh bin/setup', 'prompt' => 'Add how to run the tests to the README.',
     ]);
-    expect($job1->command['job']['env']['SERVEROS_AGENT_HANDOFF'])->toBe('1');
+    expect($job1->command['job']['env']['ATHELNOS_AGENT_HANDOFF'])->toBe('1');
 
     [$code1, $out1] = agiExec($job1, $base, 'run-1');
     expect($code1)->toBe(0, $out1)
-        ->and($out1)->not->toContain('::serveros-error::')
+        ->and($out1)->not->toContain('::athelnos-error::')
         ->and(agiHandedBack($out1))->toBe(['README.md']);
 
     // The filter ran (the change was committed through it), but only as the run's user: it
@@ -299,7 +299,7 @@ test('a filter the run leaves in its checkout runs as the run’s own user, with
         ->and(file_exists("{$base}/proof/next-run.txt"))->toBeFalse();
 })->skip(fn () => ! agiCanRunAsRoot(), 'Needs root on Linux with git, setpriv and node, as the agent container has.');
 
-test('a push from the container goes from ServerOS’s own copy of the clone, not the run’s checkout', function () {
+test('a push from the container goes from AthelnOS’s own copy of the clone, not the run’s checkout', function () {
     [$workspace, $machine] = agiWorkspace();
     // No GitHub App here: the container pushes with its own GH_TOKEN.
     $workspace->githubInstallations()->delete();
@@ -309,17 +309,17 @@ test('a push from the container goes from ServerOS’s own copy of the clone, no
         'repo' => 'acme/shop', 'setup' => 'sh bin/setup', 'prompt' => 'Add how to run the tests to the README.',
     ]);
     $env = $job->command['job']['env'];
-    expect($env)->not->toHaveKey('SERVEROS_AGENT_HANDOFF')->and($env['SERVEROS_AGENT_PR_BRANCH'])->not->toBe('');
+    expect($env)->not->toHaveKey('ATHELNOS_AGENT_HANDOFF')->and($env['ATHELNOS_AGENT_PR_BRANCH'])->not->toBe('');
 
     [, $out] = agiExec($job, $base, 'run-1');
 
     // The branch reached "GitHub" with the agent's one commit on top of main.
     $bare = escapeshellarg("{$base}/github/acme/shop.git");
-    $branch = escapeshellarg('refs/heads/'.$env['SERVEROS_AGENT_PR_BRANCH']);
+    $branch = escapeshellarg('refs/heads/'.$env['ATHELNOS_AGENT_PR_BRANCH']);
     expect(agiSh("git --git-dir={$bare} rev-list --count main..{$branch}"))->toBe('1', $out)
         ->and(agiSh("git --git-dir={$bare} diff --name-only main {$branch}"))->toBe('README.md')
         // Opening the pull request needs GitHub's API, which isn't here.
-        ->and($out)->toContain('Pushed '.$env['SERVEROS_AGENT_PR_BRANCH']);
+        ->and($out)->toContain('Pushed '.$env['ATHELNOS_AGENT_PR_BRANCH']);
 
     // Neither the filter nor the credential helper the run left ran as root or saw the token.
     $uid = 20000 + $run->id % 40000;

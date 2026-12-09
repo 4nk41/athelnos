@@ -20,7 +20,7 @@ use RobRichards\XMLSecLibs\XMLSecurityKey;
 require_once __DIR__.'/../../SsoHelpers.php';
 
 beforeEach(function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     ssoFakeOidc();
 });
 
@@ -138,12 +138,12 @@ test('logging out of an OIDC session goes to the provider’s end_session_endpoi
     expect($location)->toStartWith(SSO_ISSUER.'/logout?');
     parse_str((string) parse_url($location, PHP_URL_QUERY), $params);
     expect($params['id_token_hint'])->toBe($idToken)
-        ->and($params['client_id'])->toBe('serveros-client')
+        ->and($params['client_id'])->toBe('athelnos-client')
         ->and($params['post_logout_redirect_uri'])->toBe(ssoRoot('/login'));
     $this->assertGuest();
 });
 
-test('with nowhere to log out at the IdP, it’s just ServerOS', function () {
+test('with nowhere to log out at the IdP, it’s just AthelnOS', function () {
     $workspace = ssoWorkspace('saml');
     $connection = ssoConnection($workspace);
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
@@ -297,7 +297,7 @@ function ssoLogoutToken(array $claims = [], string $kid = 'key-1', array $header
 {
     $claims += [
         'iss' => SSO_ISSUER,
-        'aud' => 'serveros-client',
+        'aud' => 'athelnos-client',
         'iat' => now()->getTimestamp(),
         'jti' => Str::random(20),
         'sid' => 'kc-session-1',
@@ -360,7 +360,7 @@ test('logout tokens that don’t check out get a 400 and end nothing', function 
     'too old' => [fn () => ssoLogoutToken(['iat' => now()->subHour()->getTimestamp()])],
     'no jti' => [fn () => ssoLogoutToken(['jti' => null])],
     'not a JWT' => [fn () => 'nope'],
-    'alg none' => [fn () => rtrim(strtr(base64_encode('{"alg":"none"}'), '+/', '-_'), '=').'.'.rtrim(strtr(base64_encode(json_encode(['iss' => SSO_ISSUER, 'aud' => 'serveros-client'])), '+/', '-_'), '=').'.'],
+    'alg none' => [fn () => rtrim(strtr(base64_encode('{"alg":"none"}'), '+/', '-_'), '=').'.'.rtrim(strtr(base64_encode(json_encode(['iss' => SSO_ISSUER, 'aud' => 'athelnos-client'])), '+/', '-_'), '=').'.'],
 ]);
 
 test('the same logout token works once', function () {

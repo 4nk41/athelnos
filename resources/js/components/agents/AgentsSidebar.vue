@@ -32,7 +32,7 @@ import type { AiBrand } from '@/lib/aiBrands';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import agentsRoutes from '@/routes/workspace/agents';
 
-// The Agents side of ServerOS: its own sidebar, like a chat app's. A new
+// The Agents side of AthelnOS: its own sidebar, like a chat app's. A new
 // task, then every task by when it last moved, then what agents run on.
 const {
     collapsed = false,
@@ -160,7 +160,7 @@ const iconButton = `flex size-7 shrink-0 cursor-pointer items-center justify-cen
             <div class="flex h-8 shrink-0 items-center gap-0.5 pr-0.5 pl-3">
                 <span class="mr-auto flex min-w-0 items-center gap-2">
                     <img
-                        src="/images/landing/serveros-logo.svg"
+                        src="/images/landing/athelnos-logo.svg"
                         alt=""
                         class="size-[18px] shrink-0 object-contain invert dark:invert-0"
                     />

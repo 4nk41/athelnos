@@ -26,7 +26,7 @@ final class FakeTailscale
     public string $dns = 'tail1234.ts.net';
 
     /** @var list<string> tags the tailnet's access controls let keys have */
-    public array $allowedTags = ['tag:serveros', 'tag:web'];
+    public array $allowedTags = ['tag:athelnos', 'tag:web'];
 
     /** @var array<string, array<string, mixed>> by nodeId */
     public array $devices = [];

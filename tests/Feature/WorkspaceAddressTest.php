@@ -146,14 +146,14 @@ test('other subdomains of ours are left alone', function () {
     }
 });
 
-test('the dashboard host is cloud on ServerOS Cloud, the domain itself when self-hosted, or what DASHBOARD_DOMAIN says', function () {
-    config(['serveros.edition' => 'self-hosted', 'serveros.dashboard_domain' => null]);
+test('the dashboard host is cloud on AthelnOS Cloud, the domain itself when self-hosted, or what DASHBOARD_DOMAIN says', function () {
+    config(['athelnos.edition' => 'self-hosted', 'athelnos.dashboard_domain' => null]);
     expect(Dashboard::host())->toBe(config('app.domain'));
 
-    config(['serveros.edition' => 'cloud']);
+    config(['athelnos.edition' => 'cloud']);
     expect(Dashboard::host())->toBe('cloud.'.config('app.domain'));
 
-    config(['serveros.dashboard_domain' => ' Panel.Example.com ']);
+    config(['athelnos.dashboard_domain' => ' Panel.Example.com ']);
     expect(Dashboard::host())->toBe('panel.example.com');
 });
 
@@ -197,7 +197,7 @@ test('a pasted bare workspace link opens in the workspace this browser used last
 });
 
 test('a self-hosted panel opens workspaces at a path on its own domain, so it needs no wildcard DNS', function () {
-    config(['serveros.edition' => 'self-hosted', 'serveros.dashboard_domain' => null]);
+    config(['athelnos.edition' => 'self-hosted', 'athelnos.dashboard_domain' => null]);
     $router = app('router');
     $router->setRoutes(new RouteCollection);
     Route::middleware('web')->group(base_path('routes/web.php'));

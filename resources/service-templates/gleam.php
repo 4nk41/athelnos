@@ -11,10 +11,10 @@ return [
     'port_editable' => true,
     'health' => '/',
     'notes' => 'Read the PORT environment variable and bind 0.0.0.0, for example mist.bind("0.0.0.0") with Wisp or Mist.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM ghcr.io/gleam-lang/gleam:v1.19.2-erlang-alpine AS build
 WORKDIR /build
 COPY . .

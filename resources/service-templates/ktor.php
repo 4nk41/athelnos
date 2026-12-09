@@ -11,10 +11,10 @@ return [
     'port_editable' => true,
     'health' => '/',
     'notes' => 'Uses the Ktor Gradle plugin\'s buildFatJar task. Projects from the Ktor generator read PORT already; with embeddedServer, read it yourself and bind 0.0.0.0.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /src
 COPY . .

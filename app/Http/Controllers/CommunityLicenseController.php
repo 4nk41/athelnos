@@ -17,7 +17,7 @@ class CommunityLicenseController extends Controller
             'workspace' => $workspace->toPageProps(),
             'paidFeatures' => CommunityLicense::paidFeatures(),
             'image' => CommunityLicense::OFFICIAL_IMAGE.':latest',
-            'docker' => (bool) config('serveros.install.docker'),
+            'docker' => (bool) config('athelnos.install.docker'),
         ]);
     }
 }

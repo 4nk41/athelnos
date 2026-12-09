@@ -11,10 +11,10 @@ class DaemonInstallScriptController extends Controller
         $script = (string) file_get_contents((string) (config('daemon.install_script') ?: resource_path('daemon/install.sh')));
 
         return response(strtr($script, [
-            '__SERVEROS_INSTALL_URL__' => self::safe(config('daemon.install_url')),
-            '__SERVEROS_PANEL_URL__' => self::safe(config('daemon.panel_url')),
-            '__SERVEROS_RELEASES_URL__' => self::safe(config('daemon.releases_url')),
-            '__SERVEROS_RELEASE_PUBKEY__' => self::key(config('daemon.release_pubkey')),
+            '__ATHELNOS_INSTALL_URL__' => self::safe(config('daemon.install_url')),
+            '__ATHELNOS_PANEL_URL__' => self::safe(config('daemon.panel_url')),
+            '__ATHELNOS_RELEASES_URL__' => self::safe(config('daemon.releases_url')),
+            '__ATHELNOS_RELEASE_PUBKEY__' => self::key(config('daemon.release_pubkey')),
         ]), 200, [
             'Content-Type' => 'text/plain; charset=UTF-8',
             'Cache-Control' => 'public, max-age=300',

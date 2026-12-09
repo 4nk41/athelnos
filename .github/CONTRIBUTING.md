@@ -1,4 +1,4 @@
-# Contributing to the ServerOS panel
+# Contributing to the AthelnOS panel
 
 Thanks for wanting to help. This page explains how changes get into the panel, so your time isn't wasted.
 
@@ -10,9 +10,9 @@ Thanks for wanting to help. This page explains how changes get into the panel, s
 
 Some features belong in our paid editions, which aren't in this repo (see [LICENSING.md](LICENSING.md)). If we think that's where an idea fits, we'll say so in the issue.
 
-## The CLA
+## Contributions
 
-The first time you open a pull request, a bot asks you to sign our [Contributor License Agreement](CLA.md) by posting a comment. You only do this once. You keep the copyright in your work; the CLA lets us ship it in the open source panel and in our paid editions. We can't merge a pull request until everyone who made commits in it has signed.
+This is a private fork maintained for personal use. External pull requests are not accepted.
 
 ## Pull requests
 
@@ -27,7 +27,7 @@ The first time you open a pull request, a bot asks you to sign our [Contributor 
 ## How review works
 
 - Only maintainers merge. New pushes reset an approval.
-- **Trusted contributors** are people whose work we know well, listed in [TRUSTED](TRUSTED). A pull request from one of them, or approved by one of them, is labelled `ready to merge` once CI and the CLA pass, and a maintainer merges it without reading it line by line. Nobody approves their own pull request.
+- **Trusted contributors** are people whose work we know well, listed in [TRUSTED](TRUSTED). A pull request from one of them, or approved by one of them, is labelled `ready to merge` once CI passes, and a maintainer merges it without reading it line by line. Nobody approves their own pull request.
 - **Some paths always wait for a maintainer**, whoever wrote or approved the change: anything that runs on machines, decides who may do what, or changes the repository itself. They're listed in [MAINTAINER_PATHS](MAINTAINER_PATHS), and those pull requests are labelled `needs a maintainer`.
 - Everyone else's pull request needs an approval from a maintainer or a trusted contributor.
 - Conversations have to be resolved before merge.
@@ -50,12 +50,12 @@ cp .env.example .env
 php artisan key:generate
 ```
 
-Each workspace lives on its own subdomain, so point the panel at `serveros.localhost` (browsers send every `*.localhost` name to your computer) and share the login across subdomains. In `.env`:
+Each workspace lives on its own subdomain, so point the panel at `athelnos.localhost` (browsers send every `*.localhost` name to your computer) and share the login across subdomains. In `.env`:
 
 ```dotenv
-APP_URL=http://serveros.localhost:8000
-APP_DOMAIN=serveros.localhost
-SESSION_DOMAIN=.serveros.localhost
+APP_URL=http://athelnos.localhost:8000
+APP_DOMAIN=athelnos.localhost
+SESSION_DOMAIN=.athelnos.localhost
 ```
 
 The database is SQLite by default (`database/database.sqlite`). For PostgreSQL, set `DB_CONNECTION=pgsql` and `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`. Then:
@@ -66,9 +66,9 @@ php artisan storage:link
 composer dev
 ```
 
-`composer dev` runs the panel on port 8000, a queue worker, the logs and Vite together. Open http://serveros.localhost:8000/register, make an account and you land in your workspace. Mail goes to `storage/logs/laravel.log`, so look there for invitation and verification links.
+`composer dev` runs the panel on port 8000, a queue worker, the logs and Vite together. Open http://athelnos.localhost:8000/register, make an account and you land in your workspace. Mail goes to `storage/logs/laravel.log`, so look there for invitation and verification links.
 
-`composer setup` does the install, `.env`, key, migrations and a build in one go, if you'd rather. A fresh checkout is the self-hosted edition (`SERVEROS_EDITION=self-hosted`): every workspace is active, with no plan or trial. It's also the community edition, with no paid code, so Settings › License says how to switch to the official image instead of asking for a key.
+`composer setup` does the install, `.env`, key, migrations and a build in one go, if you'd rather. A fresh checkout is the self-hosted edition (`ATHELNOS_EDITION=self-hosted`): every workspace is active, with no plan or trial. It's also the community edition, with no paid code, so Settings › License says how to switch to the official image instead of asking for a key.
 
 On Linux, `docker/dev/README.md` runs all of this in Docker instead.
 

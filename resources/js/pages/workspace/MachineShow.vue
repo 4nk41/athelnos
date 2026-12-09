@@ -867,7 +867,7 @@ onBeforeUnmount(() => {
                     <p class="text-[13px]/5 text-fg-secondary">
                         {{
                             $t(
-                                'Dokploy runs on this machine. ServerOS can read its projects and preview what each one becomes here. Nothing on the machine changes yet.',
+                                'Dokploy runs on this machine. AthelnOS can read its projects and preview what each one becomes here. Nothing on the machine changes yet.',
                             )
                         }}
                     </p>
@@ -1003,7 +1003,7 @@ onBeforeUnmount(() => {
                     :max-read="files.maxRead"
                     :console-lock="consoleLock"
                     :available="canManage && deployEnabled && online"
-                    empty-hint="ServerOS can open the folders of services it deployed or adopted, and there aren’t any on this machine yet. Deploy or adopt a service to browse its files here."
+                    empty-hint="AthelnOS can open the folders of services it deployed or adopted, and there aren’t any on this machine yet. Deploy or adopt a service to browse its files here."
                 />
             </section>
         </div>

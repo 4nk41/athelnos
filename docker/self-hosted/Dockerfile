@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# The ServerOS panel, for running on your own server (self-hosted). One
+# The AthelnOS panel, for running on your own server (self-hosted). One
 # image runs every part: the web server (FrankenPHP, which is Caddy with
 # PHP built in, so HTTPS certificates come on their own), the queue
 # worker, the scheduler and the gateway the daemons connect to. Which one
@@ -9,11 +9,11 @@
 #
 # Built from the repository's root:
 #
-#   docker build -f docker/self-hosted/Dockerfile -t serveros/panel .
+#   docker build -f docker/self-hosted/Dockerfile -t athelnos/panel .
 #
 # From the public repository (serveroshq/panel) this is the community
 # edition: AGPL-3.0 only, no paid code. The official image
-# (ghcr.io/serveroshq/panel) is built by ServerOS from a checkout that
+# (ghcr.io/serveroshq/panel) is built by AthelnOS from a checkout that
 # also requires the commercial panel-ee package, which needs a Composer
 # auth JSON that can read it: --secret id=composer_auth,env=COMPOSER_AUTH.
 # The packages named in REMOVE_PACKAGES are left out (serveroshq/serveros.com,
@@ -27,7 +27,7 @@
 FROM composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 AS composer
 FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS node
 
-# The gateway (serveros-gateway) from the daemon's public repository, at
+# The gateway (athelnos-gateway) from the daemon's public repository, at
 # the release tag the panel is tested with, which must still be the commit
 # in DAEMON_COMMIT (a tag can be moved; bump both together).
 FROM rust:1-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS gateway
@@ -38,8 +38,8 @@ RUN git clone --depth 1 --branch "${DAEMON_REF}" https://github.com/serveroshq/d
 WORKDIR /src
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
-    cargo build --release --locked -p serveros-gateway \
-    && cp target/release/serveros-gateway /usr/local/bin/serveros-gateway
+    cargo build --release --locked -p athelnos-gateway \
+    && cp target/release/athelnos-gateway /usr/local/bin/athelnos-gateway
 
 # PHP with the extensions the panel uses.
 FROM dunglas/frankenphp:1-php8.4-bookworm@sha256:2721ad9a89b1e34da343f584c063b397012c8c48f0d5727cad657fe2cdf8763f AS php
@@ -100,12 +100,12 @@ RUN rm -rf .env public/build public/hot bootstrap/cache/*.php \
 
 # What runs.
 FROM php AS panel
-ARG SERVEROS_VERSION=dev
-COPY --from=gateway /usr/local/bin/serveros-gateway /usr/local/bin/serveros-gateway
+ARG ATHELNOS_VERSION=dev
+COPY --from=gateway /usr/local/bin/athelnos-gateway /usr/local/bin/athelnos-gateway
 COPY --from=build /app /app
 COPY docker/self-hosted/Caddyfile /etc/caddy/Caddyfile
-COPY docker/self-hosted/php.ini /usr/local/etc/php/conf.d/zz-serveros.ini
-COPY docker/self-hosted/entrypoint.sh /usr/local/bin/serveros-entrypoint
+COPY docker/self-hosted/php.ini /usr/local/etc/php/conf.d/zz-athelnos.ini
+COPY docker/self-hosted/entrypoint.sh /usr/local/bin/athelnos-entrypoint
 
 # Everything runs as one unprivileged user; the web server may still bind
 # ports 80 and 443. The app's .env points into storage (a volume), where
@@ -113,21 +113,21 @@ COPY docker/self-hosted/entrypoint.sh /usr/local/bin/serveros-entrypoint
 # own settings still come first.
 # public/storage (uploaded icons) is made here too: the app can't write to
 # public/, and a link made inside a container is gone after an update.
-RUN useradd --uid 1000 --user-group --home-dir /app --no-create-home serveros \
+RUN useradd --uid 1000 --user-group --home-dir /app --no-create-home athelnos \
     && setcap CAP_NET_BIND_SERVICE=+eip /usr/local/bin/frankenphp \
     && mkdir -p /app/storage/app/private /app/storage/app/public /app/storage/framework/cache \
         /app/storage/framework/sessions /app/storage/framework/views /app/storage/logs \
         /app/bootstrap/cache /data/caddy /config/caddy /gateway \
-    && chown -R serveros:serveros /app/storage /app/bootstrap/cache /data /config /gateway \
-    && chmod +x /usr/local/bin/serveros-entrypoint \
-    && echo "${SERVEROS_VERSION}" > /app/VERSION \
+    && chown -R athelnos:athelnos /app/storage /app/bootstrap/cache /data /config /gateway \
+    && chmod +x /usr/local/bin/athelnos-entrypoint \
+    && echo "${ATHELNOS_VERSION}" > /app/VERSION \
     && ln -s storage/app/private/settings.env /app/.env \
     && ln -s /app/storage/app/public /app/public/storage
 
-USER serveros
+USER athelnos
 WORKDIR /app
-ENV SERVEROS_EDITION=self-hosted \
-    SERVEROS_DOCKER=true \
+ENV ATHELNOS_EDITION=self-hosted \
+    ATHELNOS_DOCKER=true \
     APP_ENV=production \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \
@@ -138,5 +138,5 @@ EXPOSE 80 443 443/udp 8443
 # FrankenPHP's own check asks Caddy, which only the web container runs:
 # compose.yaml checks that one itself.
 HEALTHCHECK NONE
-ENTRYPOINT ["serveros-entrypoint"]
+ENTRYPOINT ["athelnos-entrypoint"]
 CMD ["web"]

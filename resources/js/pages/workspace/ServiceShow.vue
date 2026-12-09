@@ -1678,7 +1678,7 @@ onBeforeUnmount(() => {
                     <p class="text-[13px]/5 font-medium text-fg-primary">
                         {{
                             $t(
-                                'ServerOS found this service but doesn’t control it yet',
+                                'AthelnOS found this service but doesn’t control it yet',
                             )
                         }}
                     </p>
@@ -1710,10 +1710,10 @@ onBeforeUnmount(() => {
                                 {
                                     value: managed
                                         ? $t(
-                                              'ServerOS can recreate it without those files and keep its data.',
+                                              'AthelnOS can recreate it without those files and keep its data.',
                                           )
                                         : $t(
-                                              'Adopt it first, then ServerOS can repair it.',
+                                              'Adopt it first, then AthelnOS can repair it.',
                                           ),
                                 },
                             )
@@ -1929,10 +1929,10 @@ onBeforeUnmount(() => {
                 :empty-hint="
                     managed
                         ? $t(
-                              'ServerOS didn’t find a folder for this service when it adopted it, so there’s nowhere it may look.',
+                              'AthelnOS didn’t find a folder for this service when it adopted it, so there’s nowhere it may look.',
                           )
                         : $t(
-                              'ServerOS can open the files of services it deployed or adopted. Adopt this service to browse its files here.',
+                              'AthelnOS can open the files of services it deployed or adopted. Adopt this service to browse its files here.',
                           )
                 "
             />
@@ -1958,7 +1958,7 @@ onBeforeUnmount(() => {
                     inspect.available
                         ? null
                         : $t(
-                              'This machine’s daemon is too old to show container config. Update it with “sudo serverosd update” on the server.',
+                              'This machine’s daemon is too old to show container config. Update it with “sudo athelnosd update” on the server.',
                           )
                 "
                 :loading="busy === 'inspect'"
@@ -2253,7 +2253,7 @@ onBeforeUnmount(() => {
                 <DialogDescription>
                     {{
                         $t(
-                            'A name and icon to show in ServerOS, so it’s clear what this is. Nothing changes on the machine. It was found as',
+                            'A name and icon to show in AthelnOS, so it’s clear what this is. Nothing changes on the machine. It was found as',
                         )
                     }}
                     <span class="font-ui-mono text-fg-primary">{{
@@ -2441,7 +2441,7 @@ onBeforeUnmount(() => {
                 <DialogDescription>
                     {{
                         $t(
-                            'ServerOS recreates the container with the same name, image, settings, ports and data, without the Wings files, and starts it. It will also come back after a reboot. If it won’t start, the old one is put back.',
+                            'AthelnOS recreates the container with the same name, image, settings, ports and data, without the Wings files, and starts it. It will also come back after a reboot. If it won’t start, the old one is put back.',
                         )
                     }}
                 </DialogDescription>
@@ -2533,7 +2533,7 @@ onBeforeUnmount(() => {
                 <p v-if="!managed" class="text-[13px]/5 text-fg-muted">
                     {{
                         $t(
-                            'ServerOS doesn’t control it yet, so it adopts it first, then removes it.',
+                            'AthelnOS doesn’t control it yet, so it adopts it first, then removes it.',
                         )
                     }}
                 </p>
@@ -2555,7 +2555,7 @@ onBeforeUnmount(() => {
                     <TickBox v-model="removeDataSure" class="mt-0.5" />
                     <span>{{
                         $t(
-                            'ServerOS didn’t create this service. Delete its Docker volumes anyway.',
+                            'AthelnOS didn’t create this service. Delete its Docker volumes anyway.',
                         )
                     }}</span>
                 </label>

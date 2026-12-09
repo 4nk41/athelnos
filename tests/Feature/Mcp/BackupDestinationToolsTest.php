@@ -63,7 +63,7 @@ function destToolBucket(Workspace $workspace, string $name = 'R2'): BackupDestin
 {
     $destination = new BackupDestination(['name' => $name, 'type' => 's3', 'settings' => [
         'endpoint' => 'acc.r2.cloudflarestorage.com', 'region' => 'auto', 'bucket' => 'worlds',
-        'access_key' => DEST_ACCESS, 'secret_key' => DEST_SECRET, 'path_style' => true, 'prefix' => 'serveros',
+        'access_key' => DEST_ACCESS, 'secret_key' => DEST_SECRET, 'path_style' => true, 'prefix' => 'athelnos',
     ]]);
     $destination->workspace_id = $workspace->id;
     $destination->save();
@@ -85,7 +85,7 @@ function destToolS3Fields(array $overrides = []): array
 {
     return [
         'type' => 's3', 'name' => 'Worlds', 'endpoint' => 'https://s3.eu-west-2.amazonaws.com/', 'region' => 'eu-west-2',
-        'bucket' => 'my-worlds', 'access_key' => DEST_ACCESS, 'secret_key' => DEST_SECRET, 'prefix' => '/serveros/', ...$overrides,
+        'bucket' => 'my-worlds', 'access_key' => DEST_ACCESS, 'secret_key' => DEST_SECRET, 'prefix' => '/athelnos/', ...$overrides,
     ];
 }
 
@@ -119,17 +119,17 @@ test('add_backup_destination adds a bucket once a test upload works, and never s
 
     expect($result['error'])->toBeFalse()
         ->and($result['data']['destination'])->toMatchArray([
-            'name' => 'Worlds', 'type' => 's3', 'where' => 's3://my-worlds/serveros', 'status' => 'ready', 'accessKey' => '…7XYZ', 'machines' => [],
+            'name' => 'Worlds', 'type' => 's3', 'where' => 's3://my-worlds/athelnos', 'status' => 'ready', 'accessKey' => '…7XYZ', 'machines' => [],
         ])
         ->and($result['data']['note'])->toContain('A test upload went through');
     expectNoSecrets($result['text']);
 
     $destination = BackupDestination::query()->sole();
     expect($destination->workspace_id)->toBe($workspace->id)
-        ->and($destination->settings)->toMatchArray(['endpoint' => 's3.eu-west-2.amazonaws.com', 'prefix' => 'serveros', 'secret_key' => DEST_SECRET, 'path_style' => false])
+        ->and($destination->settings)->toMatchArray(['endpoint' => 's3.eu-west-2.amazonaws.com', 'prefix' => 'athelnos', 'secret_key' => DEST_SECRET, 'path_style' => false])
         ->and($destination->getRawOriginal('settings'))->not->toContain(DEST_SECRET);
     Http::assertSent(fn (StorageRequest $r) => $r->method() === 'PUT'
-        && $r->url() === 'https://my-worlds.s3.eu-west-2.amazonaws.com/serveros/.serveros-check'
+        && $r->url() === 'https://my-worlds.s3.eu-west-2.amazonaws.com/athelnos/.athelnos-check'
         && str_starts_with($r->header('Authorization')[0], 'AWS4-HMAC-SHA256 Credential='.DEST_ACCESS.'/'));
 
     $activity = Activity::query()->where('action', 'backup_destination.add')->sole();
@@ -207,7 +207,7 @@ test('check_backup_destination tries a test upload with the saved keys, and chan
         ->and($result['data']['destination'])->toMatchArray(['id' => $r2->id, 'accessKey' => '…7XYZ', 'status' => 'ready']);
     expectNoSecrets($result['text']);
     Http::assertSent(fn (StorageRequest $r) => $r->method() === 'PUT'
-        && $r->url() === 'https://acc.r2.cloudflarestorage.com/worlds/serveros/.serveros-check'
+        && $r->url() === 'https://acc.r2.cloudflarestorage.com/worlds/athelnos/.athelnos-check'
         && str_starts_with($r->header('Authorization')[0], 'AWS4-HMAC-SHA256 Credential='.DEST_ACCESS.'/'));
     expect($r2->fresh()->updated_at->equalTo($before))->toBeTrue()
         ->and(Activity::query()->count())->toBe(0);
@@ -286,7 +286,7 @@ test('remove_backup_destination needs the name typed back, and turns off the sch
     $result = mcpCall($workspace, $key, 'remove_backup_destination', ['destination' => 'R2', 'confirm' => 'R2']);
 
     expect($result['error'])->toBeFalse()
-        ->and($result['data']['removed'])->toBe(['id' => $r2->id, 'name' => 'R2', 'type' => 's3', 'where' => 's3://worlds/serveros'])
+        ->and($result['data']['removed'])->toBe(['id' => $r2->id, 'name' => 'R2', 'type' => 's3', 'where' => 's3://worlds/athelnos'])
         ->and($result['data']['machinesStopped'])->toBe(['game-box'])
         ->and(BackupDestination::query()->count())->toBe(0)
         ->and($machine->fresh()->only(['backup_destination_id', 'backup_schedule']))->toBe(['backup_destination_id' => null, 'backup_schedule' => 'off'])

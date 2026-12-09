@@ -78,13 +78,13 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: serveros
-          POSTGRES_PASSWORD: serveros
-          POSTGRES_DB: serveros
+          POSTGRES_USER: athelnos
+          POSTGRES_PASSWORD: athelnos
+          POSTGRES_DB: athelnos
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U serveros -d serveros"
+          --health-cmd "pg_isready -U athelnos -d athelnos"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -146,9 +146,9 @@ jobs:
           DB_CONNECTION: pgsql
           DB_HOST: 127.0.0.1
           DB_PORT: '5432'
-          DB_DATABASE: serveros
-          DB_USERNAME: serveros
-          DB_PASSWORD: serveros
+          DB_DATABASE: athelnos
+          DB_USERNAME: athelnos
+          DB_PASSWORD: athelnos
         run: php artisan migrate --force
 
       - name: Tests (Pest)

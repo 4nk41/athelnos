@@ -8,8 +8,8 @@ use App\Support\Licensing\SupportAsk;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
-    config()->set('serveros.coming_soon', false);
-    config()->set('serveros.edition', 'self-hosted');
+    config()->set('athelnos.coming_soon', false);
+    config()->set('athelnos.edition', 'self-hosted');
     app()->forgetInstance(Entitlements::class);
 });
 
@@ -41,15 +41,15 @@ test('nobody is asked on serveros.com, in a licensed workspace, or without a say
     $workspace->members()->attach($member, ['role' => 'viewer']);
     expect(SupportAsk::for($workspace, $member, 1))->toBeNull();
 
-    config()->set('serveros.support_ask.enabled', false);
+    config()->set('athelnos.support_ask.enabled', false);
     expect(SupportAsk::for($workspace, $workspace->owner, 1))->toBeNull();
-    config()->set('serveros.support_ask.enabled', true);
+    config()->set('athelnos.support_ask.enabled', true);
 
-    config()->set('serveros.edition', 'saas');
+    config()->set('athelnos.edition', 'saas');
     app()->forgetInstance(Entitlements::class);
     expect(SupportAsk::for($workspace, $workspace->owner, 1))->toBeNull();
 
-    config()->set('serveros.edition', 'self-hosted');
+    config()->set('athelnos.edition', 'self-hosted');
     $this->mock(Entitlements::class, fn ($mock) => $mock->shouldReceive('has')->andReturn(true));
     expect(SupportAsk::for($workspace, $workspace->owner, 1))->toBeNull();
 });

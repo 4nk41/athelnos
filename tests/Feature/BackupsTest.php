@@ -41,7 +41,7 @@ function backupWorkspace(?object $storage = null): array
 
     $workspace = Workspace::factory()->create();
     $machine = onlineMachine($workspace, 'game-box', [
-        ['key' => 'docker:mc', 'name' => 'serveros-mc-mc-1', 'kind' => 'game_server', 'ports' => [25565], 'details' => ['managed' => 'true']],
+        ['key' => 'docker:mc', 'name' => 'athelnos-mc-mc-1', 'kind' => 'game_server', 'ports' => [25565], 'details' => ['managed' => 'true']],
         ['key' => 'systemd:nginx.service', 'name' => 'nginx', 'kind' => 'web_server', 'ports' => [80], 'details' => []],
     ]);
 
@@ -67,7 +67,7 @@ function s3Destination(Workspace $workspace): BackupDestination
 {
     $destination = new BackupDestination(['name' => 'R2', 'type' => 's3', 'settings' => [
         'endpoint' => 'acc.r2.cloudflarestorage.com', 'region' => 'auto', 'bucket' => 'worlds',
-        'access_key' => 'AKIA1', 'secret_key' => 'shh-secret', 'path_style' => true, 'prefix' => 'serveros',
+        'access_key' => 'AKIA1', 'secret_key' => 'shh-secret', 'path_style' => true, 'prefix' => 'athelnos',
     ]]);
     $destination->workspace_id = $workspace->id;
     $destination->save();
@@ -99,17 +99,17 @@ test('an S3 bucket is checked with a test upload, and its keys are kept encrypte
     $this->actingAs($workspace->owner)->post($base.'/backup-destinations', [
         'type' => 's3', 'name' => 'Worlds', 'endpoint' => 'https://s3.eu-west-2.amazonaws.com/',
         'region' => 'eu-west-2', 'bucket' => 'my-worlds', 'access_key' => 'AKIA1', 'secret_key' => 'shh-secret',
-        'path_style' => false, 'prefix' => '/serveros/',
+        'path_style' => false, 'prefix' => '/athelnos/',
     ])->assertRedirect()->assertSessionHasNoErrors();
 
     $destination = BackupDestination::query()->sole();
     expect($destination->settings['endpoint'])->toBe('s3.eu-west-2.amazonaws.com')
-        ->and($destination->settings['prefix'])->toBe('serveros')
+        ->and($destination->settings['prefix'])->toBe('athelnos')
         ->and($destination->status)->toBe('ready')
         ->and($destination->getRawOriginal('settings'))->not->toContain('shh-secret');
 
     Http::assertSent(fn (GatewayRequest $r) => $r->method() === 'PUT'
-        && $r->url() === 'https://my-worlds.s3.eu-west-2.amazonaws.com/serveros/.serveros-check'
+        && $r->url() === 'https://my-worlds.s3.eu-west-2.amazonaws.com/athelnos/.athelnos-check'
         && str_starts_with($r->header('Authorization')[0], 'AWS4-HMAC-SHA256 Credential=AKIA1/'));
 });
 
@@ -123,9 +123,9 @@ test('an S3 endpoint that points into a private network is refused before anythi
     $add()->assertSessionHasErrors(['probe' => "Couldn't reach minio.internal.example:9000, or it points into a private network."]);
     Http::assertNotSent(fn (GatewayRequest $r) => $r->method() === 'PUT');
 
-    config()->set('serveros.edition', 'self-hosted');
+    config()->set('athelnos.edition', 'self-hosted');
     $add()->assertSessionHasNoErrors();
-    Http::assertSent(fn (GatewayRequest $r) => $r->method() === 'PUT' && $r->url() === 'https://minio.internal.example:9000/worlds/.serveros-check');
+    Http::assertSent(fn (GatewayRequest $r) => $r->method() === 'PUT' && $r->url() === 'https://minio.internal.example:9000/worlds/.athelnos-check');
     expect(BackupDestination::query()->count())->toBe(1);
 });
 
@@ -196,12 +196,12 @@ test('another machine is set up as a receiver and becomes ready with its host ke
     expect($job->machine_id)->toBe($receiver->id)
         ->and($job->command['job']['public_key'])->toBe($destination->public_key);
 
-    ingestJob($receiver, $job, ['state' => 'succeeded', 'result' => ['user' => 'serveros-backups', 'host_key' => 'ssh-ed25519 AAAAhost']]);
+    ingestJob($receiver, $job, ['state' => 'succeeded', 'result' => ['user' => 'athelnos-backups', 'host_key' => 'ssh-ed25519 AAAAhost']]);
 
     expect($destination->fresh()->status)->toBe('ready')
         ->and($destination->fresh()->host_key)->toBe('ssh-ed25519 AAAAhost')
         ->and($destination->fresh()->forDaemon())->toMatchArray([
-            'type' => 'sftp', 'host' => $receiver->ip_address, 'user' => 'serveros-backups', 'host_key' => 'ssh-ed25519 AAAAhost',
+            'type' => 'sftp', 'host' => $receiver->ip_address, 'user' => 'athelnos-backups', 'host_key' => 'ssh-ed25519 AAAAhost',
         ]);
 });
 
@@ -302,22 +302,22 @@ test('backing up sends each managed service with the destination, and results la
     expect($sent)->toHaveCount(1)
         ->and($sent[0]['command']['job'])->toMatchArray([
             'type' => 'backup_to', 'service' => 'docker:mc', 'reason' => 'manual',
-            'prefix' => "serveros/{$workspace->slug}/game-box",
+            'prefix' => "athelnos/{$workspace->slug}/game-box",
         ])
         ->and($sent[0]['command']['job']['destination'])->toMatchArray(['type' => 's3', 'bucket' => 'worlds', 'secret_key' => 'shh-secret']);
 
     $backup = Backup::query()->sole();
     $job = DaemonJob::query()->findOrFail($backup->daemon_job_id);
-    ingestJob($machine, $job, ['state' => 'succeeded', 'result' => ['bytes' => 123456, 'location' => 's3://worlds/serveros/x/1']]);
+    ingestJob($machine, $job, ['state' => 'succeeded', 'result' => ['bytes' => 123456, 'location' => 's3://worlds/athelnos/x/1']]);
 
-    expect($backup->fresh())->state->toBe('succeeded')->bytes->toBe(123456)->location->toBe('s3://worlds/serveros/x/1')
+    expect($backup->fresh())->state->toBe('succeeded')->bytes->toBe(123456)->location->toBe('s3://worlds/athelnos/x/1')
         ->and($machine->fresh()->last_backup_at)->not->toBeNull();
 
     $this->actingAs($workspace->owner)->get($base.'/backups')
         ->assertInertia(fn (Assert $page) => $page
             ->component('workspace/Backups')
             ->where('machines.0.services', 1)
-            ->where('destinations.0.where', 's3://worlds/serveros')
+            ->where('destinations.0.where', 's3://worlds/athelnos')
             ->missing('destinations.0.settings.secretKey')
             ->where('history.0.state', 'succeeded')
             ->etc());
@@ -330,7 +330,7 @@ test('a container with nothing outside it is skipped, not failed', function () {
 
     $backup = Backup::query()->sole();
     ingestJob($machine, DaemonJob::query()->findOrFail($backup->daemon_job_id), [
-        'state' => 'failed', 'error' => ['phase' => 'backup', 'message' => 'serveros-mc-mc-1 keeps no data outside its container'],
+        'state' => 'failed', 'error' => ['phase' => 'backup', 'message' => 'athelnos-mc-mc-1 keeps no data outside its container'],
     ]);
 
     expect($backup->fresh()->state)->toBe('skipped')
@@ -354,7 +354,7 @@ test('services the daemon says have nothing to copy aren’t backed up', functio
         ['key' => 'systemd:caddy.service', 'name' => 'caddy', 'kind' => 'proxy', 'details' => ['managed' => 'true', 'backup' => 'none']],
     ]);
     $only->forceFill(['backup_destination_id' => s3Destination($workspace)->id])->save();
-    expect(app(BackupRunner::class)->unavailable($only))->toBe('Nothing ServerOS manages on it has data to back up. Deploy or adopt an app or database first.');
+    expect(app(BackupRunner::class)->unavailable($only))->toBe('Nothing AthelnOS manages on it has data to back up. Deploy or adopt an app or database first.');
 });
 
 test('a service with no data the daemon can copy is skipped, not failed', function () {
@@ -364,7 +364,7 @@ test('a service with no data the daemon can copy is skipped, not failed', functi
 
     $backup = Backup::query()->sole();
     ingestJob($machine, DaemonJob::query()->findOrFail($backup->daemon_job_id), [
-        'state' => 'failed', 'error' => ['phase' => 'backup', 'message' => 'ServerOS does not know how to snapshot docker'],
+        'state' => 'failed', 'error' => ['phase' => 'backup', 'message' => 'AthelnOS does not know how to snapshot docker'],
     ]);
 
     expect($backup->fresh())->state->toBe('skipped')->error->toBeNull()
@@ -380,7 +380,7 @@ test('backing up needs a destination and something managed', function () {
     $bare = onlineMachine($workspace, 'empty');
     $bare->forceFill(['backup_destination_id' => s3Destination($workspace)->id])->save();
     $this->actingAs($workspace->owner)->postJson($base."/machines/{$bare->id}/backups/run")
-        ->assertConflict()->assertJson(['error' => 'Nothing on it is managed by ServerOS yet. Deploy or adopt a service first.']);
+        ->assertConflict()->assertJson(['error' => 'Nothing on it is managed by AthelnOS yet. Deploy or adopt a service first.']);
 
     $this->actingAs(User::factory()->create())->postJson($base."/machines/{$machine->id}/backups/run")->assertForbidden();
 });
@@ -427,7 +427,7 @@ test('S3 requests are signed the AWS way', function () {
 
 function finishedBackup(Machine $machine, string $snapshot, array $extra = []): Backup
 {
-    $backup = $machine->backups()->create(['service' => 'docker:mc', 'service_name' => 'serveros-mc-mc-1', 'trigger' => 'manual', 'state' => 'succeeded']);
+    $backup = $machine->backups()->create(['service' => 'docker:mc', 'service_name' => 'athelnos-mc-mc-1', 'trigger' => 'manual', 'state' => 'succeeded']);
     $backup->forceFill(['snapshot' => $snapshot, 'finished_at' => now(), ...$extra])->save();
 
     return $backup;
@@ -466,15 +466,15 @@ test('restoring needs the service name typed, then sends the snapshot to the mac
         ->assertUnprocessable()->assertJsonPath('errors.confirm.0', 'Type the service’s name to confirm.');
     expect(commandsSent())->toBe([]);
 
-    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'serveros-mc-mc-1'])
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])
         ->assertAccepted();
 
     expect(commandsSent()[0]['command']['job'])->toBe(['type' => 'restore', 'service' => 'docker:mc', 'snapshot' => '1760000000-manual'])
         ->and($backup->fresh()->restore_state)->toBe('queued')
-        ->and(Activity::query()->where('action', 'backup.restore')->sole()->subject)->toBe('serveros-mc-mc-1');
+        ->and(Activity::query()->where('action', 'backup.restore')->sole()->subject)->toBe('athelnos-mc-mc-1');
 
-    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'serveros-mc-mc-1'])
-        ->assertStatus(409)->assertJsonPath('error', 'serveros-mc-mc-1 is being restored now. Wait for it to finish.');
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])
+        ->assertStatus(409)->assertJsonPath('error', 'athelnos-mc-mc-1 is being restored now. Wait for it to finish.');
 });
 
 test('a container recreated since its backup is restored under its new key', function () {
@@ -482,7 +482,7 @@ test('a container recreated since its backup is restored under its new key', fun
     $backup = finishedBackup($machine, 'snap');
     $backup->forceFill(['service' => 'docker:gone'])->save();
 
-    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertAccepted();
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])->assertAccepted();
 
     expect(commandsSent()[0]['command']['job'])->toMatchArray(['service' => 'docker:mc', 'snapshot' => 'snap']);
 });
@@ -490,7 +490,7 @@ test('a container recreated since its backup is restored under its new key', fun
 test('a finished restore adds the snapshot taken before it, which undoes it', function () {
     [$workspace, $machine, $base] = backupWorkspace();
     $backup = finishedBackup($machine, '1760000000-manual');
-    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertAccepted();
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])->assertAccepted();
     $job = DaemonJob::query()->findOrFail($backup->fresh()->restore_job_id);
 
     ingestJob($machine, $job, ['state' => 'running']);
@@ -501,7 +501,7 @@ test('a finished restore adds the snapshot taken before it, which undoes it', fu
     expect($backup->fresh())->restore_state->toBe('succeeded')->restored_at->not->toBeNull()
         ->and($undo)->snapshot->toBe('1760009999-prerestore')->state->toBe('succeeded')->service->toBe('docker:mc');
 
-    $this->actingAs($workspace->owner)->postJson($base."/backups/{$undo->id}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertAccepted();
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$undo->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])->assertAccepted();
     expect(commandsSent()[1]['command']['job']['snapshot'])->toBe('1760009999-prerestore');
 });
 
@@ -512,11 +512,11 @@ test('only the backups still kept on the machine can be restored', function () {
         finishedBackup($machine, "new-{$i}");
     }
 
-    $this->actingAs($workspace->owner)->postJson($base."/backups/{$old->id}/restore", ['confirm' => 'serveros-mc-mc-1'])
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$old->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])
         ->assertStatus(409)->assertJsonPath('error', fn (string $e) => str_contains($e, 'no longer kept on game-box'));
 
-    $failed = $machine->backups()->create(['service' => 'docker:mc', 'service_name' => 'serveros-mc-mc-1', 'trigger' => 'manual', 'state' => 'failed']);
-    $this->actingAs($workspace->owner)->postJson($base."/backups/{$failed->id}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertStatus(409);
+    $failed = $machine->backups()->create(['service' => 'docker:mc', 'service_name' => 'athelnos-mc-mc-1', 'trigger' => 'manual', 'state' => 'failed']);
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$failed->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])->assertStatus(409);
 });
 
 test('while no daemon release can keep another number, the page doesn’t offer one and a request says it can’t be chosen yet', function () {
@@ -569,11 +569,11 @@ test('the oldest backup a machine keeps can’t be restored on a daemon whose pr
             ->where('history.6.cannotRestore', fn (string $why) => str_contains($why, 'oldest backup game-box keeps'))
             ->etc());
 
-    $this->actingAs($workspace->owner)->postJson($base."/backups/{$kept[0]->id}/restore", ['confirm' => 'serveros-mc-mc-1'])
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$kept[0]->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])
         ->assertStatus(409)->assertJsonPath('error', 'It’s the oldest backup game-box keeps of this service, and the snapshot taken just before a restore would remove it first. Restore a newer one.');
     expect(commandsSent())->toBe([]);
 
-    $this->actingAs($workspace->owner)->postJson($base."/backups/{$kept[1]->id}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertAccepted();
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$kept[1]->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])->assertAccepted();
     expect(commandsSent()[0]['command']['job'])->toMatchArray(['type' => 'restore', 'snapshot' => 'snap-2'])
         ->and(commandsSent()[0]['command']['job'])->not->toHaveKey('keep');
 
@@ -595,7 +595,7 @@ test('keeping more never offers backups the machine already removed, even after 
     $keep(14);
     expect($machine->fresh()->backup_kept_from)->toBe(['docker:mc' => $ids[3]])
         ->and($kept())->toBe(array_reverse(array_slice($ids, 3)));
-    $this->actingAs($workspace->owner)->postJson($base."/backups/{$ids[2]}/restore", ['confirm' => 'serveros-mc-mc-1'])
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$ids[2]}/restore", ['confirm' => 'athelnos-mc-mc-1'])
         ->assertStatus(409)->assertJsonPath('error', fn (string $e) => str_contains($e, 'no longer kept on game-box'));
 
     // New backups fill the higher number, up to 14.
@@ -625,7 +625,7 @@ test('a machine keeps fewer only once each service has backed up on a daemon tha
     $restorable = fn () => app(BackupRunner::class)->cannotRestore($good->fresh());
     expect($restorable())->toBeNull();
 
-    $why = 'Back up serveros-mc-mc-1 once more before game-box keeps fewer. Its daemon can’t tell failed uploads from before its update apart from good ones, so a lower number now could remove the only backup that worked.';
+    $why = 'Back up athelnos-mc-mc-1 once more before game-box keeps fewer. Its daemon can’t tell failed uploads from before its update apart from good ones, so a lower number now could remove the only backup that worked.';
     $keep = fn (int $n) => $this->actingAs($workspace->owner)->put($base."/machines/{$machine->id}/backups", ['destination_id' => $destination->id, 'schedule' => 'daily', 'keep' => $n]);
     $keep(3)->assertSessionHasErrors(['keep' => $why]);
     $this->actingAs($workspace->owner)->get($base.'/backups')
@@ -712,7 +712,7 @@ test('a restore queued before keeping more offers what its own prune left, and i
     $a = finishedBackup($machine, 'a');
     $b = finishedBackup($machine, 'b');
 
-    $this->actingAs($workspace->owner)->postJson($base."/backups/{$a->id}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertAccepted();
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$a->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])->assertAccepted();
     $job = DaemonJob::query()->findOrFail($a->fresh()->restore_job_id);
     expect($job->command['job']['keep'])->toBe(2);
     $this->actingAs($workspace->owner)->put($base."/machines/{$machine->id}/backups", ['schedule' => 'off', 'keep' => 14])->assertSessionHasNoErrors();
@@ -733,7 +733,7 @@ test('a restore on a daemon that wasn’t sent the number counts its snapshot at
     [$workspace, $machine, $base] = backupWorkspace();
     $kept = array_map(fn (int $i) => finishedBackup($machine, "snap-{$i}")->id, range(1, 7));
 
-    $this->actingAs($workspace->owner)->postJson($base."/backups/{$kept[1]}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertAccepted();
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$kept[1]}/restore", ['confirm' => 'athelnos-mc-mc-1'])->assertAccepted();
     $job = DaemonJob::query()->findOrFail(Backup::query()->findOrFail($kept[1])->restore_job_id);
     expect($job->command['job'])->not->toHaveKey('keep');
 
@@ -754,7 +754,7 @@ test('a failed upload on a daemon that wasn’t sent the number takes one of the
     $good = array_map(fn (int $i) => backedUp($workspace, $machine, $base, "good-{$i}")->id, range(1, 6));
     backedUp($workspace, $machine, $base, 'failed', 'failed');
     // One the panel couldn't even send to the machine never took a place.
-    $machine->backups()->create(['service' => 'docker:mc', 'service_name' => 'serveros-mc-mc-1', 'trigger' => 'manual', 'state' => 'failed']);
+    $machine->backups()->create(['service' => 'docker:mc', 'service_name' => 'athelnos-mc-mc-1', 'trigger' => 'manual', 'state' => 'failed']);
 
     // 7 places: the failed upload and the 6 good ones. The oldest of those
     // goes with the snapshot taken before a restore.
@@ -872,9 +872,9 @@ test('a daemon that can keeps the number chosen, which decides what can still be
     $old = finishedBackup($machine, 'old');
     $kept = array_map(fn (int $i) => finishedBackup($machine, "new-{$i}"), range(1, 3));
 
-    $this->actingAs($workspace->owner)->postJson($base."/backups/{$old->id}/restore", ['confirm' => 'serveros-mc-mc-1'])
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$old->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])
         ->assertStatus(409)->assertJsonPath('error', fn (string $e) => str_contains($e, 'which keeps the last 3 per service'));
-    $this->actingAs($workspace->owner)->postJson($base."/backups/{$kept[0]->id}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertAccepted();
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$kept[0]->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])->assertAccepted();
     expect(collect(commandsSent())->last()['command']['job'])->toMatchArray(['type' => 'restore', 'snapshot' => 'new-1', 'keep' => 3]);
 
     $this->actingAs($workspace->owner)->get($base.'/backups')
@@ -888,7 +888,7 @@ test('a failed restore’s pre-restore snapshot never counts, so retrying it sti
     $a = finishedBackup($machine, 'a');
     $b = finishedBackup($machine, 'b');
     $restoreA = function () use ($workspace, $base, $a) {
-        $this->actingAs($workspace->owner)->postJson($base."/backups/{$a->id}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertAccepted();
+        $this->actingAs($workspace->owner)->postJson($base."/backups/{$a->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])->assertAccepted();
 
         return DaemonJob::query()->findOrFail($a->fresh()->restore_job_id);
     };
@@ -917,7 +917,7 @@ test('a failed restore’s pre-restore snapshot never counts, so retrying it sti
 test('a restore the machine can’t find says why, in the activity too', function () {
     [$workspace, $machine, $base] = backupWorkspace();
     $backup = finishedBackup($machine, 'gone');
-    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertAccepted();
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])->assertAccepted();
 
     ingestJob($machine, DaemonJob::query()->findOrFail($backup->fresh()->restore_job_id), [
         'state' => 'failed', 'error' => ['phase' => 'restore', 'message' => 'snapshot gone not found'],
@@ -934,8 +934,8 @@ test('only people who manage machines can restore, and only in their workspace',
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
     $other = Workspace::factory()->create();
 
-    $this->actingAs($viewer)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertForbidden();
-    $this->actingAs($other->owner)->postJson($other->url()."/backups/{$backup->id}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertNotFound();
+    $this->actingAs($viewer)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])->assertForbidden();
+    $this->actingAs($other->owner)->postJson($other->url()."/backups/{$backup->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])->assertNotFound();
     expect(commandsSent())->toBe([]);
 });
 
@@ -947,10 +947,10 @@ test('AI apps restore with the name typed back, and see what can be restored', f
     $listed = mcpCall($workspace, $key, 'list_backups');
     expect($listed['data']['backups'][0])->toMatchArray(['canRestore' => true, 'cannotRestore' => null]);
 
-    expect(mcpCall($workspace, $key, 'restore_backup', ['backup' => $backup->id])['text'])->toContain('pass confirm set to “serveros-mc-mc-1”');
+    expect(mcpCall($workspace, $key, 'restore_backup', ['backup' => $backup->id])['text'])->toContain('pass confirm set to “athelnos-mc-mc-1”');
     expect(commandsSent())->toBe([]);
 
-    $result = mcpCall($workspace, $key, 'restore_backup', ['backup' => $backup->id, 'confirm' => 'serveros-mc-mc-1']);
+    $result = mcpCall($workspace, $key, 'restore_backup', ['backup' => $backup->id, 'confirm' => 'athelnos-mc-mc-1']);
     expect($result['error'])->toBeFalse()
         ->and(commandsSent()[0]['command']['job']['type'])->toBe('restore');
 });
@@ -959,12 +959,12 @@ test('the Backups page sums up coverage, the last day and what each destination 
     [$workspace, $machine, $base] = backupWorkspace();
     $destination = s3Destination($workspace);
     $machine->forceFill(['backup_destination_id' => $destination->id, 'backup_schedule' => 'daily', 'inventory' => ['services' => [
-        ['key' => 'docker:mc', 'name' => 'serveros-mc-mc-1', 'kind' => 'game_server', 'details' => ['managed' => 'true', 'compose_project' => 'serveros-mc']],
+        ['key' => 'docker:mc', 'name' => 'athelnos-mc-mc-1', 'kind' => 'game_server', 'details' => ['managed' => 'true', 'compose_project' => 'athelnos-mc']],
     ]]])->save();
     $idle = onlineMachine($workspace, 'spare-box');
     $old = finishedBackup($machine, 'snap-1', ['backup_destination_id' => $destination->id, 'bytes' => 1_000_000, 'restore_state' => 'succeeded', 'restored_at' => now()->subDay()]);
     $old->forceFill(['created_at' => now()->subDays(2)])->save();
-    $failed = $machine->backups()->create(['service' => 'docker:mc', 'service_name' => 'serveros-mc-mc-1', 'trigger' => 'scheduled', 'state' => 'failed', 'backup_destination_id' => $destination->id]);
+    $failed = $machine->backups()->create(['service' => 'docker:mc', 'service_name' => 'athelnos-mc-mc-1', 'trigger' => 'scheduled', 'state' => 'failed', 'backup_destination_id' => $destination->id]);
     $failed->forceFill(['error' => 'The bucket said no.', 'created_at' => now()->subHour()])->save();
 
     $this->actingAs($workspace->owner)->get($base.'/backups')->assertInertia(fn (Assert $page) => $page
@@ -987,7 +987,7 @@ test('the Backups page sums up coverage, the last day and what each destination 
         ->where('machines.0.serviceList.0.key', 'docker:mc')
         ->where('machines.0.serviceList.0.name', 'mc')
         ->where('machines.0.serviceList.0.last.id', $failed->id)
-        ->where('machines.0.serviceList.0.last.serviceName', 'serveros-mc-mc-1')
+        ->where('machines.0.serviceList.0.last.serviceName', 'athelnos-mc-mc-1')
         ->where('machines.1.name', 'spare-box')
         ->where('machines.1.lastRun', null)
         ->where('history.0.serviceLabel', 'mc')

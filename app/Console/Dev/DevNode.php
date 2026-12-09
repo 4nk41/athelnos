@@ -16,15 +16,15 @@ class DevNode extends Command
 {
     protected $signature = 'dev:node
         {action=up : up, shell, proxy, down or list}
-        {name=test-node : The server is the container serveros-<name>, with that hostname}
+        {name=test-node : The server is the container athelnos-<name>, with that hostname}
         {--connect : Connect it to a workspace straight away instead of through the panel}
         {--workspace= : With --connect, the slug of the workspace to connect it to}';
 
     protected $description = 'Start, open, list or remove fresh local test servers';
 
-    private const IMAGE = 'serveros-test-node';
+    private const IMAGE = 'athelnos-test-node';
 
-    private const NOT_NODES = ['serveros-gateway-local', 'serveros-daemon-test'];
+    private const NOT_NODES = ['athelnos-gateway-local', 'athelnos-daemon-test'];
 
     public function handle(): int
     {
@@ -49,13 +49,13 @@ class DevNode extends Command
     private function up(): void
     {
         $name = $this->nodeName();
-        $container = "serveros-{$name}";
+        $container = "athelnos-{$name}";
 
         $this->docker(['info'], 'Docker is not running. Start Docker Desktop and try again.');
         if (Process::run(['docker', 'container', 'inspect', $container])->successful()) {
             throw new RuntimeException("{$container} already exists. Remove it with `php artisan dev:node down {$name}`.");
         }
-        if (trim(Process::run(['docker', 'ps', '-q', '--filter', 'name=^serveros-gateway-local$'])->output()) === '') {
+        if (trim(Process::run(['docker', 'ps', '-q', '--filter', 'name=^athelnos-gateway-local$'])->output()) === '') {
             throw new RuntimeException('The local gateway is not running, so the server could not connect. Run `php artisan dev:daemon` first.');
         }
 
@@ -92,7 +92,7 @@ class DevNode extends Command
         }
 
         $this->components->info("{$container} is running: a fresh Ubuntu 24.04 server with systemd and Docker.");
-        $this->line('  1. In ServerOS, open Machines and click Connect Server.');
+        $this->line('  1. In AthelnOS, open Machines and click Connect Server.');
         $this->line("  2. Run `php artisan dev:node shell {$name}` and paste the install command there.");
         if ($publish) {
             $this->line("  To open its services from this Mac, run `php artisan dev:node proxy {$name}`; they then load at http://<port>.localhost:{$proxyPort}.");
@@ -142,7 +142,7 @@ class DevNode extends Command
 
     private function down(): void
     {
-        $container = 'serveros-'.$this->nodeName();
+        $container = 'athelnos-'.$this->nodeName();
         if (Process::run(['docker', 'container', 'inspect', $container])->failed()) {
             throw new RuntimeException("There is no {$container} container.");
         }
@@ -163,7 +163,7 @@ class DevNode extends Command
 
     private function list(): void
     {
-        $result = Process::run(['docker', 'ps', '-a', '--filter', 'name=^serveros-', '--format', '{{.Names}}|{{.Status}}']);
+        $result = Process::run(['docker', 'ps', '-a', '--filter', 'name=^athelnos-', '--format', '{{.Names}}|{{.Status}}']);
 
         $rows = collect(explode("\n", trim($result->output())))
             ->filter()
@@ -187,7 +187,7 @@ class DevNode extends Command
 
     private function machine(string $container): ?Machine
     {
-        $config = Process::run(['docker', 'exec', $container, 'cat', '/etc/serveros/daemon.toml']);
+        $config = Process::run(['docker', 'exec', $container, 'cat', '/etc/athelnos/daemon.toml']);
         if ($config->failed() || preg_match('/^id\s*=\s*"([0-9a-f-]{36})"/m', $config->output(), $match) !== 1) {
             return null;
         }
@@ -197,7 +197,7 @@ class DevNode extends Command
 
     private function runningContainer(): string
     {
-        $container = 'serveros-'.$this->nodeName();
+        $container = 'athelnos-'.$this->nodeName();
         if (trim(Process::run(['docker', 'ps', '-q', '--filter', "name=^{$container}\$"])->output()) === '') {
             throw new RuntimeException("{$container} isn't running. Start one with `php artisan dev:node up {$this->argument('name')}`.");
         }

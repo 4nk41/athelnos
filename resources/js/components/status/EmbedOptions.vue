@@ -30,7 +30,7 @@ const startHeight = computed(() => (view.value === 'bar' ? 42 : 320));
 const SCRIPT_END = '</' + 'script>';
 const resizer = computed(
     () =>
-        `<script>addEventListener("message",function(e){if(e.origin!=="${origin.value}"||!e.data||e.data.type!=="serveros:status-height")return;document.querySelectorAll('iframe[src^="${origin.value}/status/"]').forEach(function(f){if(f.contentWindow===e.source)f.style.height=e.data.height+"px"})});${SCRIPT_END}`,
+        `<script>addEventListener("message",function(e){if(e.origin!=="${origin.value}"||!e.data||e.data.type!=="athelnos:status-height")return;document.querySelectorAll('iframe[src^="${origin.value}/status/"]').forEach(function(f){if(f.contentWindow===e.source)f.style.height=e.data.height+"px"})});${SCRIPT_END}`,
 );
 
 const snippet = computed(
@@ -51,7 +51,7 @@ function onMessage(event: MessageEvent): void {
     if (
         event.origin !== origin.value ||
         event.source !== preview.value?.contentWindow ||
-        event.data?.type !== 'serveros:status-height'
+        event.data?.type !== 'athelnos:status-height'
     )
         return;
     previewHeight.value = Number(event.data.height) || startHeight.value;

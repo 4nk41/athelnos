@@ -34,7 +34,7 @@ final class CloudflareProvider extends Provider
             new ConnectField(
                 key: 'token',
                 label: self::t('API token'),
-                help: self::t('In Cloudflare, open My Profile › API Tokens and create a custom token with Zone › Zone › Read, Zone › DNS › Edit and Zone › Cache Purge › Purge, for the zones ServerOS may change.'),
+                help: self::t('In Cloudflare, open My Profile › API Tokens and create a custom token with Zone › Zone › Read, Zone › DNS › Edit and Zone › Cache Purge › Purge, for the zones AthelnOS may change.'),
                 link: 'https://dash.cloudflare.com/profile/api-tokens',
                 linkLabel: self::t('Open Cloudflare API tokens'),
                 placeholder: self::t('Paste the token'),
@@ -80,7 +80,7 @@ final class CloudflareProvider extends Provider
             $facts[] = ['label' => self::t('Account'), 'value' => $integration->meta['account']];
         }
         $facts[] = ['label' => self::t('Zones'), 'value' => (string) (int) ($integration->meta['zones'] ?? 0)];
-        $facts[] = ['label' => self::t('Records ServerOS manages'), 'value' => (string) IntegrationDnsRecord::query()->where('integration_id', $integration->id)->count()];
+        $facts[] = ['label' => self::t('Records AthelnOS manages'), 'value' => (string) IntegrationDnsRecord::query()->where('integration_id', $integration->id)->count()];
 
         return $facts;
     }

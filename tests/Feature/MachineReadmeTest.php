@@ -71,10 +71,10 @@ function readmeMachine(): array
             'scanned_at' => now()->getTimestamp(), 'complete' => true,
             'services' => [
                 ['key' => 'systemd:nginx.service', 'name' => 'nginx', 'kind' => 'proxy', 'manager' => 'systemd', 'status' => 'running', 'ports' => [80, 443], 'confidence' => 95, 'details' => ['managed' => 'true']],
-                ['key' => 'docker:aaa111', 'name' => 'serveros-shop-'.substr(README_COMMIT, 0, 12), 'kind' => 'container', 'manager' => 'docker', 'status' => 'running', 'ports' => [3000], 'confidence' => 95,
-                    'details' => ['managed' => 'true', 'image' => 'serveros/shop:0123456', 'mounts' => '/mnt/uploads:/app/public/uploads']],
-                ['key' => 'docker:bbb222', 'name' => 'serveros-redis-redis-1', 'kind' => 'container', 'manager' => 'docker', 'status' => 'running', 'ports' => [6379], 'confidence' => 95,
-                    'details' => ['managed' => 'true', 'image' => 'redis:7-alpine', 'compose_project' => 'serveros-redis', 'backup' => 'none']],
+                ['key' => 'docker:aaa111', 'name' => 'athelnos-shop-'.substr(README_COMMIT, 0, 12), 'kind' => 'container', 'manager' => 'docker', 'status' => 'running', 'ports' => [3000], 'confidence' => 95,
+                    'details' => ['managed' => 'true', 'image' => 'athelnos/shop:0123456', 'mounts' => '/mnt/uploads:/app/public/uploads']],
+                ['key' => 'docker:bbb222', 'name' => 'athelnos-redis-redis-1', 'kind' => 'container', 'manager' => 'docker', 'status' => 'running', 'ports' => [6379], 'confidence' => 95,
+                    'details' => ['managed' => 'true', 'image' => 'redis:7-alpine', 'compose_project' => 'athelnos-redis', 'backup' => 'none']],
                 ['key' => 'systemd:fail2ban.service', 'name' => 'fail2ban', 'kind' => 'other', 'manager' => 'systemd', 'status' => 'running', 'ports' => [], 'confidence' => 95, 'details' => []],
             ],
             'listeners' => [
@@ -110,7 +110,7 @@ function readmeMachine(): array
         ProjectMachine::query()->forceCreate(['project_id' => $project->id, 'machine_id' => $member->id, 'host' => $i + 2, 'listen_port' => 51820, 'public_key' => base64_encode(random_bytes(32)), 'state' => 'up']);
     }
 
-    Backup::query()->forceCreate(['machine_id' => $web->id, 'backup_destination_id' => $destination->id, 'service' => 'docker:aaa111', 'service_name' => 'serveros-shop-'.substr(README_COMMIT, 0, 12),
+    Backup::query()->forceCreate(['machine_id' => $web->id, 'backup_destination_id' => $destination->id, 'service' => 'docker:aaa111', 'service_name' => 'athelnos-shop-'.substr(README_COMMIT, 0, 12),
         'trigger' => 'scheduled', 'state' => 'succeeded', 'bytes' => 2048, 'finished_at' => now()->subHours(9)]);
 
     $openssl = Vulnerability::query()->create(['cve' => 'CVE-2026-1', 'severity' => 'critical', 'exploited' => true]);
@@ -142,7 +142,7 @@ function goodReadmeAnswer(): array
         'services' => [
             'systemd:nginx.service' => 'Takes every request on ports 80 and 443 and passes it to the right app.',
             'app:shop' => 'The Shop website. A push to main on northwind/shop deploys a new version.',
-            'container:serveros-redis-redis-1' => 'The Shop’s cache.',
+            'container:athelnos-redis-redis-1' => 'The Shop’s cache.',
             'made:up' => 'Something that isn’t there.',
         ],
     ];
@@ -164,10 +164,10 @@ test('the facts come from what the panel stores: wiring, services, data, risks a
         ->toBe([['redis', null, 6379, false], ['postgres', 'db-1', null, true]]);
 
     $services = collect($facts['services'])->keyBy('id');
-    expect($services->keys()->all())->toBe(['systemd:nginx.service', 'app:shop', 'container:serveros-redis-redis-1', 'systemd:fail2ban.service'])
+    expect($services->keys()->all())->toBe(['systemd:nginx.service', 'app:shop', 'container:athelnos-redis-redis-1', 'systemd:fail2ban.service'])
         ->and($services['systemd:nginx.service'])->toMatchArray(['how' => 'system', 'ports' => [80, 443]])
         ->and($services['app:shop'])->toMatchArray(['how' => 'docker', 'repo' => 'northwind/shop', 'branch' => 'main', 'deploysOnPush' => true, 'domains' => ['shop.northwind.dev'], 'project' => 'Shop'])
-        ->and($services['container:serveros-redis-redis-1'])->toMatchArray(['name' => 'redis', 'kind' => 'cache', 'logo' => 'redis']);
+        ->and($services['container:athelnos-redis-redis-1'])->toMatchArray(['name' => 'redis', 'kind' => 'cache', 'logo' => 'redis']);
 
     $data = collect($facts['data'])->keyBy('where');
     expect($data['/mnt/uploads'])->toMatchArray(['what' => 'Uploads', 'size' => 18 * 1024 ** 3, 'tone' => 'good'])
@@ -409,22 +409,22 @@ test('the readme copies as Markdown with every section', function () {
 test('add to the code repository commits the readme beside the machine’s file, in the workspace’s pull request', function () {
     $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
     openssl_pkey_export($key, $pem);
-    config()->set('services.github_app', ['id' => '12345', 'slug' => 'serveros', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh', 'private_key' => base64_encode($pem)]);
+    config()->set('services.github_app', ['id' => '12345', 'slug' => 'athelnos', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh', 'private_key' => base64_encode($pem)]);
     [$workspace, $web] = readmeMachine();
     $workspace->githubInstallations()->create(['installation_id' => 42, 'account_login' => 'northwind', 'account_type' => 'Organization', 'repository_ids' => null]);
-    $workspace->forceFill(['code_repository' => ['repo' => 'northwind/infra', 'branch' => 'serveros/export', 'folder' => 'serveros', 'private' => true]])->save();
+    $workspace->forceFill(['code_repository' => ['repo' => 'northwind/infra', 'branch' => 'athelnos/export', 'folder' => 'athelnos', 'private' => true]])->save();
     MachineReadme::query()->forceCreate(['machine_id' => $web->id, 'state' => MachineReadme::READY, 'sections' => ReadmeWords::panel(app(ReadmeFacts::class)->build($web)), 'source' => 'panel', 'reason' => 'no_model', 'generated_at' => now()]);
     $routes = [
         'POST app/installations/42/access_tokens' => Http::response(['token' => 'ghs_token']),
         'GET installation/repositories' => Http::response(['repositories' => [['id' => 1, 'full_name' => 'northwind/infra', 'private' => true, 'default_branch' => 'main']]]),
         'GET repos/northwind/infra' => Http::response(['default_branch' => 'main']),
-        'GET repos/northwind/infra/git/ref/heads/serveros/export' => Http::response(['object' => ['sha' => 'head1']]),
+        'GET repos/northwind/infra/git/ref/heads/athelnos/export' => Http::response(['object' => ['sha' => 'head1']]),
         'GET repos/northwind/infra/git/commits/head1' => Http::response(['tree' => ['sha' => 'tree1']]),
-        'GET repos/northwind/infra/git/trees/tree1' => Http::response(['tree' => [['path' => 'serveros/machines/web-1.yml', 'type' => 'blob', 'sha' => 'y']]]),
+        'GET repos/northwind/infra/git/trees/tree1' => Http::response(['tree' => [['path' => 'athelnos/machines/web-1.yml', 'type' => 'blob', 'sha' => 'y']]]),
         'POST repos/northwind/infra/git/blobs' => Http::response(['sha' => 'blob1'], 201),
         'POST repos/northwind/infra/git/trees' => Http::response(['sha' => 'tree2'], 201),
         'POST repos/northwind/infra/git/commits' => Http::response(['sha' => 'commit2'], 201),
-        'PATCH repos/northwind/infra/git/refs/heads/serveros/export' => Http::response(['ref' => 'refs/heads/serveros/export']),
+        'PATCH repos/northwind/infra/git/refs/heads/athelnos/export' => Http::response(['ref' => 'refs/heads/athelnos/export']),
         'GET repos/northwind/infra/pulls' => Http::response([['number' => 12, 'html_url' => 'https://github.com/northwind/infra/pull/12']]),
     ];
     Http::fake(function (HttpRequest $request) use ($routes) {
@@ -442,10 +442,10 @@ test('add to the code repository commits the readme beside the machine’s file,
     Http::assertSent(fn (HttpRequest $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/git/blobs')
         && str_starts_with((string) base64_decode((string) $request['content']), "# web-1\n"));
     Http::assertSent(fn (HttpRequest $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/git/trees')
-        && collect($request['tree'])->pluck('path')->all() === ['serveros/machines/web-1.md']);
+        && collect($request['tree'])->pluck('path')->all() === ['athelnos/machines/web-1.md']);
     Http::assertSent(fn (HttpRequest $request) => $request->method() === 'PATCH' && $request['sha'] === 'commit2');
     Http::assertNotSent(fn (HttpRequest $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/pulls'));
-    expect(Activity::query()->where('action', 'github.machine_readme')->sole()->meta)->toMatchArray(['number' => 12, 'file' => 'serveros/machines/web-1.md'])
+    expect(Activity::query()->where('action', 'github.machine_readme')->sole()->meta)->toMatchArray(['number' => 12, 'file' => 'athelnos/machines/web-1.md'])
         ->and($workspace->fresh()->code_repository['pull'])->toBe(['number' => 12, 'url' => 'https://github.com/northwind/infra/pull/12']);
 
     $viewer = User::factory()->create();

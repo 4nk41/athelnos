@@ -441,7 +441,7 @@ function submit(): void {
                               query: query.trim(),
                           })
                         : github?.connected
-                          ? $t('No repositories are shared with ServerOS yet.')
+                          ? $t('No repositories are shared with AthelnOS yet.')
                           : $t('No projects to deploy yet.')
                 }}
             </li>

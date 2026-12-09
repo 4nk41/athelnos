@@ -12,7 +12,7 @@ use App\Support\Integrations\IntegrationFailed;
  * POST /api/dashboards/db with a uid of its own, so updating it replaces
  * the same dashboard. Its panels read a "datasource" variable of type
  * prometheus, so it works with any Prometheus data source that has the
- * ServerOS series (Grafana Cloud's, or your own that scrapes ServerOS);
+ * AthelnOS series (Grafana Cloud's, or your own that scrapes AthelnOS);
  * the one picked here is its default.
  *
  * @phpstan-type DataSource array{uid: string, name: string, isDefault: bool, cloud: bool}
@@ -57,7 +57,7 @@ final class GrafanaDashboards
 
     public static function uid(Workspace $workspace): string
     {
-        return 'serveros-'.substr(hash('sha256', config('app.url').'|'.$workspace->id), 0, 24);
+        return 'athelnos-'.substr(hash('sha256', config('app.url').'|'.$workspace->id), 0, 24);
     }
 
     /**
@@ -75,7 +75,7 @@ final class GrafanaDashboards
         $saved = self::client($integration)->post('dashboards/db', [
             'dashboard' => [...self::build($workspace, $source), 'id' => null],
             'overwrite' => true,
-            'message' => 'Updated by ServerOS',
+            'message' => 'Updated by AthelnOS',
         ]);
         $uid = is_string($saved['uid'] ?? null) ? $saved['uid'] : self::uid($workspace);
         $url = is_string($saved['url'] ?? null) ? $saved['url'] : '/d/'.$uid;
@@ -132,21 +132,21 @@ final class GrafanaDashboards
         $upDown = ['mappings' => [['type' => 'value', 'options' => ['0' => ['text' => 'Down', 'color' => 'red', 'index' => 0], '1' => ['text' => 'Up', 'color' => 'green', 'index' => 1]]]], 'max' => 1];
 
         $panels = [
-            $stat('Machines reporting', "sum(serveros_machine_up{{$all}}) or vector(0)", $grid(0, 0, 6, 4), $good),
-            $stat('Machines not reporting', "count(serveros_machine_up{{$all}} == 0) or vector(0)", $grid(6, 0, 6, 4), $badAbove),
-            $stat('Services not running', "count(serveros_service_up{{$all}} == 0) or vector(0)", $grid(12, 0, 6, 4), $badAbove),
-            $stat('Monitors down', "count(serveros_monitor_up{{$all}} == 0) or vector(0)", $grid(18, 0, 6, 4), $badAbove),
-            $series('CPU', [$target("serveros_machine_cpu_percent{$sel}", '{{machine}}')], 'percent', $grid(0, 4, 12, 8), ['max' => 100]),
-            $series('Memory', [$target("100 * serveros_machine_memory_used_bytes{$sel} / serveros_machine_memory_total_bytes{$sel}", '{{machine}}')], 'percent', $grid(12, 4, 12, 8), ['max' => 100]),
-            $series('Fullest disk', [$target("serveros_machine_disk_used_percent{$sel}", '{{machine}}')], 'percent', $grid(0, 12, 12, 8), ['max' => 100]),
-            $series('Load (1 minute)', [$target("serveros_machine_load1{$sel}", '{{machine}}')], 'none', $grid(12, 12, 12, 8)),
+            $stat('Machines reporting', "sum(athelnos_machine_up{{$all}}) or vector(0)", $grid(0, 0, 6, 4), $good),
+            $stat('Machines not reporting', "count(athelnos_machine_up{{$all}} == 0) or vector(0)", $grid(6, 0, 6, 4), $badAbove),
+            $stat('Services not running', "count(athelnos_service_up{{$all}} == 0) or vector(0)", $grid(12, 0, 6, 4), $badAbove),
+            $stat('Monitors down', "count(athelnos_monitor_up{{$all}} == 0) or vector(0)", $grid(18, 0, 6, 4), $badAbove),
+            $series('CPU', [$target("athelnos_machine_cpu_percent{$sel}", '{{machine}}')], 'percent', $grid(0, 4, 12, 8), ['max' => 100]),
+            $series('Memory', [$target("100 * athelnos_machine_memory_used_bytes{$sel} / athelnos_machine_memory_total_bytes{$sel}", '{{machine}}')], 'percent', $grid(12, 4, 12, 8), ['max' => 100]),
+            $series('Fullest disk', [$target("athelnos_machine_disk_used_percent{$sel}", '{{machine}}')], 'percent', $grid(0, 12, 12, 8), ['max' => 100]),
+            $series('Load (1 minute)', [$target("athelnos_machine_load1{$sel}", '{{machine}}')], 'none', $grid(12, 12, 12, 8)),
             $series('Network', [
-                $target("serveros_machine_network_receive_bytes_per_second{$sel}", '{{machine}} in'),
-                $target("serveros_machine_network_transmit_bytes_per_second{$sel}", '{{machine}} out', 1),
+                $target("athelnos_machine_network_receive_bytes_per_second{$sel}", '{{machine}} in'),
+                $target("athelnos_machine_network_transmit_bytes_per_second{$sel}", '{{machine}} out', 1),
             ], 'Bps', $grid(0, 20, 12, 8)),
-            $series('Processes', [$target("serveros_machine_processes{$sel}", '{{machine}}')], 'none', $grid(12, 20, 12, 8)),
-            $stat('Uptime', "serveros_machine_uptime_seconds{$sel}", $grid(0, 28, 12, 6), $good, '{{machine}}', 's'),
-            $series('Monitor response time', [$target("serveros_monitor_response_seconds{{$all}}", '{{monitor}}')], 's', $grid(12, 28, 12, 6)),
+            $series('Processes', [$target("athelnos_machine_processes{$sel}", '{{machine}}')], 'none', $grid(12, 20, 12, 8)),
+            $stat('Uptime', "athelnos_machine_uptime_seconds{$sel}", $grid(0, 28, 12, 6), $good, '{{machine}}', 's'),
+            $series('Monitor response time', [$target("athelnos_monitor_response_seconds{{$all}}", '{{monitor}}')], 's', $grid(12, 28, 12, 6)),
             [
                 'id' => ++$id,
                 'type' => 'state-timeline',
@@ -155,7 +155,7 @@ final class GrafanaDashboards
                 'gridPos' => $grid(0, 34, 12, 8),
                 'fieldConfig' => ['defaults' => [...$upDown, 'thresholds' => ['mode' => 'absolute', 'steps' => [['color' => 'red', 'value' => null], ['color' => 'green', 'value' => 1]]]], 'overrides' => []],
                 'options' => ['showValue' => 'never', 'mergeValues' => true, 'alignValue' => 'left', 'rowHeight' => 0.9, 'legend' => ['showLegend' => false, 'displayMode' => 'list', 'placement' => 'bottom']],
-                'targets' => [$target("serveros_monitor_up{{$all}}", '{{monitor}}')],
+                'targets' => [$target("athelnos_monitor_up{{$all}}", '{{monitor}}')],
             ],
             [
                 'id' => ++$id,
@@ -165,7 +165,7 @@ final class GrafanaDashboards
                 'gridPos' => $grid(12, 34, 12, 8),
                 'fieldConfig' => ['defaults' => [], 'overrides' => []],
                 'options' => ['showHeader' => true, 'cellHeight' => 'sm'],
-                'targets' => [$target("serveros_service_up{$sel} == 0", '', 0, ['instant' => true, 'format' => 'table'])],
+                'targets' => [$target("athelnos_service_up{$sel} == 0", '', 0, ['instant' => true, 'format' => 'table'])],
                 'transformations' => [['id' => 'organize', 'options' => [
                     'excludeByName' => ['Time' => true, 'Value' => true, '__name__' => true, 'job' => true, 'instance' => true, 'workspace' => true, 'machine_id' => true, 'service_id' => true],
                     'indexByName' => ['machine' => 0, 'service' => 1, 'kind' => 2],
@@ -174,19 +174,19 @@ final class GrafanaDashboards
             ],
         ];
 
-        $machines = 'label_values(serveros_machine_up{'.$all.'}, machine)';
+        $machines = 'label_values(athelnos_machine_up{'.$all.'}, machine)';
 
         return [
             'uid' => self::uid($workspace),
-            'title' => self::t('ServerOS: :workspace', ['workspace' => $workspace->name]),
-            'description' => self::t('Machines, services and monitors in :workspace. Made by ServerOS: changes made here are replaced when it’s updated from ServerOS.', ['workspace' => $workspace->name]),
-            'tags' => ['serveros'],
+            'title' => self::t('AthelnOS: :workspace', ['workspace' => $workspace->name]),
+            'description' => self::t('Machines, services and monitors in :workspace. Made by AthelnOS: changes made here are replaced when it’s updated from AthelnOS.', ['workspace' => $workspace->name]),
+            'tags' => ['athelnos'],
             'timezone' => 'browser',
             'editable' => true,
             'refresh' => '1m',
             'schemaVersion' => 39,
             'time' => ['from' => 'now-6h', 'to' => 'now'],
-            'links' => [['title' => self::t('Open in ServerOS'), 'type' => 'link', 'url' => $workspace->url('/machines'), 'targetBlank' => true, 'icon' => 'external link', 'tooltip' => '', 'tags' => [], 'asDropdown' => false, 'includeVars' => false, 'keepTime' => false]],
+            'links' => [['title' => self::t('Open in AthelnOS'), 'type' => 'link', 'url' => $workspace->url('/machines'), 'targetBlank' => true, 'icon' => 'external link', 'tooltip' => '', 'tags' => [], 'asDropdown' => false, 'includeVars' => false, 'keepTime' => false]],
             'templating' => ['list' => [
                 [
                     'name' => 'datasource',

@@ -7,7 +7,7 @@ use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as ProviderUser;
 
 beforeEach(function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     foreach (['google', 'github'] as $provider) {
         config()->set("services.{$provider}.client_id", 'id');
         config()->set("services.{$provider}.client_secret", 'secret');

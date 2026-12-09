@@ -322,7 +322,7 @@ const rows = computed<Row[]>(() => {
             id,
             kind: 'stack',
             name: String(inside[0].details?.compose_project).replace(
-                /^serveros-/,
+                /^athelnos-/,
                 '',
             ),
             iconUrl: null,
@@ -365,7 +365,7 @@ const {
     grouping,
 ]);
 
-const closedKey = 'serveros:services:closed-groups';
+const closedKey = 'athelnos:services:closed-groups';
 
 function readClosed(): Set<string> {
     try {

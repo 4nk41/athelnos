@@ -17,7 +17,7 @@ use Carbon\CarbonImmutable;
  */
 final class SlackBlocks
 {
-    public const string PREFIX = 'serveros.';
+    public const string PREFIX = 'athelnos.';
 
     public const string ROLLBACK = 'rollback';
 
@@ -145,10 +145,10 @@ final class SlackBlocks
             ]);
         }
         if (is_string($p['url'] ?? null) && $p['url'] !== '') {
-            $buttons[] = self::link((string) ($p['open'] ?? 'Open in ServerOS'), (string) $p['url']);
+            $buttons[] = self::link((string) ($p['open'] ?? 'Open in AthelnOS'), (string) $p['url']);
         }
         if ($buttons !== []) {
-            $blocks[] = ['type' => 'actions', 'block_id' => 'serveros-'.$post, 'elements' => array_slice($buttons, 0, 5)];
+            $blocks[] = ['type' => 'actions', 'block_id' => 'athelnos-'.$post, 'elements' => array_slice($buttons, 0, 5)];
         }
 
         return ['text' => mb_substr(($resolved !== null ? 'Fixed: ' : '').$subject, 0, 300), 'blocks' => $blocks];

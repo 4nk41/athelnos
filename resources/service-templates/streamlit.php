@@ -10,12 +10,12 @@ return [
     'web' => true,
     'port_editable' => true,
     'health' => '/_stcore/health',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [
         ['key' => 'STREAMLIT_APP', 'label' => 'App file', 'default' => 'app.py', 'hint' => 'The script you would pass to streamlit run.'],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
 WORKDIR /app

@@ -118,7 +118,7 @@ test('the DNS check says whether every subdomain points at the machine too', fun
         {
             return match (true) {
                 $domain === 'acme.io' => ['203.0.113.7'],
-                str_starts_with($domain, 'serveros-check-') && str_ends_with($domain, '.acme.io') => ['198.51.100.9'],
+                str_starts_with($domain, 'athelnos-check-') && str_ends_with($domain, '.acme.io') => ['198.51.100.9'],
                 default => [],
             };
         }

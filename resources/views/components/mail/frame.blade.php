@@ -2,8 +2,8 @@
 @php
     $font = "'Mona Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
     $grey = '#8A8A84';
-    $socials = $brand ? [] : (config('serveros.mail_socials') ?: []);
-    $links = $brand ? [] : (config('serveros.mail_links') ?: [[\App\Support\Brand::website(), config('app.url')]]);
+    $socials = $brand ? [] : (config('athelnos.mail_socials') ?: []);
+    $links = $brand ? [] : (config('athelnos.mail_links') ?: [[\App\Support\Brand::website(), config('app.url')]]);
     $company = \App\Support\Brand::signOff();
     $address = \App\Support\Brand::address();
 @endphp

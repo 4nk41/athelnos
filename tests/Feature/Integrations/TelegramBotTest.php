@@ -23,7 +23,7 @@ use Tests\Support\FakeTelegram;
 
 beforeEach(function () {
     Notification::fake();
-    config()->set('app.url', 'https://panel.serveros-test.com');
+    config()->set('app.url', 'https://panel.athelnos-test.com');
 });
 
 function tgWorkspace(array $attributes = []): Workspace
@@ -88,7 +88,7 @@ test('saving the bot token sets its webhook with a secret and lists its commands
     expect($telegram->methods())->toBe(['getMe', 'setWebhook', 'setMyCommands'])
         ->and($bot->state)->toBe(TelegramBot::ON)
         ->and($bot->username)->toBe(FakeTelegram::USERNAME)
-        ->and($telegram->webhook['url'])->toBe('https://panel.serveros-test.com/api/telegram/'.$bot->hook)
+        ->and($telegram->webhook['url'])->toBe('https://panel.athelnos-test.com/api/telegram/'.$bot->hook)
         ->and($telegram->webhook['secret_token'])->toBe($bot->secret)
         ->and(strlen($bot->secret))->toBe(48)
         ->and($telegram->webhook['allowed_updates'])->toBe(['message', 'callback_query'])
@@ -108,7 +108,7 @@ test('saving the bot token sets its webhook with a secret and lists its commands
 
 test('a panel Telegram can’t reach keeps plain alerts and says why, and a refused webhook is shown', function () {
     $telegram = FakeTelegram::install();
-    config()->set('app.url', 'https://serveros.test');
+    config()->set('app.url', 'https://athelnos.test');
     $workspace = tgWorkspace();
 
     $this->actingAs($workspace->owner)->put($workspace->url('/monitor-alerts'), ['email' => true, 'telegram_chat' => '-1', 'telegram_token' => FakeTelegram::TOKEN])->assertSessionHasNoErrors();
@@ -116,7 +116,7 @@ test('a panel Telegram can’t reach keeps plain alerts and says why, and a refu
         ->and(TelegramBot::query()->sole())->state->toBe(TelegramBot::UNREACHABLE)
         ->and(TelegramBot::query()->sole()->error)->toContain('public https address');
 
-    config()->set('app.url', 'https://panel.serveros-test.com');
+    config()->set('app.url', 'https://panel.athelnos-test.com');
     $telegram->failNext('setWebhook', 400, 'Bad Request: bad webhook: HTTPS url must be provided for webhook');
     $this->actingAs($workspace->owner)->put($workspace->url('/monitor-alerts'), ['email' => true])->assertSessionHasNoErrors();
     expect(TelegramBot::query()->sole())->state->toBe(TelegramBot::FAILED)
@@ -167,7 +167,7 @@ test('/status and /machine answer in the alert chat and to linked members, and n
 
     // A private chat with someone who hasn't linked: no workspace data.
     tgUpdate($workspace, tgMessage('/status', 777, 777, 'private'))->assertOk();
-    expect($telegram->sent('sendMessage')[0]['text'])->toContain('doesn’t get alerts from ServerOS')->not->toContain('db-1');
+    expect($telegram->sent('sendMessage')[0]['text'])->toContain('doesn’t get alerts from AthelnOS')->not->toContain('db-1');
 
     tgLink($workspace, $workspace->owner, 777);
     $telegram->calls = [];

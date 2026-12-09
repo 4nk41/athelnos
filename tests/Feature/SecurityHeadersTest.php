@@ -15,9 +15,9 @@ it('keeps panel pages from being framed by other sites', function () {
 });
 
 it('sends HSTS only over https on an https panel', function () {
-    config(['app.url' => 'https://serveros.test']);
-    $this->get('https://serveros.test/login')->assertOk()->assertHeader('Strict-Transport-Security', 'max-age=31536000');
-    $this->get('http://serveros.test/login')->assertHeaderMissing('Strict-Transport-Security');
+    config(['app.url' => 'https://athelnos.test']);
+    $this->get('https://athelnos.test/login')->assertOk()->assertHeader('Strict-Transport-Security', 'max-age=31536000');
+    $this->get('http://athelnos.test/login')->assertHeaderMissing('Strict-Transport-Security');
 
     config(['app.url' => 'http://panel.local']);
     $this->get('https://panel.local/login')->assertHeaderMissing('Strict-Transport-Security');

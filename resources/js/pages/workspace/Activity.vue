@@ -3,7 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { Check, Ellipsis } from '@lucide/vue';
 import { trans } from 'laravel-vue-i18n';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import serverosMark from '@/components/dash/assets/serveros-mark.svg?raw';
+import athelnosMark from '@/components/dash/assets/athelnos-mark.svg?raw';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
 import DashAvatar from '@/components/dash/DashAvatar.vue';
 import DashHeader from '@/components/dash/DashHeader.vue';
@@ -201,7 +201,7 @@ const whoLabel = computed(() => {
         : props.filters.who === 'system'
           ? trans('Automatic')
           : props.filters.who === 'support'
-            ? trans('ServerOS Support')
+            ? trans('AthelnOS Support')
             : trans('Everyone');
 });
 
@@ -493,7 +493,7 @@ const dateField =
                             { value: null, label: $t('Everyone') },
                             { value: 'people', label: $t('People') },
                             { value: 'system', label: $t('Automatic') },
-                            { value: 'support', label: $t('ServerOS Support') },
+                            { value: 'support', label: $t('AthelnOS Support') },
                         ] as const"
                         :key="option.label"
                         @select="apply({ who: option.value, person: null })"
@@ -797,7 +797,7 @@ const dateField =
                                     <span
                                         v-else
                                         class="flex h-[13.5px] w-3 [&>svg]:size-full"
-                                        v-html="serverosMark"
+                                        v-html="athelnosMark"
                                     />
                                 </span>
                                 <span

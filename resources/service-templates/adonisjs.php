@@ -11,14 +11,14 @@ return [
     'port_editable' => true,
     'health' => '/',
     'notes' => 'Migrations do not run on their own. Point your database settings at a Postgres or MySQL service and run node ace migration:run --force once it is up.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [
         ['key' => 'APP_KEY', 'label' => 'App key', 'default' => '{random:32}', 'secret' => true, 'hint' => 'Generated. Keep it the same between deploys.'],
         ['key' => 'LOG_LEVEL', 'label' => 'Log level', 'default' => 'info'],
         ['key' => 'SESSION_DRIVER', 'label' => 'Session driver', 'default' => 'cookie'],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./

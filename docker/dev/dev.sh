@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the ServerOS panel in Docker on Linux. See docker/dev/README.md.
+# Run the AthelnOS panel in Docker on Linux. See docker/dev/README.md.
 #
 #   docker/dev/dev.sh setup        first time: .env, dependencies, database
 #   docker/dev/dev.sh up           start the panel, Vite, queue and scheduler
@@ -41,9 +41,9 @@ setup() {
     fi
     # Browsers send *.localhost to 127.0.0.1 by themselves, so the cloud.
     # dashboard host works without touching /etc/hosts.
-    env_set APP_URL http://serveros.localhost:8000
-    env_set APP_DOMAIN serveros.localhost
-    env_set SESSION_DOMAIN .serveros.localhost
+    env_set APP_URL http://athelnos.localhost:8000
+    env_set APP_DOMAIN athelnos.localhost
+    env_set SESSION_DOMAIN .athelnos.localhost
 
     run composer install
     grep -qE '^APP_KEY=.+' "$root/.env" || run php artisan key:generate
@@ -60,7 +60,7 @@ case "${1:-}" in
     setup) setup ;;
     up)
         "${compose[@]}" up -d
-        echo "Panel: http://serveros.localhost:8000  (logs: docker/dev/dev.sh logs)"
+        echo "Panel: http://athelnos.localhost:8000  (logs: docker/dev/dev.sh logs)"
         ;;
     down) "${compose[@]}" down ;;
     restart) "${compose[@]}" restart ;;

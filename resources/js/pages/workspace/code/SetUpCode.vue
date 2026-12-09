@@ -41,7 +41,7 @@ const props = defineProps<{
     } | null;
 }>();
 
-const NEW_BRANCH = 'add-serveros';
+const NEW_BRANCH = 'add-athelnos';
 
 const common: Tile[] = [
     { key: 'next', label: 'Next.js' },
@@ -73,7 +73,7 @@ const stackLabel = computed(
 const repoName = computed(() => props.source?.repo ?? null);
 const promptTitle = computed(() =>
     mode.value === 'manual'
-        ? 'serveros.yml'
+        ? 'athelnos.yml'
         : stackLabel.value
           ? trans(':stack guide', { stack: stackLabel.value })
           : trans('Agent prompt'),
@@ -85,15 +85,15 @@ const guide = computed<string[]>(() => {
     const name = props.project.name;
 
     return [
-        trans('# Set up ServerOS for :repo', { repo: repoName.value ?? name }),
+        trans('# Set up AthelnOS for :repo', { repo: repoName.value ?? name }),
         '',
         trans(
-            'Write serveros.yml at the root of the repo. Describe what :project runs today, not what it should run one day.',
+            'Write athelnos.yml at the root of the repo. Describe what :project runs today, not what it should run one day.',
             { project: name },
         ),
         '',
         trans(
-            'Read the live setup with the ServerOS MCP server first. It can see machines and services, but it can’t change them and never returns secret values.',
+            'Read the live setup with the AthelnOS MCP server first. It can see machines and services, but it can’t change them and never returns secret values.',
         ),
         '',
         trans('Write secrets as :ref, never the values.', {
@@ -102,7 +102,7 @@ const guide = computed<string[]>(() => {
         '',
         trans('## Before you start'),
         '',
-        trans('- Add the ServerOS MCP server to your agent: :url', {
+        trans('- Add the AthelnOS MCP server to your agent: :url', {
             url: props.mcpUrl,
         }),
         ...(stackLabel.value
@@ -123,7 +123,7 @@ const guide = computed<string[]>(() => {
         trans('## What to write'),
         '',
         trans(
-            '- serveros.yml, with one entry per service :project runs: its machine, domain, port and environment.',
+            '- athelnos.yml, with one entry per service :project runs: its machine, domain, port and environment.',
             { project: name },
         ),
         '',
@@ -149,7 +149,7 @@ function copyFile(): void {
 
     void copyText(
         props.project.file.join('\n') + '\n',
-        trans('Copied serveros.yml'),
+        trans('Copied athelnos.yml'),
     );
 }
 </script>
@@ -273,7 +273,7 @@ function copyFile(): void {
                     <p class="text-[14px]/[22px] text-fg-tertiary">
                         {{
                             $t(
-                                'Your agent writes serveros.yml from what :project runs today. Nothing changes on your servers.',
+                                'Your agent writes athelnos.yml from what :project runs today. Nothing changes on your servers.',
                                 { project: project.name },
                             )
                         }}
@@ -393,19 +393,19 @@ function copyFile(): void {
                         {{
                             mode === 'agent'
                                 ? $t(
-                                      'Paste it into any AI coding agent. It writes serveros.yml for :project.',
+                                      'Paste it into any AI coding agent. It writes athelnos.yml for :project.',
                                       { project: project.name },
                                   )
                                 : repoName
                                   ? $t(
-                                        'Add this as serveros.yml at the root of :repo. We wrote it from what :project runs today.',
+                                        'Add this as athelnos.yml at the root of :repo. We wrote it from what :project runs today.',
                                         {
                                             repo: repoName,
                                             project: project.name,
                                         },
                                     )
                                   : $t(
-                                        'Add this as serveros.yml at the root of :project’s repository. We wrote it from what :project runs today.',
+                                        'Add this as athelnos.yml at the root of :project’s repository. We wrote it from what :project runs today.',
                                         { project: project.name },
                                     )
                         }}
@@ -533,7 +533,7 @@ function copyFile(): void {
                     <p class="text-[14px]/[22px] text-fg-tertiary">
                         {{
                             $t(
-                                'ServerOS can’t apply changes from code yet, so merging it changes nothing on your servers.',
+                                'AthelnOS can’t apply changes from code yet, so merging it changes nothing on your servers.',
                             )
                         }}
                     </p>

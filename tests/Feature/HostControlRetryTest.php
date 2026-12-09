@@ -12,9 +12,9 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 
 const HCR_CONTAINER = [
-    'key' => 'docker:ptr000000001', 'name' => 'serveros-portainer-portainer-1', 'kind' => 'container', 'manager' => 'docker',
+    'key' => 'docker:ptr000000001', 'name' => 'athelnos-portainer-portainer-1', 'kind' => 'container', 'manager' => 'docker',
     'status' => 'running', 'ports' => [], 'origin' => 'created',
-    'details' => ['managed' => 'true', 'compose_project' => 'serveros-portainer'],
+    'details' => ['managed' => 'true', 'compose_project' => 'athelnos-portainer'],
 ];
 
 /** @param  list<array<string, mixed>>  $services */
@@ -31,7 +31,7 @@ function hcrInventory(Machine $machine, array $services): void
  */
 function hcrWorkspace(): array
 {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');

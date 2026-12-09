@@ -94,7 +94,7 @@ test('a daemon that doesn’t read the firewall shows public ports as reachable'
     $view = Firewall::view($machine);
 
     expect($view['supported'])->toBeFalse()
-        ->and($view['unavailable'])->toContain('sudo serverosd update')
+        ->and($view['unavailable'])->toContain('sudo athelnosd update')
         ->and(collect($view['ports'])->pluck('exposure')->unique()->all())->toBe([null])
         ->and(collect(Firewall::exposedDatabases($machine))->pluck('port')->all())->toBe([5432, 6379]);
 });
@@ -133,14 +133,14 @@ test('SSH, Docker’s ports, and a firewall that’s off are refused before anyt
     [$workspace, , $url] = firewallMachine();
     $this->actingAs($workspace->owner);
 
-    $this->postJson("{$url}/firewall", ['action' => 'close', 'port' => 22])->assertStatus(409)->assertJsonFragment(['error' => 'Port 22 is SSH. Closing it could lock everyone out of db-1, so ServerOS won’t.']);
+    $this->postJson("{$url}/firewall", ['action' => 'close', 'port' => 22])->assertStatus(409)->assertJsonFragment(['error' => 'Port 22 is SSH. Closing it could lock everyone out of db-1, so AthelnOS won’t.']);
     expect($this->postJson("{$url}/firewall", ['action' => 'close', 'port' => 8080])->assertStatus(409)->json('error'))->toContain('127.0.0.1');
 
     [$workspace, , $url] = firewallMachine(['backend' => 'ufw', 'installed' => true, 'active' => false, 'rules' => [], 'ports' => [], 'unreadable' => 0, 'notes' => []]);
     expect($this->actingAs($workspace->owner)->postJson("{$url}/firewall", ['action' => 'close', 'port' => 5432])->assertStatus(409)->json('error'))->toContain('turned off');
 
     [$workspace, , $url] = firewallMachine(false);
-    expect($this->actingAs($workspace->owner)->postJson("{$url}/firewall", ['action' => 'open', 'port' => 80])->assertStatus(409)->json('error'))->toContain('serverosd update');
+    expect($this->actingAs($workspace->owner)->postJson("{$url}/firewall", ['action' => 'open', 'port' => 80])->assertStatus(409)->json('error'))->toContain('athelnosd update');
 
     expect(firewallJobsSent())->toBe([]);
 });

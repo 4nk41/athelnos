@@ -44,7 +44,7 @@ final class FakePagerDuty
         return $this;
     }
 
-    /** @return list<string> like "trigger serveros:1:monitor:2" */
+    /** @return list<string> like "trigger athelnos:1:monitor:2" */
     public function sent(): array
     {
         return array_map(fn (array $e) => $e['event_action'].' '.$e['dedup_key'], $this->events);

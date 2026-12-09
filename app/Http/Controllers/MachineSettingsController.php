@@ -184,7 +184,7 @@ class MachineSettingsController extends Controller
         $rules = LogSkipRules::fromInput($request->only('services', 'patterns'));
 
         if (! DaemonJobQueue::canSkipLogs($machine)) {
-            throw ValidationException::withMessages(['services' => 'This machine’s daemon is too old to skip logs. It updates itself, or run “sudo serverosd update” on the server.']);
+            throw ValidationException::withMessages(['services' => 'This machine’s daemon is too old to skip logs. It updates itself, or run “sudo athelnosd update” on the server.']);
         }
 
         try {

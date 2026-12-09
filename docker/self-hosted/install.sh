@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install ServerOS on your own server, with Docker:
+# Install AthelnOS on your own server, with Docker:
 #
 #   curl -fsSL https://serveros.com/panel.sh | sudo bash
 #
@@ -26,7 +26,7 @@
 # template's first boot, say), press Enter when it asks, or give the
 # server's IP address. The panel then answers on a name made from the
 # address, like 203-0-113-10.sslip.io, which always points at it. Move to
-# your own domain later with: serveros-panel domain panel.example.com
+# your own domain later with: athelnos-panel domain panel.example.com
 #
 # Behind a Cloudflare Tunnel instead (--tunnel-token), ports 80 and 443
 # stay closed: cloudflared carries the panel's traffic and Cloudflare does
@@ -52,29 +52,29 @@
 #                      gateway.example.com, DNS only, pointing here)
 #   --local-certs      a home network: Caddy's own certificates instead of
 #                      Let's Encrypt's
-#   --dir=PATH         where it lives (default /opt/serveros)
+#   --dir=PATH         where it lives (default /opt/athelnos)
 #   --version=X.Y.Z    an image version instead of the latest
 #   --image=NAME       another image (default ghcr.io/serveroshq/panel,
 #                      the official one); switches an install to it
 #   --local            try it on this computer (Linux, or a Mac with Docker
-#                      Desktop): at serveros.localhost, with certificates
-#                      made here, in ~/serveros, no root needed. Machines on
+#                      Desktop): at athelnos.localhost, with certificates
+#                      made here, in ~/athelnos, no root needed. Machines on
 #                      the internet can't connect to a local panel.
 #   --check            only report what this computer has (system, memory,
 #                      disk, Docker, ports, address) and change nothing
 #
 # Running it again keeps your settings and data, and brings the install up
-# to date. Afterwards, serveros-panel does upgrades and backups.
+# to date. Afterwards, athelnos-panel does upgrades and backups.
 set -euo pipefail
 
-DOMAIN="${SERVEROS_DOMAIN:-}"
+DOMAIN="${ATHELNOS_DOMAIN:-}"
 EMAIL="${ACME_EMAIL:-}"
-DIR="${SERVEROS_DIR:-}"
+DIR="${ATHELNOS_DIR:-}"
 IMAGE_NAME="ghcr.io/serveroshq/panel"
 VERSION="latest"
 IMAGE_GIVEN=0
 TUNNEL_TOKEN="${CLOUDFLARE_TUNNEL_TOKEN:-}"
-GATEWAY_HOST="${SERVEROS_GATEWAY_HOST:-}"
+GATEWAY_HOST="${ATHELNOS_GATEWAY_HOST:-}"
 LOCAL_CERTS=0
 LOCAL=0
 CHECK=0
@@ -102,7 +102,7 @@ done
 IMAGE="${IMAGE_NAME}:${VERSION}"
 OS="$(uname -s)"
 if [ -z "$DIR" ]; then
-    if [ "$LOCAL" = 1 ]; then DIR="$HOME/serveros"; else DIR=/opt/serveros; fi
+    if [ "$LOCAL" = 1 ]; then DIR="$HOME/athelnos"; else DIR=/opt/athelnos; fi
 fi
 
 # Whether a port is taken, and by what when that can be seen.
@@ -147,8 +147,8 @@ if [ "$CHECK" = 1 ]; then
     report dir "$DIR"
     if [ -f "$DIR/compose.yaml" ]; then
         report installed yes
-        report installed_domain "$(grep -E '^SERVEROS_DOMAIN=' "$DIR/.env" 2>/dev/null | tail -n1 | cut -d= -f2-)"
-        report installed_image "$(grep -E '^SERVEROS_IMAGE=' "$DIR/.env" 2>/dev/null | tail -n1 | cut -d= -f2-)"
+        report installed_domain "$(grep -E '^ATHELNOS_DOMAIN=' "$DIR/.env" 2>/dev/null | tail -n1 | cut -d= -f2-)"
+        report installed_image "$(grep -E '^ATHELNOS_IMAGE=' "$DIR/.env" 2>/dev/null | tail -n1 | cut -d= -f2-)"
     else
         report installed no
     fi
@@ -169,10 +169,10 @@ if [ "$LOCAL" = 1 ]; then
         || fail "Docker needs root here: run it with sudo, or add yourself to the docker group."
 else
     [ "$(id -u)" -eq 0 ] || fail "run it as root (with sudo)."
-    [ "$OS" = "Linux" ] || fail "ServerOS self-hosting runs on Linux. To try it on this computer, add --local."
+    [ "$OS" = "Linux" ] || fail "AthelnOS self-hosting runs on Linux. To try it on this computer, add --local."
 fi
 
-# Docker installed via snap runs confined and cannot read outside /home (e.g. /opt/serveros).
+# Docker installed via snap runs confined and cannot read outside /home (e.g. /opt/athelnos).
 docker_bin="$(command -v docker 2>/dev/null || true)"
 docker_target="$(readlink -f "$docker_bin" 2>/dev/null || true)"
 is_docker_snap=0
@@ -190,12 +190,12 @@ if [ "$is_docker_snap" = 1 ]; then
         /home/*)
             case "$abs_dir" in
                 */.*|*/.*/*)
-                    fail "Docker was installed as a snap, which cannot access hidden directories in /home due to snap confinement. Use a non-hidden path like --dir=/home/$user_example/serveros, or install Docker from https://get.docker.com."
+                    fail "Docker was installed as a snap, which cannot access hidden directories in /home due to snap confinement. Use a non-hidden path like --dir=/home/$user_example/athelnos, or install Docker from https://get.docker.com."
                     ;;
             esac
             ;;
         *)
-            fail "Docker was installed as a snap, which cannot access $DIR due to snap confinement. Install Docker from https://get.docker.com (or https://docs.docker.com/engine/install/), or run with --dir=/home/$user_example/serveros."
+            fail "Docker was installed as a snap, which cannot access $DIR due to snap confinement. Install Docker from https://get.docker.com (or https://docs.docker.com/engine/install/), or run with --dir=/home/$user_example/athelnos."
             ;;
     esac
 fi
@@ -212,10 +212,10 @@ ask() {
 # An existing install keeps its settings.
 if [ -f "$DIR/.env" ]; then
     existing() { grep -E "^$1=" "$DIR/.env" | tail -n1 | cut -d= -f2- || true; }
-    DOMAIN="${DOMAIN:-$(existing SERVEROS_DOMAIN)}"
+    DOMAIN="${DOMAIN:-$(existing ATHELNOS_DOMAIN)}"
     EMAIL="${EMAIL:-$(existing ACME_EMAIL)}"
     TUNNEL_TOKEN="${TUNNEL_TOKEN:-$(existing CLOUDFLARE_TUNNEL_TOKEN)}"
-    GATEWAY_HOST="${GATEWAY_HOST:-$(existing SERVEROS_GATEWAY_HOST)}"
+    GATEWAY_HOST="${GATEWAY_HOST:-$(existing ATHELNOS_GATEWAY_HOST)}"
     [ -z "$(existing DAEMON_PANEL_CA)" ] || LOCAL_CERTS=1
 fi
 # The whole install command pasted: the token is its last word.
@@ -241,7 +241,7 @@ lan_ip() {
 is_domain() { printf '%s' "$1" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'; }
 bare() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E -e 's#^https?://##' -e 's#/.*$##' -e 's#:[0-9]*$##'; }
 
-[ "$LOCAL" = 0 ] || [ -n "$DOMAIN" ] || DOMAIN=serveros.localhost
+[ "$LOCAL" = 0 ] || [ -n "$DOMAIN" ] || DOMAIN=athelnos.localhost
 [ -n "$DOMAIN" ] || ask DOMAIN "The panel's domain (like panel.example.com), or press Enter to use this server's IP address for now:"
 DOMAIN="$(bare "$DOMAIN")"
 # No domain, or an IP address: a name made from the address, which needs no
@@ -267,7 +267,7 @@ if [ "$LOCAL" = 1 ]; then
     [ "$TUNNEL" = 0 ] || fail "--local and --tunnel-token don't go together: a tunnel is for a server on the internet."
     case "$DOMAIN" in
         localhost|*.localhost) ;;
-        *) fail "a local panel answers on a .localhost name (like serveros.localhost), which always points at this computer." ;;
+        *) fail "a local panel answers on a .localhost name (like athelnos.localhost), which always points at this computer." ;;
     esac
 elif [ "$TUNNEL" = 1 ]; then
     printf '%s' "$TUNNEL_TOKEN" | grep -Eq '^[A-Za-z0-9+/=_-]{40,4096}$' \
@@ -303,7 +303,7 @@ if [ ! -f "$DIR/compose.yaml" ]; then
     for port in $ports; do
         port="${port##*:}"
         if owner="$(port_owner "$port")"; then
-            fail "port $port is already in use${owner:+ ($owner)}. ServerOS needs $(printf '%s' "$ports" | sed 's/ /, /g')."
+            fail "port $port is already in use${owner:+ ($owner)}. AthelnOS needs $(printf '%s' "$ports" | sed 's/ /, /g')."
         fi
     done
 fi
@@ -353,10 +353,10 @@ if [ ! -f .env ]; then
     say "Writing $DIR/.env"
     umask 077
     cat > .env <<EOF
-# ServerOS, self-hosted. Change a setting, then: docker compose up -d
-SERVEROS_DOMAIN=$DOMAIN
+# AthelnOS, self-hosted. Change a setting, then: docker compose up -d
+ATHELNOS_DOMAIN=$DOMAIN
 ACME_EMAIL=$EMAIL
-SERVEROS_IMAGE=$IMAGE
+ATHELNOS_IMAGE=$IMAGE
 
 # Generated for this install. Keep a copy somewhere safe: backups need
 # APP_KEY to be read back.
@@ -364,7 +364,7 @@ APP_KEY=base64:$(head -c 32 /dev/urandom | base64)
 DB_PASSWORD=$(random 24)
 DAEMON_GATEWAY_SECRET=$(random 32)
 
-# The key ServerOS signs daemon releases with. Machines check the daemon
+# The key AthelnOS signs daemon releases with. Machines check the daemon
 # they download against it before installing it.
 DAEMON_RELEASE_PUBKEY=5245716675785d7bf5dc36d783fa5c690c705da4d542082f398e3e79543d06f8
 
@@ -376,25 +376,25 @@ DAEMON_RELEASE_PUBKEY=5245716675785d7bf5dc36d783fa5c690c705da4d542082f398e3e7954
 # MAIL_PORT=587
 # MAIL_USERNAME=
 # MAIL_PASSWORD=
-# MAIL_FROM_ADDRESS=serveros@example.com
-# MAIL_FROM_NAME=ServerOS
+# MAIL_FROM_ADDRESS=athelnos@example.com
+# MAIL_FROM_NAME=AthelnOS
 
 # Once a day the panel sends serveros.com an anonymous ping: a random id for
 # this install, its version, whether it's licensed and how many workspaces,
 # people and machines it has. Nothing that says who or where you are.
-# See exactly what it sends: serveros-panel artisan install:ping --show
+# See exactly what it sends: athelnos-panel artisan install:ping --show
 # Turn it off:
-# SERVEROS_TELEMETRY=false
+# ATHELNOS_TELEMETRY=false
 EOF
     umask 022
-elif [ "$VERSION" != "latest" ] || [ "$IMAGE_GIVEN" = 1 ] || ! grep -q '^SERVEROS_IMAGE=' .env; then
-    if grep -q '^SERVEROS_IMAGE=' .env; then
-        sed_in "s|^SERVEROS_IMAGE=.*|SERVEROS_IMAGE=$IMAGE|" .env
+elif [ "$VERSION" != "latest" ] || [ "$IMAGE_GIVEN" = 1 ] || ! grep -q '^ATHELNOS_IMAGE=' .env; then
+    if grep -q '^ATHELNOS_IMAGE=' .env; then
+        sed_in "s|^ATHELNOS_IMAGE=.*|ATHELNOS_IMAGE=$IMAGE|" .env
     else
-        printf 'SERVEROS_IMAGE=%s\n' "$IMAGE" >> .env
+        printf 'ATHELNOS_IMAGE=%s\n' "$IMAGE" >> .env
     fi
 fi
-IMAGE="$(grep -E '^SERVEROS_IMAGE=' .env | tail -n1 | cut -d= -f2-)"
+IMAGE="$(grep -E '^ATHELNOS_IMAGE=' .env | tail -n1 | cut -d= -f2-)"
 
 # set_env KEY VALUE: replaces the setting, or adds it.
 set_env() {
@@ -409,9 +409,9 @@ if [ "$TUNNEL" = 1 ]; then
     # panel only listens on this server. The gateway reaches the panel inside
     # Docker with Caddy's own certificate (local_certs), since Let's Encrypt
     # can't reach it here.
-    set_env SERVEROS_TUNNEL cloudflare
+    set_env ATHELNOS_TUNNEL cloudflare
     set_env CLOUDFLARE_TUNNEL_TOKEN "$TUNNEL_TOKEN"
-    set_env SERVEROS_GATEWAY_HOST "$GATEWAY_HOST"
+    set_env ATHELNOS_GATEWAY_HOST "$GATEWAY_HOST"
     set_env COMPOSE_PROFILES tunnel
     set_env HTTP_PORT 127.0.0.1:18080
     set_env HTTPS_PORT 127.0.0.1:18443
@@ -428,7 +428,7 @@ fi
 if [ "$LOCAL" = 1 ]; then
     # Caddy makes the certificates itself, since Let's Encrypt can't reach
     # this computer. Browsers warn about them until its root is trusted.
-    set_env SERVEROS_LOCAL true
+    set_env ATHELNOS_LOCAL true
     set_env CADDY_GLOBAL_OPTIONS local_certs
     set_env GATEWAY_PANEL_CA /gateway/panel-ca.crt
     for key in HTTP_PORT HTTPS_PORT GATEWAY_PORT; do
@@ -444,7 +444,7 @@ if ! docker pull "$IMAGE"; then
     docker image inspect "$IMAGE" >/dev/null 2>&1 || fail "couldn't pull $IMAGE, and there's no image by that name here."
     warn "couldn't pull $IMAGE: using the one already here."
 fi
-# The compose file and the serveros-panel command come from the image, so
+# The compose file and the athelnos-panel command come from the image, so
 # they always match the version that runs.
 image_compose="$(docker run --rm --entrypoint cat "$IMAGE" /app/docker/self-hosted/compose.yaml)"
 # An image from before tunnels (1.1.0 and older) has no cloudflared and can't
@@ -453,12 +453,12 @@ if [ "$TUNNEL" = 1 ] && ! printf '%s' "$image_compose" | grep -q cloudflared; th
     fail "$IMAGE doesn't support Cloudflare Tunnels (1.2.0 and later do). Run the script again with --version=1.2.0, or a newer one."
 fi
 printf '%s\n' "$image_compose" > compose.yaml
-# The serveros-panel command, on the PATH when this user may write there.
-PANEL_BIN=/usr/local/bin/serveros-panel
+# The athelnos-panel command, on the PATH when this user may write there.
+PANEL_BIN=/usr/local/bin/athelnos-panel
 if [ "$LOCAL" = 1 ] && ! { [ -d /usr/local/bin ] && [ -w /usr/local/bin ]; }; then
-    PANEL_BIN="$DIR/serveros-panel"
+    PANEL_BIN="$DIR/athelnos-panel"
 fi
-docker run --rm --entrypoint cat "$IMAGE" /app/docker/self-hosted/serveros-panel > "$PANEL_BIN"
+docker run --rm --entrypoint cat "$IMAGE" /app/docker/self-hosted/athelnos-panel > "$PANEL_BIN"
 chmod 755 "$PANEL_BIN"
 # Only a compose file that gives Redis the password can have one.
 if grep -q requirepass compose.yaml && ! grep -q '^REDIS_PASSWORD=.' .env; then
@@ -466,31 +466,31 @@ if grep -q requirepass compose.yaml && ! grep -q '^REDIS_PASSWORD=.' .env; then
     printf 'REDIS_PASSWORD=%s\n' "$(random 24)" >> .env
 fi
 
-say "Starting ServerOS"
+say "Starting AthelnOS"
 docker compose up -d --remove-orphans
 
 tries=0
 until docker compose exec -T web curl -fsS http://127.0.0.1:8081/up >/dev/null 2>&1; do
     tries=$((tries + 1))
-    [ "$tries" -lt 150 ] || fail "the panel didn't start in 5 minutes. See what happened: serveros-panel logs web"
+    [ "$tries" -lt 150 ] || fail "the panel didn't start in 5 minutes. See what happened: athelnos-panel logs web"
     sleep 2
 done
 docker compose exec -T web php artisan daemon:sync-releases --no-interaction >/dev/null 2>&1 \
     || warn "couldn't fetch the daemon releases from serveros.com yet. The panel tries again every hour; until then, machines can't connect."
 
-# Every night (serveros-panel nightly): a new certificate for the gateway
+# Every night (athelnos-panel nightly): a new certificate for the gateway
 # a month before its own runs out, then a backup of the database and
 # storage, the last 14 kept. Written each time, so running the script
 # again brings the schedule up to date.
 if [ "$LOCAL" = 1 ]; then
-    : # A panel to try out: backups by hand (serveros-panel backup).
+    : # A panel to try out: backups by hand (athelnos-panel backup).
 elif grep -q '^    schedule) schedule ;;' "$PANEL_BIN"; then
-    SERVEROS_DIR="$DIR" "$PANEL_BIN" schedule
+    ATHELNOS_DIR="$DIR" "$PANEL_BIN" schedule
 elif [ -d /etc/cron.d ]; then
-    cat > /etc/cron.d/serveros-panel <<EOF
-# ServerOS: the gateway's certificate checked, then a backup into $DIR/backups (serveros-panel nightly).
-SERVEROS_DIR=$DIR
-17 3 * * * root /usr/local/bin/serveros-panel nightly >> /var/log/serveros-panel-nightly.log 2>&1
+    cat > /etc/cron.d/athelnos-panel <<EOF
+# AthelnOS: the gateway's certificate checked, then a backup into $DIR/backups (athelnos-panel nightly).
+ATHELNOS_DIR=$DIR
+17 3 * * * root /usr/local/bin/athelnos-panel nightly >> /var/log/athelnos-panel-nightly.log 2>&1
 EOF
 fi
 
@@ -501,7 +501,7 @@ if [ -n "$code" ]; then
 
       $code
 
-  (see it again with: serveros-panel setup-code)"
+  (see it again with: athelnos-panel setup-code)"
 else
     next="Open https://$DOMAIN and sign in."
 fi
@@ -511,7 +511,7 @@ if [ "$LOCAL" = 1 ]; then
     [ "${HTTPS_PORT:-443}" = 443 ] || url="https://$DOMAIN:${HTTPS_PORT##*:}"
     cat <<EOF
 
-  ServerOS is running on this computer.
+  AthelnOS is running on this computer.
 
   Open $url (in Chrome or Firefox: Safari doesn't open
   .localhost subdomains) and enter this setup code:
@@ -521,12 +521,12 @@ if [ "$LOCAL" = 1 ]; then
   The certificate is made on this computer, so the browser warns about it
   the first time. To trust it, save Caddy's root certificate:
 
-      cd $DIR && docker compose cp web:/data/caddy/pki/authorities/local/root.crt serveros-root.crt
+      cd $DIR && docker compose cp web:/data/caddy/pki/authorities/local/root.crt athelnos-root.crt
 
-  and add serveros-root.crt to your keychain (Mac) or your system's
+  and add athelnos-root.crt to your keychain (Mac) or your system's
   certificates (Linux).
 
-  This panel is for trying ServerOS. Machines on the internet can't connect
+  This panel is for trying AthelnOS. Machines on the internet can't connect
   to it; to manage real servers, install it on a server with a domain.
 
   Stop it:    cd $DIR && docker compose down
@@ -545,7 +545,7 @@ if [ "$IP_DOMAIN" = 1 ]; then
   To use your own domain, point an A record for it at this server, then
   (best before you connect machines):
 
-      serveros-panel domain panel.example.com you@example.com"
+      athelnos-panel domain panel.example.com you@example.com"
 else
     direct_note="  Make sure DNS has $DOMAIN pointing here, and that ports 80, 443 and
   8443 are open to the internet."
@@ -553,7 +553,7 @@ fi
 
 cat <<EOF
 
-  ServerOS is running.
+  AthelnOS is running.
 
   $next
 
@@ -580,10 +580,10 @@ DIRECT_EOF
 fi)
 
   Settings:   $DIR/.env (email, for one), then: cd $DIR && docker compose up -d
-  Upgrades:   serveros-panel upgrade
-  Backups:    serveros-panel backup (every night at 03:17 too, into $DIR/backups;
+  Upgrades:   athelnos-panel upgrade
+  Backups:    athelnos-panel backup (every night at 03:17 too, into $DIR/backups;
               change when in Settings › General)
   Gateway:    its certificate is renewed a month before it runs out (checked every night)
-  Help:       serveros-panel help
+  Help:       athelnos-panel help
 
 EOF

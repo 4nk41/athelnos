@@ -19,7 +19,7 @@ final class AppDeploys
     public const array FAILED = ['failed', 'timed_out', 'refused'];
 
     /**
-     * An app ServerOS builds or runs itself, as one release at a time:
+     * An app AthelnOS builds or runs itself, as one release at a time:
      * from code (a repository, or an uploaded .zip) or a prebuilt image,
      * including one from Docker Hub pinned to its digest (ImageDeploy).
      * Template stacks (a ready-made Compose file) aren't.

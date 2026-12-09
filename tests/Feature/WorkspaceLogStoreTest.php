@@ -16,7 +16,7 @@ function logStorageUrl(Workspace $workspace, string $path = ''): string
 
 function logStorageForm(array $overrides = []): array
 {
-    return ['host' => '93.184.215.10', 'port' => 5432, 'database' => 'logs', 'username' => 'serveros', 'password' => 'hunter2', 'prune' => true, ...$overrides];
+    return ['host' => '93.184.215.10', 'port' => 5432, 'database' => 'logs', 'username' => 'athelnos', 'password' => 'hunter2', 'prune' => true, ...$overrides];
 }
 
 beforeEach(fn () => $this->withoutVite());
@@ -35,7 +35,7 @@ test('only Scale workspaces can set it up', function () {
 });
 
 test('saving keeps the connection, off, and the password never reaches the page', function () {
-    config()->set('serveros.egress_ip', '198.51.100.7');
+    config()->set('athelnos.egress_ip', '198.51.100.7');
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
 
     $this->actingAs($workspace->owner)->put(logStorageUrl($workspace), logStorageForm(['prune' => false]))->assertSessionHasNoErrors();
@@ -90,10 +90,10 @@ test('testing the saved connection says whether it works, without turning it on'
 
 test('turning it on creates the tables and sends lines there', function () {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
-    $path = tempnam(sys_get_temp_dir(), 'serveros-logstore-');
+    $path = tempnam(sys_get_temp_dir(), 'athelnos-logstore-');
     $store = WorkspaceLogStore::query()->forceCreate([
         'workspace_id' => $workspace->id, 'driver' => 'sqlite', 'host' => 'db.example.com', 'port' => 5432,
-        'database' => $path, 'username' => 'serveros', 'password' => 'secret', 'enabled' => false,
+        'database' => $path, 'username' => 'athelnos', 'password' => 'secret', 'enabled' => false,
     ]);
     expect(LogStore::isExternal($workspace))->toBeFalse();
 

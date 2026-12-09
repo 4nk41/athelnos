@@ -242,7 +242,7 @@ test('create_monitor adds a monitor as the dialog does, and checks it straight a
     expect(mcpCall($workspace, $key, 'create_monitor', ['url' => 'https://b.example.com', 'machine' => (string) $theirs->id])['error'])->toBeTrue()
         ->and(Monitor::query()->count())->toBe(1);
 
-    config()->set(['monitors.allow_private' => true, 'serveros.edition' => 'self-hosted']);
+    config()->set(['monitors.allow_private' => true, 'athelnos.edition' => 'self-hosted']);
     $server = stream_socket_server('tcp://127.0.0.1:0');
     $port = (int) substr(strrchr(stream_socket_get_name($server, false), ':'), 1);
     $tcp = mcpCall($workspace, $key, 'create_monitor', ['name' => 'Postgres', 'host' => '127.0.0.1', 'port' => $port, 'interval' => 300, 'timeout' => 5, 'alerts' => false]);

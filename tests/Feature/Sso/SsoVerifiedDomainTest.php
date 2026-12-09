@@ -9,7 +9,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 require_once __DIR__.'/../../SsoHelpers.php';
 
 beforeEach(function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     config()->set('services.google.client_id', null);
     config()->set('services.google.client_secret', null);
 });
@@ -18,7 +18,7 @@ test('without Google sign-in, a domain verified here lets SSO be required', func
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     WorkspaceSsoConnection::forWorkspace($workspace)->create(['type' => 'oidc', 'name' => 'Okta'])->forceFill([
         'issuer' => SSO_ISSUER,
-        'client_id' => 'serveros-client',
+        'client_id' => 'athelnos-client',
         'client_secret' => 'shh-secret',
         'enabled' => true,
         'tested_at' => now(),

@@ -66,7 +66,7 @@ const props = defineProps<{
     twoFactor: boolean;
     maxAgents: number;
     tasks?: TaskRow[];
-    /** ServerOS's machine still being made for it. */
+    /** AthelnOS's machine still being made for it. */
     setup?: Setup | null;
 }>();
 

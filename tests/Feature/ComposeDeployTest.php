@@ -189,7 +189,7 @@ test('an app builds from a folder of its repository on a daemon that can', funct
     ])->assertAccepted();
 
     $job = sentComposeJob();
-    expect($job['base_dir'])->toBe('apps/web')->and($job['files'])->toHaveKey('.serveros/Dockerfile');
+    expect($job['base_dir'])->toBe('apps/web')->and($job['files'])->toHaveKey('.athelnos/Dockerfile');
 });
 
 test('without a folder the job is as it was', function () {

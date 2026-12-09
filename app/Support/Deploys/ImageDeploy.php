@@ -116,7 +116,7 @@ final class ImageDeploy
     }
 
     /**
-     * The image a release container runs, by its name (serveros-web-…).
+     * The image a release container runs, by its name (athelnos-web-…).
      *
      * @return array{app: string, reference: ImageReference, digest: string}|null
      */

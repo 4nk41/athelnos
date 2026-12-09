@@ -7,7 +7,7 @@ use Illuminate\Support\Str;
 
 /**
  * When the server backs the install up, and how many backups it keeps. The
- * panel only keeps the choice: serveros-panel on the server reads it with
+ * panel only keeps the choice: athelnos-panel on the server reads it with
  * panel:backup-schedule and writes its cron from it.
  */
 final class PanelBackups
@@ -43,7 +43,7 @@ final class PanelBackups
         ]);
     }
 
-    /** What serveros-panel reads: "minute hour weekday keep", the weekday a cron field. */
+    /** What athelnos-panel reads: "minute hour weekday keep", the weekday a cron field. */
     public static function forServer(): string
     {
         $settings = self::settings();

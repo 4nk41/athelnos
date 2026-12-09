@@ -35,7 +35,7 @@ export function usePanelUpdates(): void {
         if (offered) return;
         offered = true;
         clearInterval(timer);
-        toast.info(trans('ServerOS has been updated'), {
+        toast.info(trans('AthelnOS has been updated'), {
             description: trans('Reload to get the newest version.'),
             duration: Infinity,
             action: {

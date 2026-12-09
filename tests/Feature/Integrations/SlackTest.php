@@ -102,7 +102,7 @@ function slackPress(array $message, string $actionId, string $slackUser = 'U0SAM
 /** @param  array<string, string>  $extra */
 function slackCommand(string $text, string $slackUser = 'U0SAM0001', array $extra = []): TestResponse
 {
-    return slackSigned('commands', ['team_id' => FakeSlack::TEAM, 'channel_id' => 'C0ALERTS1', 'user_id' => $slackUser, 'user_name' => 'sam', 'command' => '/serveros', 'text' => $text, 'response_url' => 'https://hooks.slack.com/commands/T0FAKE001/1/fake', ...$extra]);
+    return slackSigned('commands', ['team_id' => FakeSlack::TEAM, 'channel_id' => 'C0ALERTS1', 'user_id' => $slackUser, 'user_name' => 'sam', 'command' => '/athelnos', 'text' => $text, 'response_url' => 'https://hooks.slack.com/commands/T0FAKE001/1/fake', ...$extra]);
 }
 
 function slackMonitor(Workspace $workspace): Monitor
@@ -141,8 +141,8 @@ function slackMachine(Workspace $workspace): Machine
 {
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1', 'environment' => 'production']);
     $machine->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'inventory' => ['services' => [
-        ['key' => 'docker:old', 'name' => 'serveros-shop-aaaaaaaaaaaa', 'kind' => 'app', 'status' => 'stopped', 'details' => ['managed' => 'true']],
-        ['key' => 'docker:new', 'name' => 'serveros-shop-bbbbbbbbbbbb', 'kind' => 'app', 'status' => 'running', 'details' => ['managed' => 'true']],
+        ['key' => 'docker:old', 'name' => 'athelnos-shop-aaaaaaaaaaaa', 'kind' => 'app', 'status' => 'stopped', 'details' => ['managed' => 'true']],
+        ['key' => 'docker:new', 'name' => 'athelnos-shop-bbbbbbbbbbbb', 'kind' => 'app', 'status' => 'running', 'details' => ['managed' => 'true']],
     ]]])->save();
 
     return $machine;
@@ -172,7 +172,7 @@ test('with no Slack app on the install, the Slack row keeps webhook alerts and s
 
     $items = collect($this->actingAs($workspace->owner)->get($workspace->url('/integrations'))->assertOk()->viewData('page')['props']['integrations'])->keyBy('key');
     expect($items['slack']['action'])->toBe(['label' => 'Connect', 'alerts' => true])
-        ->and($items['slack']['note'])->toContain('ServerOS Slack app');
+        ->and($items['slack']['note'])->toContain('AthelnOS Slack app');
 
     $this->actingAs($workspace->owner)->get($workspace->url('/integrations/oauth/slack'))->assertRedirect($workspace->url('/integrations'));
     slackCommand('status')->assertNotFound();
@@ -256,7 +256,7 @@ test('the account page lists the channels the app can see, and saving picks one 
 
     $this->actingAs($workspace->owner)->post($workspace->url("/integrations/{$integration->id}/channels/test"))->assertSessionHas('inertia.flash_data.toast.type', 'success');
     expect($slack->posted()[0]['channel'])->toBe('G0PRIVATE')
-        ->and($slack->posted()[0]['text'])->toContain('Test from ServerOS');
+        ->and($slack->posted()[0]['text'])->toContain('Test from AthelnOS');
 });
 
 test('a monitor going down posts Block Kit with Check now, Mute and Open, and coming back changes that message to fixed', function () {
@@ -271,8 +271,8 @@ test('a monitor going down posts Block Kit with Check now, Mute and Open, and co
     $message = slackMessage($slack);
     expect($message['text'])->toBe('Shop is down')
         ->and(FakeSlack::text($message))->toContain('Connection refused')
-        ->and(FakeSlack::actionIds($message))->toBe(['serveros.check', 'serveros.mute', 'serveros.open'])
-        ->and(FakeSlack::button($message, 'serveros.open')['url'])->toBe($workspace->url('/monitors/'.$monitor->id));
+        ->and(FakeSlack::actionIds($message))->toBe(['athelnos.check', 'athelnos.mute', 'athelnos.open'])
+        ->and(FakeSlack::button($message, 'athelnos.open')['url'])->toBe($workspace->url('/monitors/'.$monitor->id));
     $post = ChatPost::query()->sole();
     expect($post->chat)->toBe('slack')->and($post->state)->toBe(ChatPost::OPEN)->and($post->integration_id)->toBe($integration->id)
         ->and(SlackMessage::query()->sole()->ts)->toBe($message['ts']);
@@ -285,7 +285,7 @@ test('a monitor going down posts Block Kit with Check now, Mute and Open, and co
     expect($fixed['ts'])->toBe($message['ts'])
         ->and($fixed['text'])->toBe('Fixed: Shop is down')
         ->and(FakeSlack::text($fixed))->toContain('(fixed)')
-        ->and(FakeSlack::actionIds($fixed))->toBe(['serveros.open'])
+        ->and(FakeSlack::actionIds($fixed))->toBe(['athelnos.open'])
         ->and($post->fresh()->state)->toBe(ChatPost::RESOLVED);
 });
 
@@ -302,7 +302,7 @@ test('a deploy failing goes to the deploys channel, not alerts, and a channel th
     app(ChatTargets::class)->deliver(new ChatAlert($workspace, 'machine.disk', 'web-1’s disk is 91% full', ['It’s nearly out of space.'], $workspace->url('/machines/'.$machine->id), true, 'Open the machine', ['machine' => ['id' => $machine->id, 'name' => 'web-1']]));
     $failed = ChatPost::query()->sole();
     expect($failed->state)->toBe(ChatPost::FAILED)
-        ->and($failed->error)->toContain('/invite @ServerOS');
+        ->and($failed->error)->toContain('/invite @AthelnOS');
 });
 
 test('a button press is checked against the signing secret and its time', function () {
@@ -314,12 +314,12 @@ test('a button press is checked against the signing secret and its time', functi
     slackDown($monitor);
     $message = slackMessage($slack);
 
-    slackPress($message, 'serveros.mute', secret: 'not-the-secret')->assertUnauthorized();
-    slackPress($message, 'serveros.mute', at: now()->subMinutes(6)->getTimestamp())->assertUnauthorized();
+    slackPress($message, 'athelnos.mute', secret: 'not-the-secret')->assertUnauthorized();
+    slackPress($message, 'athelnos.mute', at: now()->subMinutes(6)->getTimestamp())->assertUnauthorized();
     $this->call('POST', '/api/slack/interactivity', ['payload' => '{}'])->assertUnauthorized();
     expect($monitor->fresh()->muted_until)->toBeNull();
 
-    slackPress($message, 'serveros.mute')->assertOk();
+    slackPress($message, 'athelnos.mute')->assertOk();
     expect($monitor->fresh()->muted_until?->isFuture())->toBeTrue();
 });
 
@@ -332,7 +332,7 @@ test('Mute runs as the Slack user’s member, found by verified email, and the m
     $monitor = slackMonitor($workspace);
     slackDown($monitor);
 
-    slackPress(slackMessage($slack), 'serveros.mute')->assertOk();
+    slackPress(slackMessage($slack), 'athelnos.mute')->assertOk();
 
     expect($monitor->fresh()->muted_until?->between(now()->addMinutes(59), now()->addMinutes(61)))->toBeTrue()
         ->and(ChatIdentity::query()->sole()->only(['chat', 'external_id', 'user_id']))->toBe(['chat' => 'slack', 'external_id' => 'U0SAM0001', 'user_id' => $workspace->owner->id]);
@@ -356,12 +356,12 @@ test('an unlinked Slack user gets a one-time link, and the member who opens it i
     slackDown($monitor);
     $message = slackMessage($slack);
 
-    slackPress($message, 'serveros.mute', 'U0DANA001')->assertOk();
+    slackPress($message, 'athelnos.mute', 'U0DANA001')->assertOk();
     expect($monitor->fresh()->muted_until)->toBeNull();
     $reply = collect($slack->responses)->last()['body'];
     expect($reply['response_type'])->toBe('ephemeral')
         ->and(FakeSlack::text($reply))->toContain('Link your Slack account');
-    $link = (string) FakeSlack::button($reply, 'serveros.link')['url'];
+    $link = (string) FakeSlack::button($reply, 'athelnos.link')['url'];
     expect($link)->toStartWith($workspace->url('/integrations/'.$integration->id.'/slack/link/'));
 
     $outsider = User::factory()->create();
@@ -375,7 +375,7 @@ test('an unlinked Slack user gets a one-time link, and the member who opens it i
     expect(ChatIdentity::query()->sole()->only(['external_id', 'user_id']))->toBe(['external_id' => 'U0DANA001', 'user_id' => $admin->id])
         ->and(Activity::query()->where('action', 'alerts.chat_link')->sole()->meta['by'])->toBe('link');
 
-    slackPress($message, 'serveros.mute', 'U0DANA001')->assertOk();
+    slackPress($message, 'athelnos.mute', 'U0DANA001')->assertOk();
     expect($monitor->fresh()->muted_until)->not->toBeNull()
         ->and(Activity::query()->where('action', 'monitor.mute')->sole()->user_id)->toBe($admin->id);
 });
@@ -389,7 +389,7 @@ test('a member whose role can’t manage machines is told so and nothing changes
     $monitor = slackMonitor($workspace);
     slackDown($monitor);
 
-    slackPress(slackMessage($slack), 'serveros.mute', 'U0VIEW001')->assertOk();
+    slackPress(slackMessage($slack), 'athelnos.mute', 'U0VIEW001')->assertOk();
 
     expect($monitor->fresh()->muted_until)->toBeNull()
         ->and(FakeSlack::text(collect($slack->responses)->last()['body']))->toContain('can’t do that')
@@ -411,7 +411,7 @@ test('Check now checks the monitor as the member and notes the result on the mes
         });
     });
 
-    slackPress(slackMessage($slack), 'serveros.check')->assertOk();
+    slackPress(slackMessage($slack), 'athelnos.check')->assertOk();
 
     $text = FakeSlack::text(slackMessage($slack));
     expect($text)->toContain($workspace->owner->name.': Checking Shop now.')
@@ -430,10 +430,10 @@ test('Restart on a service alert restarts it as the member, and the message says
         'machine' => ['id' => $machine->id, 'name' => 'web-1'], 'service' => ['key' => 'docker:new', 'name' => 'shop'],
     ]));
     $message = slackMessage($slack);
-    expect(FakeSlack::actionIds($message))->toContain('serveros.restart')
-        ->and(FakeSlack::button($message, 'serveros.restart')['text']['text'])->toBe('Restart shop');
+    expect(FakeSlack::actionIds($message))->toContain('athelnos.restart')
+        ->and(FakeSlack::button($message, 'athelnos.restart')['text']['text'])->toBe('Restart shop');
 
-    slackPress($message, 'serveros.restart')->assertOk();
+    slackPress($message, 'athelnos.restart')->assertOk();
     $job = DaemonJob::query()->where('kind', 'service_action')->sole();
     expect($job->user_id)->toBe($workspace->owner->id)
         ->and($job->command['job'])->toMatchArray(['service' => 'docker:new', 'action' => 'restart'])
@@ -461,12 +461,12 @@ test('a deploy notice offers Roll back to the version before, which rolls back a
 
     expect($slack->messages['C0ALERTS1'] ?? [])->toBe([]);
     $notice = slackMessage($slack, 'C0DEPLOY1');
-    expect(FakeSlack::actionIds($notice))->toBe(['serveros.rollback', 'serveros.open'])
-        ->and(FakeSlack::button($notice, 'serveros.rollback')['text']['text'])->toBe('Roll back to aaaaaaa')
-        ->and(FakeSlack::button($notice, 'serveros.rollback')['confirm']['confirm']['text'])->toBe('Roll back')
+    expect(FakeSlack::actionIds($notice))->toBe(['athelnos.rollback', 'athelnos.open'])
+        ->and(FakeSlack::button($notice, 'athelnos.rollback')['text']['text'])->toBe('Roll back to aaaaaaa')
+        ->and(FakeSlack::button($notice, 'athelnos.rollback')['confirm']['confirm']['text'])->toBe('Roll back')
         ->and(FakeSlack::text($notice))->toContain('`bbbbbbb`');
 
-    slackPress($notice, 'serveros.rollback')->assertOk();
+    slackPress($notice, 'athelnos.rollback')->assertOk();
     $rollback = DaemonJob::query()->where('kind', 'rollback')->sole();
     expect($rollback->command['job'])->toMatchArray(['service' => 'shop', 'release' => SLACK_OLD])
         ->and($rollback->user_id)->toBe($workspace->owner->id)
@@ -476,10 +476,10 @@ test('a deploy notice offers Roll back to the version before, which rolls back a
     app(SlackChat::class)->jobFinished($rollback);
     $after = slackMessage($slack, 'C0DEPLOY1');
     expect(FakeSlack::text($after))->toContain('Rolled back to aaaaaaa.')
-        ->and(FakeSlack::actionIds($after))->toBe(['serveros.open']);
+        ->and(FakeSlack::actionIds($after))->toBe(['athelnos.open']);
 });
 
-test('/serveros answers help at once, and status and machine through response_url for linked members', function () {
+test('/athelnos answers help at once, and status and machine through response_url for linked members', function () {
     $slack = FakeSlack::install();
     $workspace = Workspace::factory()->create();
     slackAccount($workspace);
@@ -499,10 +499,10 @@ test('/serveros answers help at once, and status and machine through response_ur
     expect(FakeSlack::text(collect($slack->responses)->last()['body']))->toContain('There’s no “reboot” command');
 
     slackSigned('commands', ['team_id' => 'T0OTHER01', 'user_id' => 'U0SAM0001', 'text' => 'status', 'response_url' => 'https://hooks.slack.com/commands/x/1/y'])->assertOk();
-    expect(FakeSlack::text(collect($slack->responses)->last()['body']))->toContain('isn’t connected to a ServerOS workspace');
+    expect(FakeSlack::text(collect($slack->responses)->last()['body']))->toContain('isn’t connected to a AthelnOS workspace');
 });
 
-test('/serveros deploy finds the latest commit, asks first, and deploys it as the member when confirmed', function () {
+test('/athelnos deploy finds the latest commit, asks first, and deploys it as the member when confirmed', function () {
     $slack = FakeSlack::install();
     slackGateway();
     Http::fake(['api.github.com/repos/acme/shop' => Http::response(['default_branch' => 'main', 'private' => false]), 'api.github.com/repos/acme/shop/commits/*' => Http::response(['sha' => SLACK_NEWEST])]);
@@ -520,13 +520,13 @@ test('/serveros deploy finds the latest commit, asks first, and deploys it as th
     $ask = collect($slack->responses)->last()['body'];
     expect(FakeSlack::text($ask))->toContain('Deploy shop on web-1?')
         ->and(FakeSlack::text($ask))->toContain('`bbbbbbb` → `ccccccc`')
-        ->and(FakeSlack::actionIds($ask))->toBe(['serveros.deploy', 'serveros.cancel'])
+        ->and(FakeSlack::actionIds($ask))->toBe(['athelnos.deploy', 'athelnos.cancel'])
         ->and(DaemonJob::query()->where('kind', 'deploy')->count())->toBe(1);
 
-    slackPress($ask, 'serveros.cancel')->assertOk();
+    slackPress($ask, 'athelnos.cancel')->assertOk();
     expect(DaemonJob::query()->where('kind', 'deploy')->count())->toBe(1);
 
-    slackPress($ask, 'serveros.deploy')->assertOk();
+    slackPress($ask, 'athelnos.deploy')->assertOk();
     $deploy = DaemonJob::query()->where('kind', 'deploy')->latest('created_at')->first();
     expect($deploy->command['job']['commit'])->toBe(SLACK_NEWEST)
         ->and($deploy->user_id)->toBe($workspace->owner->id)
@@ -546,7 +546,7 @@ test('a revoked token marks the account failing, and the posts and people show o
     slackKnows($slack, 'U0SAM0001', $workspace->owner);
     $monitor = slackMonitor($workspace);
     slackDown($monitor);
-    slackPress(slackMessage($slack), 'serveros.mute')->assertOk();
+    slackPress(slackMessage($slack), 'athelnos.mute')->assertOk();
 
     $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$integration->id))
         ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $page) => $page

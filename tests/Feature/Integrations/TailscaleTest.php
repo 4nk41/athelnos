@@ -187,7 +187,7 @@ test('the account page lists devices and matches machines by tailnet address, pu
         ->and($byHost['twin']['machine'])->toBeNull()
         ->and($byHost['friends-laptop']['machine'])->toBeNull()
         ->and(collect($props['machines'])->pluck('name')->all())->toBe(['twin-a', 'twin-b'])
-        ->and($props['tags'])->toBe(['tag:serveros'])
+        ->and($props['tags'])->toBe(['tag:athelnos'])
         ->and($integration->fresh()->meta['devices'])->toBe(5);
 
     unset($this->tailscale->devices[array_key_first($this->tailscale->devices)]);
@@ -217,12 +217,12 @@ test('add to tailnet makes a one-off key, deploys Tailscale with it, and links t
     expect($response->json('change'))->toMatchArray(['kind' => 'join', 'state' => 'running', 'step' => 'install', 'hostname' => 'web-1']);
 
     $key = $this->tailscale->lastKey();
-    expect($key)->toMatchArray(['reusable' => false, 'preauthorized' => true, 'ephemeral' => false, 'tags' => ['tag:serveros'], 'expirySeconds' => 900, 'description' => 'ServerOS Web 1']);
+    expect($key)->toMatchArray(['reusable' => false, 'preauthorized' => true, 'ephemeral' => false, 'tags' => ['tag:athelnos'], 'expirySeconds' => 900, 'description' => 'AthelnOS Web 1']);
 
     $sent = tsJobsSent();
     expect($sent)->toHaveCount(1)
         ->and($sent[0])->toMatchArray(['type' => 'deploy', 'service' => 'tailscale', 'compose_file' => 'compose.yaml', 'snapshot_before' => false])
-        ->and($sent[0]['env'])->toBe(['TS_HOSTNAME' => 'web-1', 'TS_EXTRA_ARGS' => '--advertise-tags=tag:serveros', 'TS_AUTHKEY' => $key['key']])
+        ->and($sent[0]['env'])->toBe(['TS_HOSTNAME' => 'web-1', 'TS_EXTRA_ARGS' => '--advertise-tags=tag:athelnos', 'TS_AUTHKEY' => $key['key']])
         ->and($sent[0]['files']['compose.yaml'])->toContain('network_mode: host')->toContain('/dev/net/tun')->toContain('NET_ADMIN')->toContain('TS_AUTH_ONCE: "true"');
 
     $job = DaemonJob::query()->where('kind', 'deploy')->sole();
@@ -247,7 +247,7 @@ test('add to tailnet makes a one-off key, deploys Tailscale with it, and links t
     expect($change->fresh())->state->toBe('done')
         ->and($change->fresh()->result)->toBe(['name' => 'web-1.tail1234.ts.net', 'address' => '100.101.102.103'])
         ->and($device->linked_by)->toBe('joined')
-        ->and($device->tags)->toBe(['tag:serveros'])
+        ->and($device->tags)->toBe(['tag:athelnos'])
         ->and($this->tailscale->keys[$key['id']]['deleted'])->toBeTrue();
 
     $tailnet = $this->get($workspace->url("/machines/{$machine->id}/settings"))->assertOk()->viewData('page')['props']['tailnet'];
@@ -294,7 +294,7 @@ test('when the daemon refuses in read-only mode the change says so, offers the c
 test('when the panel can’t send work, nothing is made and the commands are offered instead, with a key shown once', function () {
     config()->set('daemon.commands_enabled', false);
     $workspace = Workspace::factory()->create();
-    tsAccount($workspace, settings: ['tags' => ['tag:serveros', 'tag:web']]);
+    tsAccount($workspace, settings: ['tags' => ['tag:athelnos', 'tag:web']]);
     $machine = tsMachine($workspace);
 
     $this->actingAs($workspace->owner)->postJson($workspace->url("/machines/{$machine->id}/tailnet"))
@@ -308,7 +308,7 @@ test('when the panel can’t send work, nothing is made and the commands are off
     expect($response->headers->get('Cache-Control'))->toContain('no-store')
         ->and($response->json('commands'))->toBe([
             'curl -fsSL https://tailscale.com/install.sh | sh',
-            'sudo tailscale up --auth-key='.$key['key'].' --hostname=web-1 --advertise-tags=tag:serveros,tag:web',
+            'sudo tailscale up --auth-key='.$key['key'].' --hostname=web-1 --advertise-tags=tag:athelnos,tag:web',
         ])
         ->and($response->json('change'))->toMatchArray(['manual' => true, 'step' => 'connect'])
         ->and(array_column($response->json('change.steps'), 'state', 'key'))->toBe(['connect' => 'current'])
@@ -348,14 +348,14 @@ test('a tag the tailnet doesn’t allow comes back in words, and nothing is sent
     $this->putJson($workspace->url("/integrations/{$integration->id}/tailnet"), ['tags' => ['prod']])->assertStatus(422)->assertJsonValidationErrors('tags.0');
 
     $this->postJson($workspace->url("/machines/{$machine->id}/tailnet"))->assertStatus(409)
-        ->assertJson(['error' => 'Tailscale won’t make a key with those tags. Add each tag to tagOwners in your tailnet’s access controls, or change the tags ServerOS uses.']);
+        ->assertJson(['error' => 'Tailscale won’t make a key with those tags. Add each tag to tagOwners in your tailnet’s access controls, or change the tags AthelnOS uses.']);
     expect(tsJobsSent())->toBe([]);
 });
 
 test('remove from tailnet logs out, removes the container and deletes the device', function () {
     $workspace = Workspace::factory()->create();
     $integration = tsAccount($workspace);
-    $machine = tsMachine($workspace, attributes: ['inventory' => ['services' => [['key' => 'docker:aaaabbbbcccc', 'name' => 'serveros-tailscale', 'kind' => 'container', 'details' => ['compose_project' => 'serveros-tailscale']]]]]);
+    $machine = tsMachine($workspace, attributes: ['inventory' => ['services' => [['key' => 'docker:aaaabbbbcccc', 'name' => 'athelnos-tailscale', 'kind' => 'container', 'details' => ['compose_project' => 'athelnos-tailscale']]]]]);
     $nodeId = $this->tailscale->device('web-1', '100.64.0.7');
     tsAccountProps($workspace, $integration);
 
@@ -441,7 +441,7 @@ test('disconnecting says which machines stay on the tailnet and changes nothing 
     tsAccountProps($workspace, $integration);
 
     $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$integration->id))->assertInertia(fn (Assert $page) => $page
-        ->where('dependents', ['1 machine stays on the tailnet, but ServerOS stops showing its address and can’t take it off.'])
+        ->where('dependents', ['1 machine stays on the tailnet, but AthelnOS stops showing its address and can’t take it off.'])
         ->where('usage.0', 'web-1 is on this tailnet. Its page shows its tailnet name and address.'));
 
     $this->delete($workspace->url('/integrations/'.$integration->id), ['confirm' => 'tail1234.ts.net'])->assertRedirect();
@@ -454,6 +454,6 @@ test('the install has the hostname as a DNS label and the commands to clean up m
     $workspace = Workspace::factory()->create();
     expect(TailscaleInstall::hostname(tsMachine($workspace, 'Ünïcode Box_02!')))->toBe('unicode-box-02')
         ->and(TailscaleInstall::hostname(tsMachine($workspace, '!!!')))->toStartWith('machine-')
-        ->and(TailscaleInstall::leaveCommands(tsMachine($workspace, 'x', ['inventory' => ['services' => [['key' => 'docker:abc', 'name' => 'serveros-tailscale']]]])))
-        ->toBe(['sudo docker exec serveros-tailscale tailscale logout', 'sudo docker rm -f serveros-tailscale', 'sudo docker volume rm serveros-tailscale_state']);
+        ->and(TailscaleInstall::leaveCommands(tsMachine($workspace, 'x', ['inventory' => ['services' => [['key' => 'docker:abc', 'name' => 'athelnos-tailscale']]]])))
+        ->toBe(['sudo docker exec athelnos-tailscale tailscale logout', 'sudo docker rm -f athelnos-tailscale', 'sudo docker volume rm athelnos-tailscale_state']);
 });

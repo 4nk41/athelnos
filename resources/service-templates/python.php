@@ -11,12 +11,12 @@ return [
     'port_editable' => true,
     'health' => '/',
     'notes' => 'Listen on 0.0.0.0 and the PORT environment variable.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [
         ['key' => 'START_COMMAND', 'label' => 'Start command', 'default' => 'python main.py'],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=8000
 WORKDIR /app

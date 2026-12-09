@@ -2909,7 +2909,7 @@ html.dark .dark-art {
     filter: invert(0.96) hue-rotate(180deg);
 }
 
-html.dark img[src$='serveros-logo.svg'].invert:not(.dark .dark *) {
+html.dark img[src$='athelnos-logo.svg'].invert:not(.dark .dark *) {
     filter: none;
 }
 

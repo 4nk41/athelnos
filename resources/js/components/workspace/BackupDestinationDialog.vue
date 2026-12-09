@@ -412,7 +412,7 @@ const labelClass = 'text-[12.5px]/4 text-(--ds-text-muted)';
                                         {{
                                             shortcut.accounts.length
                                                 ? $t(
-                                                      'ServerOS can make the bucket and a key that only reaches it in :account.',
+                                                      'AthelnOS can make the bucket and a key that only reaches it in :account.',
                                                       {
                                                           account:
                                                               shortcut
@@ -421,7 +421,7 @@ const labelClass = 'text-[12.5px]/4 text-(--ds-text-muted)';
                                                       },
                                                   )
                                                 : $t(
-                                                      'Connect your :provider account and ServerOS makes the bucket and a key that only reaches it.',
+                                                      'Connect your :provider account and AthelnOS makes the bucket and a key that only reaches it.',
                                                       {
                                                           provider:
                                                               shortcut.name,
@@ -545,7 +545,7 @@ const labelClass = 'text-[12.5px]/4 text-(--ds-text-muted)';
                                         <Input
                                             id="dest-prefix"
                                             v-model="form.prefix"
-                                            :placeholder="$t('serveros')"
+                                            :placeholder="$t('athelnos')"
                                             autocomplete="off"
                                             spellcheck="false"
                                             class="font-ui-mono text-[13px]"
@@ -651,10 +651,10 @@ const labelClass = 'text-[12.5px]/4 text-(--ds-text-muted)';
                                 <p
                                     class="text-[12.5px]/4.5 text-(--ds-text-faint)"
                                 >
-                                    {{ $t('ServerOS adds a') }}
+                                    {{ $t('AthelnOS adds a') }}
                                     <code
                                         class="font-ui-mono text-(--ds-text-muted)"
-                                        >serveros-backups</code
+                                        >athelnos-backups</code
                                     >
                                     {{
                                         $t(
@@ -663,7 +663,7 @@ const labelClass = 'text-[12.5px]/4 text-(--ds-text-muted)';
                                     }}
                                     <code
                                         class="font-ui-mono text-(--ds-text-muted)"
-                                        >/var/lib/serveros-backups</code
+                                        >/var/lib/athelnos-backups</code
                                     >{{
                                         $t(
                                             '. Other machines send to it over SSH, so port 22 needs to be open to them.',

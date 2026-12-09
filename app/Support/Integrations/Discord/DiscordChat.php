@@ -87,7 +87,7 @@ final class DiscordChat extends ThreadedChat
             'type' => 2,
             'style' => $action === ChatAction::CheckNow ? 1 : 2,
             'label' => mb_substr($alert->label($action), 0, 80),
-            'custom_id' => "serveros:{$action->value}:{$post->id}",
+            'custom_id' => "athelnos:{$action->value}:{$post->id}",
         ], $actions);
         if (preg_match('#^https?://#i', $alert->url) === 1) {
             $buttons[] = ['type' => 2, 'style' => 5, 'label' => mb_substr($alert->actionLabel, 0, 80), 'url' => $alert->url];

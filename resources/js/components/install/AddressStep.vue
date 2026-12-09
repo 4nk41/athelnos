@@ -47,7 +47,7 @@ onMounted(() => {
         :title="$t('The panel’s address')"
         :description="
             $t(
-                'Where you and your team open ServerOS. Workspaces open on its subdomains, like acme.panel.example.com.',
+                'Where you and your team open AthelnOS. Workspaces open on its subdomains, like acme.panel.example.com.',
             )
         "
     />
@@ -77,7 +77,7 @@ onMounted(() => {
                 {{
                     docker
                         ? $t(
-                              'Set by the install. To change it, set SERVEROS_DOMAIN in /opt/serveros/.env, then run: cd /opt/serveros && docker compose up -d',
+                              'Set by the install. To change it, set ATHELNOS_DOMAIN in /opt/athelnos/.env, then run: cd /opt/athelnos && docker compose up -d',
                           )
                         : $t(
                               'Set outside the panel (APP_URL), so it’s changed there.',

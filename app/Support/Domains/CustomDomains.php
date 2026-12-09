@@ -82,7 +82,7 @@ final class CustomDomains
     public static function resolve(string $host): ?array
     {
         $host = strtolower($host);
-        $ours = config('serveros.status_page');
+        $ours = config('athelnos.status_page');
         if (is_string($ours) && $ours !== '' && $host === 'status.'.config('app.domain')) {
             return ['workspace' => 0, 'slug' => '', 'purpose' => WorkspaceDomain::STATUS, 'page' => $ours, 'path' => null];
         }
@@ -132,7 +132,7 @@ final class CustomDomains
         return match (true) {
             strlen($hostname) > 253 || preg_match('/^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/', $hostname) !== 1 => 'That isn’t a domain name, like ops.example.com.',
             $hostname === $ours || str_ends_with($hostname, ".{$ours}") => 'That’s one of ours. Use a domain of your own.',
-            count($labels) < 3 => 'Use a subdomain, like ops.'.$hostname.'. Root domains can’t point at ServerOS.',
+            count($labels) < 3 => 'Use a subdomain, like ops.'.$hostname.'. Root domains can’t point at AthelnOS.',
             ctype_digit(end($labels)) => 'Use a domain name, not an IP address.',
             WorkspaceDomain::query()->where('hostname', $hostname)->exists() => 'That domain is already connected to a workspace.',
             default => null,

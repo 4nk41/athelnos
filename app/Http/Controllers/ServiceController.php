@@ -19,7 +19,7 @@ class ServiceController extends Controller
 {
     public function index(Workspace $workspace, ServiceTemplateCatalog $templates): Response
     {
-        // ServerOS's agent machines live on the Agents side.
+        // AthelnOS's agent machines live on the Agents side.
         $machines = $workspace->countedMachines()->orderBy('name')->get();
 
         return Inertia::render('workspace/Services', [

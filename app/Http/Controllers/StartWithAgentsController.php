@@ -14,7 +14,7 @@ class StartWithAgentsController extends Controller
 {
     public function __invoke(Request $request): RedirectResponse
     {
-        abort_unless((bool) config('serveros.agents'), 404);
+        abort_unless((bool) config('athelnos.agents'), 404);
         $to = route('dashboard', ['to' => '/agents']);
 
         if ($request->user() !== null) {

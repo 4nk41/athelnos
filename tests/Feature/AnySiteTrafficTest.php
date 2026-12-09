@@ -44,8 +44,8 @@ function anySiteMachine(string $daemon = '0.1.1-pre.48', bool $collecting = true
         'traffic' => ['enabled' => $collecting, 'previous' => $collecting, 'job' => null, 'sites' => 0],
         'inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
             $service('systemd:caddy.service', 'caddy', 'web_server', ['ports' => [80, 443]]),
-            $service('systemd:serveros-queue.service', 'serveros-queue', 'app', ['working_dir' => '/var/www/serveros']),
-            $service('systemd:serveros-ssr.service', 'serveros-ssr', 'app', ['working_dir' => '/var/www/serveros/', 'ports' => [13714]]),
+            $service('systemd:athelnos-queue.service', 'athelnos-queue', 'app', ['working_dir' => '/var/www/athelnos']),
+            $service('systemd:athelnos-ssr.service', 'athelnos-ssr', 'app', ['working_dir' => '/var/www/athelnos/', 'ports' => [13714]]),
             $service('systemd:php8.4-fpm.service', 'php8.4-fpm', 'runtime'),
             $service('systemd:other.service', 'other', 'app', ['working_dir' => '/var/www2', 'ports' => [4000]]),
             $service('systemd:postgresql.service', 'postgresql', 'database', ['ports' => [5432]]),
@@ -54,12 +54,12 @@ function anySiteMachine(string $daemon = '0.1.1-pre.48', bool $collecting = true
             $service('docker:cccccccccccc', 'web', 'container', ['ports' => [8080], 'details' => ['image' => 'nginx:alpine']]),
         ]],
         'traffic_sites' => ExistingSites::stored([
-            ['site' => 'caddy.any', 'server' => 'caddy', 'names' => [], 'logs' => ['/var/log/caddy/access.log'], 'timed' => true, 'configs' => ['/etc/caddy/Caddyfile'], 'catch_all' => true, 'roots' => ['/var/www/serveros/public'], 'sockets' => ['/run/php/php8.4-fpm.sock'], 'editable' => true],
-            ['site' => 'caddy.gateway.serveros.com', 'server' => 'caddy', 'names' => ['gateway.serveros.com'], 'logs' => ['/var/log/caddy/access.log'], 'timed' => true, 'configs' => ['/etc/caddy/Caddyfile'], 'roots' => ['/var/www/serveros/public'], 'sockets' => ['/run/php/php8.4-fpm-daemon.sock'], 'editable' => true],
-            ['site' => 'caddy.releases.serveros.com', 'server' => 'caddy', 'names' => ['releases.serveros.com'], 'logs' => ['/var/log/caddy/access.log'], 'timed' => true, 'configs' => ['/etc/caddy/Caddyfile'], 'roots' => ['/var/www/serveros-releases/shared/public/releases/daemon'], 'editable' => true],
+            ['site' => 'caddy.any', 'server' => 'caddy', 'names' => [], 'logs' => ['/var/log/caddy/access.log'], 'timed' => true, 'configs' => ['/etc/caddy/Caddyfile'], 'catch_all' => true, 'roots' => ['/var/www/athelnos/public'], 'sockets' => ['/run/php/php8.4-fpm.sock'], 'editable' => true],
+            ['site' => 'caddy.gateway.serveros.com', 'server' => 'caddy', 'names' => ['gateway.serveros.com'], 'logs' => ['/var/log/caddy/access.log'], 'timed' => true, 'configs' => ['/etc/caddy/Caddyfile'], 'roots' => ['/var/www/athelnos/public'], 'sockets' => ['/run/php/php8.4-fpm-daemon.sock'], 'editable' => true],
+            ['site' => 'caddy.releases.serveros.com', 'server' => 'caddy', 'names' => ['releases.serveros.com'], 'logs' => ['/var/log/caddy/access.log'], 'timed' => true, 'configs' => ['/etc/caddy/Caddyfile'], 'roots' => ['/var/www/athelnos-releases/shared/public/releases/daemon'], 'editable' => true],
             ['site' => 'caddy.quiet.test', 'server' => 'caddy', 'names' => ['quiet.test'], 'configs' => ['/etc/caddy/Caddyfile'], 'unlogged' => 'off', 'editable' => true],
             ['site' => 'traefik-coolify-proxy.shop.test', 'server' => 'traefik', 'names' => ['shop.test'], 'logs' => ['/dev/stdout'], 'timed' => true, 'configs' => ['its command line'], 'container' => 'coolify-proxy', 'upstream_containers' => ['shop-app']],
-            ['site' => 'nginx-web.static.test', 'server' => 'nginx', 'names' => ['static.test'], 'logs' => ['/var/log/nginx/access.log'], 'configs' => ['/etc/nginx/conf.d/default.conf'], 'container' => 'web', 'roots' => ['/var/www/serveros/public']],
+            ['site' => 'nginx-web.static.test', 'server' => 'nginx', 'names' => ['static.test'], 'logs' => ['/var/log/nginx/access.log'], 'configs' => ['/etc/nginx/conf.d/default.conf'], 'container' => 'web', 'roots' => ['/var/www/athelnos/public']],
             ['site' => 'nginx-web.quiet.test', 'server' => 'nginx', 'names' => ['quiet.test'], 'configs' => ['/etc/nginx/conf.d/default.conf'], 'container' => 'web', 'unlogged' => 'off'],
         ]),
     ])->save();
@@ -88,7 +88,7 @@ test('the reported sites keep what ties them to services, and junk is dropped', 
     $sites = collect(ExistingSites::all($machine))->keyBy('site');
 
     expect($sites)->toHaveCount(7)
-        ->and($sites['caddy.any'])->toMatchArray(['catchAll' => true, 'roots' => ['/var/www/serveros/public'], 'sockets' => ['/run/php/php8.4-fpm.sock'], 'editable' => true, 'unlogged' => null])
+        ->and($sites['caddy.any'])->toMatchArray(['catchAll' => true, 'roots' => ['/var/www/athelnos/public'], 'sockets' => ['/run/php/php8.4-fpm.sock'], 'editable' => true, 'unlogged' => null])
         ->and($sites['caddy.quiet.test'])->toMatchArray(['unlogged' => 'off', 'logs' => []])
         ->and($sites['traefik-coolify-proxy.shop.test'])->toMatchArray(['container' => 'coolify-proxy', 'apps' => ['shop-app'], 'editable' => false])
         ->and(ExistingSites::label($sites['caddy.any']))->toBe('All other hosts');
@@ -109,7 +109,7 @@ test('a Laravel app’s systemd services show the Caddy sites whose root is in t
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
 
-    foreach (['systemd:serveros-queue.service', 'systemd:serveros-ssr.service'] as $key) {
+    foreach (['systemd:athelnos-queue.service', 'systemd:athelnos-ssr.service'] as $key) {
         $this->actingAs($viewer)->get($base."/machines/{$machine->id}/services/{$key}/traffic")
             ->assertOk()
             ->assertInertia(fn ($page) => $page->where('siteTraffic.role', 'app')
@@ -179,7 +179,7 @@ test('a web server’s page lists its own sites, the ones with no log last, and 
 
 test('with traffic off or an older daemon the tab still shows, saying what to do', function () {
     [$workspace, $machine, $base] = anySiteMachine(collecting: false);
-    $this->actingAs($workspace->owner)->get($base."/machines/{$machine->id}/services/systemd:serveros-queue.service/traffic")
+    $this->actingAs($workspace->owner)->get($base."/machines/{$machine->id}/services/systemd:athelnos-queue.service/traffic")
         ->assertInertia(fn ($page) => $page->where('siteTraffic.collecting', false)->has('siteTraffic.sites', 2));
 
     // A daemon that counts host nginx and Apache only: Caddy needs the newer one.
@@ -187,10 +187,10 @@ test('with traffic off or an older daemon the tab still shows, saying what to do
     $this->actingAs($workspace->owner)->get($base."/machines/{$machine->id}/services/systemd:caddy.service/traffic")
         ->assertInertia(fn ($page) => $page->where('siteTraffic.role', 'server')
             ->where('siteTraffic.sites', [])
-            ->where('siteTraffic.update', 'Update the ServerOS daemon on web-1 to v0.1.1-pre.48 or later to count this service’s traffic.'));
+            ->where('siteTraffic.update', 'Update the AthelnOS daemon on web-1 to v0.1.1-pre.48 or later to count this service’s traffic.'));
     $this->actingAs($workspace->owner)->get($base."/machines/{$machine->id}/services/systemd:other.service/traffic")
         ->assertInertia(fn ($page) => $page->where('siteTraffic.canAddFile', false)
-            ->where('siteTraffic.update', 'Update the ServerOS daemon on web-1 to v0.1.1-pre.48 or later to count this service’s traffic.'));
+            ->where('siteTraffic.update', 'Update the AthelnOS daemon on web-1 to v0.1.1-pre.48 or later to count this service’s traffic.'));
 });
 
 test('the machine’s table links each site to its web server’s page and lists unlogged ones last', function () {
@@ -222,28 +222,28 @@ test('a site’s log is started and stopped by someone who manages machines, dry
     $this->actingAs($workspace->owner)->postJson($url, ['action' => 'add', 'apply' => true])->assertStatus(202);
     expect(ActivityLine::describe(Activity::query()->where('action', 'machine.traffic_logging')->sole(), false)['verb'])->toBe('started logging quiet.test on');
 
-    // Nothing ServerOS added to take out; containers aren't changed; old daemons can't.
+    // Nothing AthelnOS added to take out; containers aren't changed; old daemons can't.
     $this->actingAs($workspace->owner)->postJson($url, ['action' => 'remove', 'apply' => false])->assertStatus(409);
     $this->actingAs($workspace->owner)->postJson($base."/machines/{$machine->id}/sites/nginx-web.quiet.test/logging", ['action' => 'add', 'apply' => false])
         ->assertStatus(409)
-        ->assertJsonPath('error', 'This site’s server runs in the container web, so ServerOS won’t change its config. Turn on its access log in the container’s config instead.');
+        ->assertJsonPath('error', 'This site’s server runs in the container web, so AthelnOS won’t change its config. Turn on its access log in the container’s config instead.');
     $this->actingAs($workspace->owner)->postJson($url, ['action' => 'sideways', 'apply' => false])->assertStatus(422);
 
     $machine->forceFill(['daemon_version' => '0.1.1-pre.47'])->save();
     $this->actingAs($workspace->owner)->postJson($url, ['action' => 'add', 'apply' => false])->assertStatus(409);
 });
 
-test('a log ServerOS added can be taken out again', function () {
+test('a log AthelnOS added can be taken out again', function () {
     [$workspace, $machine, $base] = anySiteMachine();
     $sites = $machine->traffic_sites;
-    $sites['sites'][3] = [...$sites['sites'][3], 'copy' => true, 'unlogged' => null, 'logs' => ['/var/log/serveros-traffic/existing/caddy.quiet.test.log']];
+    $sites['sites'][3] = [...$sites['sites'][3], 'copy' => true, 'unlogged' => null, 'logs' => ['/var/log/athelnos-traffic/existing/caddy.quiet.test.log']];
     $machine->forceFill(['traffic_sites' => $sites])->save();
     $url = $base."/machines/{$machine->id}/sites/caddy.quiet.test/logging";
 
     $this->actingAs($workspace->owner)->postJson($url, ['action' => 'add', 'apply' => false])->assertStatus(409);
     $jobId = $this->actingAs($workspace->owner)->postJson($url, ['action' => 'remove', 'apply' => true])->assertStatus(202)->json('jobId');
     expect(DaemonJob::query()->findOrFail($jobId)->command['job']['action'])->toBe('remove')
-        ->and(ActivityLine::describe(Activity::query()->where('action', 'machine.traffic_logging')->sole(), false)['verb'])->toBe('took ServerOS’s log out of quiet.test’s config on');
+        ->and(ActivityLine::describe(Activity::query()->where('action', 'machine.traffic_logging')->sole(), false)['verb'])->toBe('took AthelnOS’s log out of quiet.test’s config on');
 });
 
 test('an app’s own log file can be counted and stopped', function () {
@@ -275,7 +275,7 @@ test('list_site_traffic, get_site_traffic and change_site_logging cover every ki
         ->and(collect($list['data']['sites'])->firstWhere('site', 'caddy.quiet.test'))->toMatchArray(['server' => 'Caddy', 'unlogged' => 'off']);
 
     $one = mcpCall($workspace, $read, 'get_site_traffic', ['machine' => 'web-1', 'site' => 'caddy.quiet.test']);
-    expect($one['data']['note'])->toBe('Caddy writes no access log for this site, so there’s nothing to count. change_site_logging can add a log of ServerOS’s own to its config.');
+    expect($one['data']['note'])->toBe('Caddy writes no access log for this site, so there’s nothing to count. change_site_logging can add a log of AthelnOS’s own to its config.');
     $container = mcpCall($workspace, $read, 'get_site_traffic', ['machine' => 'web-1', 'site' => 'nginx-web.quiet.test']);
     expect($container['data']['note'])->toBe('nginx in web writes no access log for this site, so there’s nothing to count. Turn on its access log in the container’s config.');
 

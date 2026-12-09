@@ -12,7 +12,7 @@ function feedRelease(string $version, string $channel = 'stable'): array
 {
     return [
         'version' => $version,
-        'url' => "https://releases.serveros.com/{$version}/serverosd-{$version}-linux-amd64",
+        'url' => "https://releases.serveros.com/{$version}/athelnosd-{$version}-linux-amd64",
         'sha256' => hash('sha256', $version),
         'signature' => base64_encode(str_repeat('s', 64)),
         'channel' => $channel,
@@ -38,7 +38,7 @@ test('a self-hosted panel copies serveros.com’s daemon releases, so its machin
     expect(DaemonRelease::query()->count())->toBe(2)
         ->and(DaemonRelease::latest('stable', 'amd64')?->toCandidate())->toMatchArray([
             'version' => 'v0.1.1-pre.36',
-            'url' => 'https://releases.serveros.com/v0.1.1-pre.36/serverosd-v0.1.1-pre.36-linux-amd64',
+            'url' => 'https://releases.serveros.com/v0.1.1-pre.36/athelnosd-v0.1.1-pre.36-linux-amd64',
             'sha256' => hash('sha256', 'v0.1.1-pre.36'),
             'channel' => 'stable',
         ])

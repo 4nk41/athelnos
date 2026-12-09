@@ -31,7 +31,7 @@ class PanelReleases
             try {
                 $response = Http::timeout(5)
                     ->acceptJson()
-                    ->withHeaders(['User-Agent' => 'ServerOS install MCP'])
+                    ->withHeaders(['User-Agent' => 'AthelnOS install MCP'])
                     ->get('https://api.github.com/repos/'.self::REPO.'/releases/latest');
             } catch (Throwable) {
                 return false;

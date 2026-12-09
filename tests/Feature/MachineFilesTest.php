@@ -29,7 +29,7 @@ function filesMachine(): array
         'uid' => (string) Str::uuid(),
         'last_seen_at' => now(),
         'inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
-            ['key' => 'docker:aaa111', 'name' => 'serveros-blog-0123456789ab', 'kind' => 'web', 'manager' => 'docker',
+            ['key' => 'docker:aaa111', 'name' => 'athelnos-blog-0123456789ab', 'kind' => 'web', 'manager' => 'docker',
                 'status' => 'running', 'ports' => [], 'confidence' => 90, 'origin' => 'created', 'details' => ['managed' => 'true']],
             ['key' => 'systemd:bot.service', 'name' => 'bot', 'kind' => 'app', 'manager' => 'systemd', 'status' => 'running',
                 'ports' => [], 'confidence' => 90, 'origin' => 'discovered', 'working_dir' => '/srv/bot/', 'data_dir' => '/var/lib/bot',
@@ -83,7 +83,7 @@ test('the machine and service pages know where each service’s files are', func
     $this->actingAs($workspace->owner)->get("{$host}/machines/{$machine->id}")
         ->assertInertia(fn (Assert $page) => $page
             ->where('files.places', [
-                ['label' => 'blog', 'path' => '/var/lib/serveros/apps/blog'],
+                ['label' => 'blog', 'path' => '/var/lib/athelnos/apps/blog'],
                 ['label' => 'bot', 'path' => '/srv/bot'],
                 ['label' => 'bot · data', 'path' => '/var/lib/bot'],
             ])
@@ -92,7 +92,7 @@ test('the machine and service pages know where each service’s files are', func
             ->etc());
 
     $this->actingAs($workspace->owner)->get("{$host}/machines/{$machine->id}/services/app:blog")
-        ->assertInertia(fn (Assert $page) => $page->where('files.places', [['label' => 'blog', 'path' => '/var/lib/serveros/apps/blog']])->etc());
+        ->assertInertia(fn (Assert $page) => $page->where('files.places', [['label' => 'blog', 'path' => '/var/lib/athelnos/apps/blog']])->etc());
     $this->actingAs($workspace->owner)->get("{$host}/machines/{$machine->id}/services/systemd:nginx.service")
         ->assertInertia(fn (Assert $page) => $page->where('files.places', [])->etc());
 });
@@ -167,9 +167,9 @@ test('saving a file goes in the activity, and its content goes once the daemon h
         ->and($activity->meta)->toBe(['bytes' => 12])
         ->and(ActivityLine::sentence($activity))->toBe("{$workspace->owner->name} saved /srv/bot/config.yml on {$machine->name}");
 
-    finishFileJob($machine, $jobId, 'succeeded', ['backup' => '/srv/bot/config.yml.serveros-backup-1', 'bytes' => 12]);
+    finishFileJob($machine, $jobId, 'succeeded', ['backup' => '/srv/bot/config.yml.athelnos-backup-1', 'bytes' => 12]);
     expect(DaemonJob::query()->find($jobId)->command['job'])->not->toHaveKey('content_b64');
-    $this->actingAs($workspace->owner)->getJson("{$url}/{$jobId}")->assertJson(['result' => ['backup' => '/srv/bot/config.yml.serveros-backup-1']]);
+    $this->actingAs($workspace->owner)->getJson("{$url}/{$jobId}")->assertJson(['result' => ['backup' => '/srv/bot/config.yml.athelnos-backup-1']]);
 });
 
 test('uploads over the limit, or that aren’t base64, are turned away', function () {
@@ -191,9 +191,9 @@ test('deleting goes in the activity, and a path outside the daemon’s folders i
     expect(lastFileJob())->toBe(['type' => 'delete_file', 'path' => '/etc/passwd'])
         ->and(Activity::query()->latest('id')->first()->action)->toBe('file.delete');
 
-    finishFileJob($machine, $jobId, 'failed', error: ['phase' => 'files', 'message' => '/etc/passwd is outside the directories ServerOS may reach']);
+    finishFileJob($machine, $jobId, 'failed', error: ['phase' => 'files', 'message' => '/etc/passwd is outside the directories AthelnOS may reach']);
     $this->actingAs($workspace->owner)->getJson("{$url}/{$jobId}")
-        ->assertJson(['state' => 'failed', 'result' => null, 'error' => ['message' => 'ServerOS can’t reach /etc/passwd. It can only open the folders of services it runs or has adopted.']]);
+        ->assertJson(['state' => 'failed', 'result' => null, 'error' => ['message' => 'AthelnOS can’t reach /etc/passwd. It can only open the folders of services it runs or has adopted.']]);
 });
 
 test('an offline machine can’t take file jobs', function () {
@@ -203,22 +203,22 @@ test('an offline machine can’t take file jobs', function () {
     $this->actingAs($workspace->owner)->postJson($url, ['op' => 'list', 'path' => '/srv/bot'])->assertStatus(409);
 });
 
-test('containers ServerOS manages offer the folders mounted into them, and templates their compose files, never system folders', function () {
+test('containers AthelnOS manages offer the folders mounted into them, and templates their compose files, never system folders', function () {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $service = fn (array $s) => ['kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'confidence' => 90, ...$s];
     $machine->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'inventory' => ['services' => [
         $service(['key' => 'docker:bbb222', 'name' => '8f2c-wings', 'origin' => 'discovered', 'details' => ['managed' => 'true',
-            'mounts' => '/var/lib/serveros/volumes/8f2c:/home/container, /run/wings/machine-id/8f2c:/etc/machine-id, /var/run/docker.sock:/var/run/docker.sock, /etc:/host-etc']]),
-        $service(['key' => 'docker:ccc333', 'name' => 'serveros-pg-postgres-1', 'origin' => 'created', 'working_dir' => '/var/lib/serveros/jobs/abc',
+            'mounts' => '/var/lib/athelnos/volumes/8f2c:/home/container, /run/wings/machine-id/8f2c:/etc/machine-id, /var/run/docker.sock:/var/run/docker.sock, /etc:/host-etc']]),
+        $service(['key' => 'docker:ccc333', 'name' => 'athelnos-pg-postgres-1', 'origin' => 'created', 'working_dir' => '/var/lib/athelnos/jobs/abc',
             'details' => ['managed' => 'true', 'mounts' => '/var/lib/docker/volumes/pg_data/_data:/var/lib/postgresql/data']]),
         $service(['key' => 'docker:ddd444', 'name' => 'stranger', 'origin' => 'discovered', 'details' => ['mounts' => '/srv/stranger:/data']]),
     ]]])->save();
 
     expect(FileJobs::places($machine))->toBe([
-        ['label' => '8f2c-wings · /home/container', 'path' => '/var/lib/serveros/volumes/8f2c'],
-        ['label' => 'serveros-pg-postgres-1 · /var/lib/postgresql/data', 'path' => '/var/lib/docker/volumes/pg_data/_data'],
-        ['label' => 'serveros-pg-postgres-1 · compose files', 'path' => '/var/lib/serveros/jobs/abc'],
+        ['label' => '8f2c-wings · /home/container', 'path' => '/var/lib/athelnos/volumes/8f2c'],
+        ['label' => 'athelnos-pg-postgres-1 · /var/lib/postgresql/data', 'path' => '/var/lib/docker/volumes/pg_data/_data'],
+        ['label' => 'athelnos-pg-postgres-1 · compose files', 'path' => '/var/lib/athelnos/jobs/abc'],
     ]);
 });
 
@@ -235,7 +235,7 @@ test('unlocking the console is recorded, and files staff open while viewing as s
     $this->postJson($workspace->url().'/console/unlock', ['code' => '123456'])->assertOk();
     $this->postJson($url, ['op' => 'read', 'path' => '/srv/bot/.env'])->assertAccepted();
 
-    expect(ActivityLine::sentence(Activity::query()->sole()))->toBe('ServerOS Support unlocked the console')
+    expect(ActivityLine::sentence(Activity::query()->sole()))->toBe('AthelnOS Support unlocked the console')
         ->and(ImpersonationView::query()->where('route', 'workspace.machines.files')->sole()->parameters)
         ->toBe(['machine' => (string) $machine->id, 'path' => '/srv/bot/.env']);
 });

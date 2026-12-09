@@ -76,7 +76,7 @@ function sshRow(Machine $machine, ?User $user, string $key, array $columns = [])
         'email' => $user->email ?? 'jordan@northstudio.dev',
         'name' => $user->name ?? 'Jordan Lee',
         'external' => $user === null,
-        'login' => 'serveros',
+        'login' => 'athelnos',
         'public_key' => $key,
         'key_type' => $parsed['type'] ?? null,
         'fingerprint' => $parsed['fingerprint'] ?? null,
@@ -97,7 +97,7 @@ test('a public key’s fingerprint is the one ssh-keygen shows, and anything els
         ->and(SshAccess::parseKey("-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA"))->toBeNull();
 });
 
-test('the Access tab lists the keys ServerOS added, the machine’s SSH settings and failed sign-ins', function () {
+test('the Access tab lists the keys AthelnOS added, the machine’s SSH settings and failed sign-ins', function () {
     [$workspace, $machine, $url, $member] = sshMachine();
     sshRow($machine, $member, MAYA_KEY, ['added_at' => now()->subHour()]);
     sshRow($machine, null, SAM_KEY, ['expires_at' => now()->addDays(30)]);
@@ -106,7 +106,7 @@ test('the Access tab lists the keys ServerOS added, the machine’s SSH settings
     $this->actingAs($workspace->owner)->get("{$url}/access")->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('workspace/MachineShow')
         ->where('access.canApprove', true)
-        ->where('access.login', 'serveros')
+        ->where('access.login', 'athelnos')
         ->where('access.address', '203.0.113.20')
         ->where('access.ssh.passwords', false)
         ->where('access.ssh.rootLogin', 'prohibit-password')
@@ -136,7 +136,7 @@ test('an owner gives a member access with their key: the add job goes out and th
 
     $this->actingAs($workspace->owner)->post("{$url}/access", [
         'people' => [['userId' => $member->id, 'key' => MAYA_KEY]],
-        'login' => 'serveros',
+        'login' => 'athelnos',
     ])->assertRedirect();
 
     $access = MachineSshAccess::query()->sole();
@@ -145,16 +145,16 @@ test('an owner gives a member access with their key: the add job goes out and th
         ->and($access->fingerprint)->toBe(MAYA_PRINT)
         ->and($access->decided_by_id)->toBe($workspace->owner->id)
         ->and($access->expires_at)->toBeNull()
-        ->and(sshJobsSent())->toBe([['type' => 'ssh_key', 'user' => 'serveros', 'action' => 'add', 'public_key' => MAYA_KEY]])
+        ->and(sshJobsSent())->toBe([['type' => 'ssh_key', 'user' => 'athelnos', 'action' => 'add', 'public_key' => MAYA_KEY]])
         ->and(DaemonJob::query()->find($access->job_id)->kind)->toBe('ssh_key')
-        ->and(Activity::query()->where('action', 'machine.ssh_access.give')->sole()->meta)->toMatchArray(['access_id' => $access->id, 'login' => 'serveros', 'fingerprint' => MAYA_PRINT]);
+        ->and(Activity::query()->where('action', 'machine.ssh_access.give')->sole()->meta)->toMatchArray(['access_id' => $access->id, 'login' => 'athelnos', 'fingerprint' => MAYA_PRINT]);
     Notification::assertSentTo($member, SshAccessNotice::class, fn (SshAccessNotice $n) => $n->kind === 'given');
 });
 
 test('a member given access without a key adds their own, and only then does the machine change', function () {
     [$workspace, $machine, $url, $member] = sshMachine();
 
-    $this->actingAs($workspace->owner)->post("{$url}/access", ['people' => [['userId' => $member->id]], 'login' => 'serveros'])->assertRedirect();
+    $this->actingAs($workspace->owner)->post("{$url}/access", ['people' => [['userId' => $member->id]], 'login' => 'athelnos'])->assertRedirect();
     $access = MachineSshAccess::query()->sole();
     expect($access->state)->toBe(MachineSshAccess::WAITING_KEY)->and(sshJobsSent())->toBe([]);
     Notification::assertSentTo($member, SshAccessNotice::class, fn (SshAccessNotice $n) => $n->kind === 'waiting_key');
@@ -172,14 +172,14 @@ test('someone outside the workspace needs a key pasted for them and an end date,
     [$workspace, $machine, $url] = sshMachine();
     $this->actingAs($workspace->owner);
 
-    $this->post("{$url}/access", ['people' => [['email' => 'priya@contractor.io']], 'login' => 'serveros', 'expiresInDays' => 30])
+    $this->post("{$url}/access", ['people' => [['email' => 'priya@contractor.io']], 'login' => 'athelnos', 'expiresInDays' => 30])
         ->assertSessionHasErrors('people.0.key');
-    $this->post("{$url}/access", ['people' => [['email' => 'priya@contractor.io', 'key' => SAM_KEY]], 'login' => 'serveros'])
+    $this->post("{$url}/access", ['people' => [['email' => 'priya@contractor.io', 'key' => SAM_KEY]], 'login' => 'athelnos'])
         ->assertSessionHasErrors('expiresInDays');
-    $this->post("{$url}/access", ['people' => [['email' => 'priya@contractor.io', 'key' => SAM_KEY]], 'login' => 'serveros', 'expiresInDays' => 45])
+    $this->post("{$url}/access", ['people' => [['email' => 'priya@contractor.io', 'key' => SAM_KEY]], 'login' => 'athelnos', 'expiresInDays' => 45])
         ->assertSessionHasErrors('expiresInDays');
 
-    $this->post("{$url}/access", ['people' => [['email' => 'Priya@Contractor.io', 'key' => SAM_KEY]], 'login' => 'serveros', 'expiresInDays' => 30])
+    $this->post("{$url}/access", ['people' => [['email' => 'Priya@Contractor.io', 'key' => SAM_KEY]], 'login' => 'athelnos', 'expiresInDays' => 30])
         ->assertRedirect()->assertSessionHasNoErrors();
 
     $access = MachineSshAccess::query()->sole();
@@ -191,15 +191,15 @@ test('someone outside the workspace needs a key pasted for them and an end date,
     Notification::assertNothingSent();
 });
 
-test('a key that isn’t a public key, or already has access, is refused, and so is any login but serveros', function () {
+test('a key that isn’t a public key, or already has access, is refused, and so is any login but athelnos', function () {
     [$workspace, $machine, $url, $member] = sshMachine();
     sshRow($machine, $member, MAYA_KEY);
     $this->actingAs($workspace->owner);
 
-    $this->post("{$url}/access", ['people' => [['userId' => $workspace->owner->id, 'key' => 'not a key']], 'login' => 'serveros'])->assertSessionHasErrors('people.0.key');
-    $this->post("{$url}/access", ['people' => [['userId' => $workspace->owner->id, 'key' => MAYA_KEY]], 'login' => 'serveros'])->assertSessionHasErrors('people.0.key');
+    $this->post("{$url}/access", ['people' => [['userId' => $workspace->owner->id, 'key' => 'not a key']], 'login' => 'athelnos'])->assertSessionHasErrors('people.0.key');
+    $this->post("{$url}/access", ['people' => [['userId' => $workspace->owner->id, 'key' => MAYA_KEY]], 'login' => 'athelnos'])->assertSessionHasErrors('people.0.key');
     $this->post("{$url}/access", ['people' => [['userId' => $workspace->owner->id, 'key' => SAM_KEY]], 'login' => 'root'])->assertSessionHasErrors('login');
-    $this->post("{$url}/access", ['people' => [['userId' => User::factory()->create()->id, 'key' => SAM_KEY]], 'login' => 'serveros'])->assertSessionHasErrors('people.0.userId');
+    $this->post("{$url}/access", ['people' => [['userId' => User::factory()->create()->id, 'key' => SAM_KEY]], 'login' => 'athelnos'])->assertSessionHasErrors('people.0.userId');
 
     expect(MachineSshAccess::query()->count())->toBe(1)->and(sshJobsSent())->toBe([]);
 });
@@ -208,7 +208,7 @@ test('only people who manage members give, approve or turn down access', functio
     [$workspace, $machine, $url, $member, $admin] = sshMachine();
     $request = sshRow($machine, $admin, SAM_KEY, ['state' => MachineSshAccess::REQUESTED, 'requested_at' => now()]);
 
-    $this->actingAs($member)->post("{$url}/access", ['people' => [['userId' => $member->id, 'key' => MAYA_KEY]], 'login' => 'serveros'])->assertForbidden();
+    $this->actingAs($member)->post("{$url}/access", ['people' => [['userId' => $member->id, 'key' => MAYA_KEY]], 'login' => 'athelnos'])->assertForbidden();
     $this->actingAs($member)->post("{$url}/access/{$request->id}/approve")->assertForbidden();
     $this->actingAs($member)->post("{$url}/access/{$request->id}/decline")->assertForbidden();
     $this->actingAs($member)->delete("{$url}/access")->assertForbidden();
@@ -246,7 +246,7 @@ test('a member asks, the owners and admins are told, and approving sends the key
 
     expect($access->fresh()->state)->toBe(MachineSshAccess::ADDING)
         ->and($access->fresh()->decided_by_id)->toBe($workspace->owner->id)
-        ->and(sshJobsSent())->toBe([['type' => 'ssh_key', 'user' => 'serveros', 'action' => 'add', 'public_key' => MAYA_KEY]])
+        ->and(sshJobsSent())->toBe([['type' => 'ssh_key', 'user' => 'athelnos', 'action' => 'add', 'public_key' => MAYA_KEY]])
         ->and(Activity::query()->where('action', 'machine.ssh_access.approve')->exists())->toBeTrue();
     Notification::assertSentTo($member, SshAccessNotice::class, fn (SshAccessNotice $n) => $n->kind === 'approved');
 
@@ -280,7 +280,7 @@ test('an offline machine can’t take a key, so nothing is added and the reason 
     $request = sshRow($machine, $member, MAYA_KEY, ['state' => MachineSshAccess::REQUESTED, 'requested_at' => now()]);
     $this->actingAs($workspace->owner);
 
-    $this->post("{$url}/access", ['people' => [['userId' => $workspace->owner->id, 'key' => SAM_KEY]], 'login' => 'serveros'])->assertSessionHasErrors('access');
+    $this->post("{$url}/access", ['people' => [['userId' => $workspace->owner->id, 'key' => SAM_KEY]], 'login' => 'athelnos'])->assertSessionHasErrors('access');
     $this->post("{$url}/access/{$request->id}/approve")->assertSessionHasErrors('access');
 
     expect(MachineSshAccess::query()->count())->toBe(1)
@@ -290,18 +290,18 @@ test('an offline machine can’t take a key, so nothing is added and the reason 
 
 test('the machine’s answer makes the key active, or says why it couldn’t be added', function () {
     [$workspace, $machine, $url, $member] = sshMachine();
-    $this->actingAs($workspace->owner)->post("{$url}/access", ['people' => [['userId' => $member->id, 'key' => MAYA_KEY], ['userId' => $workspace->owner->id, 'key' => SAM_KEY]], 'login' => 'serveros']);
+    $this->actingAs($workspace->owner)->post("{$url}/access", ['people' => [['userId' => $member->id, 'key' => MAYA_KEY], ['userId' => $workspace->owner->id, 'key' => SAM_KEY]], 'login' => 'athelnos']);
     [$maya, $sam] = MachineSshAccess::query()->orderBy('id')->get()->all();
 
     sshJobUpdate($machine, $maya->job_id, 'running');
     expect($maya->fresh()->state)->toBe(MachineSshAccess::ADDING);
     sshJobUpdate($machine, $maya->job_id, 'succeeded');
-    sshJobUpdate($machine, $sam->job_id, 'failed', ['phase' => 'ssh', 'message' => 'user serveros does not exist']);
+    sshJobUpdate($machine, $sam->job_id, 'failed', ['phase' => 'ssh', 'message' => 'user athelnos does not exist']);
 
     expect($maya->fresh()->state)->toBe(MachineSshAccess::ACTIVE)
         ->and($maya->fresh()->added_at)->not->toBeNull()
         ->and($sam->fresh()->state)->toBe(MachineSshAccess::FAILED)
-        ->and($sam->fresh()->error)->toContain('sudo useradd -m -s /bin/bash serveros')
+        ->and($sam->fresh()->error)->toContain('sudo useradd -m -s /bin/bash athelnos')
         ->and(Activity::query()->where('action', 'machine.ssh_access.failed')->sole()->meta['access_id'])->toBe($sam->id);
 
     $this->post("{$url}/access/{$sam->id}/retry")->assertRedirect();
@@ -316,7 +316,7 @@ test('removing someone sends the remove job, and the key is gone once the machin
 
     expect($access->fresh()->state)->toBe(MachineSshAccess::REMOVING)
         ->and($access->fresh()->removed_by_id)->toBe($workspace->owner->id)
-        ->and(sshJobsSent())->toBe([['type' => 'ssh_key', 'user' => 'serveros', 'action' => 'remove', 'public_key' => MAYA_KEY]])
+        ->and(sshJobsSent())->toBe([['type' => 'ssh_key', 'user' => 'athelnos', 'action' => 'remove', 'public_key' => MAYA_KEY]])
         ->and(Activity::query()->where('action', 'machine.ssh_access.revoke')->exists())->toBeTrue();
 
     sshJobUpdate($machine, $access->fresh()->job_id, 'succeeded');
@@ -349,7 +349,7 @@ test('people can withdraw their own request or remove their own key, but not som
         ->and(Activity::query()->where('action', 'machine.ssh_access.withdraw')->exists())->toBeTrue();
 });
 
-test('remove everyone takes off every key ServerOS added and drops waiting requests', function () {
+test('remove everyone takes off every key AthelnOS added and drops waiting requests', function () {
     [$workspace, $machine, $url, $member, $admin] = sshMachine();
     $active = sshRow($machine, $member, MAYA_KEY);
     $waiting = sshRow($machine, $admin, SAM_KEY, ['state' => MachineSshAccess::REQUESTED]);
@@ -366,7 +366,7 @@ test('access ends on its date and when someone leaves the workspace', function (
     [$workspace, $machine, , $member, $admin] = sshMachine();
     $expired = sshRow($machine, null, SAM_KEY, ['expires_at' => now()->subMinute()]);
     $later = sshRow($machine, null, LEO_KEY, ['expires_at' => now()->addDay()]);
-    $askedTooLate = sshRow($machine, $admin, LEO_KEY, ['state' => MachineSshAccess::REQUESTED, 'login' => 'serveros', 'expires_at' => now()->subMinute()]);
+    $askedTooLate = sshRow($machine, $admin, LEO_KEY, ['state' => MachineSshAccess::REQUESTED, 'login' => 'athelnos', 'expires_at' => now()->subMinute()]);
     $leaver = sshRow($machine, $member, MAYA_KEY);
     $workspace->members()->detach($member);
 

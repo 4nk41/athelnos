@@ -42,7 +42,7 @@ class MachineController extends Controller
     {
         return Inertia::render('workspace/Machines', [
             'workspace' => $workspace->toPageProps(),
-            // ServerOS's agent machines live on the Agents side.
+            // AthelnOS's agent machines live on the Agents side.
             'machines' => array_map(
                 fn (array $machine) => [...$machine, 'inventory' => MachineResource::listInventory($machine['inventory'])],
                 MachineResource::collection(

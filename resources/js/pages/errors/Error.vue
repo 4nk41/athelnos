@@ -48,7 +48,7 @@ const copy: Record<number, { title: string; body: string }> = {
     503: {
         title: trans('Back in a moment'),
         body: trans(
-            'We’re updating ServerOS right now. Your machines and apps keep running. Try again in a minute.',
+            'We’re updating AthelnOS right now. Your machines and apps keep running. Try again in a minute.',
         ),
     },
 };
@@ -94,12 +94,12 @@ function back(): void {
                 class="flex items-center gap-2.5 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
                 <img
-                    src="/images/landing/serveros-logo.svg"
+                    src="/images/landing/athelnos-logo.svg"
                     alt=""
                     class="size-[22px] object-contain"
                 />
                 <span class="text-[17px] font-semibold tracking-[-0.025em]">
-                    ServerOS
+                    AthelnOS
                 </span>
             </a>
         </header>

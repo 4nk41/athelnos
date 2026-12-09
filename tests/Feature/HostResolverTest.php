@@ -63,7 +63,7 @@ test('private targets are only ever allowed on a self-hosted install', function 
         ->and($dns->resolve('minio.lan.example'))->toBe([])
         ->and($dns->resolveOnLan('minio.lan.example'))->toBe([]);
 
-    config()->set('serveros.edition', 'self-hosted');
+    config()->set('athelnos.edition', 'self-hosted');
     expect($dns->allowed('10.0.0.5'))->toBeTrue()
         ->and($dns->resolve('minio.lan.example'))->toBe(['192.168.1.20']);
 

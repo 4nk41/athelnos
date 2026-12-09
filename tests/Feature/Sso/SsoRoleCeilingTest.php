@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Notification;
 require_once __DIR__.'/../../SsoHelpers.php';
 
 beforeEach(function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     Notification::fake();
     ssoFakeOidc();
 });
@@ -39,7 +39,7 @@ function ceilingConnect(object $test, Workspace $workspace, User $as): void
     $test->actingAs($as);
     $test->post(ssoHost($workspace, '/settings/sso'), ['type' => 'oidc', 'name' => 'IdP'])->assertSessionHasNoErrors();
     $uid = ssoConnection($workspace)->uid;
-    $test->put(ssoHost($workspace, "/settings/sso/{$uid}"), ['issuer' => SSO_ISSUER, 'client_id' => 'serveros-client', 'client_secret' => 'shh-secret'])->assertSessionHasNoErrors();
+    $test->put(ssoHost($workspace, "/settings/sso/{$uid}"), ['issuer' => SSO_ISSUER, 'client_id' => 'athelnos-client', 'client_secret' => 'shh-secret'])->assertSessionHasNoErrors();
     $test->put(ssoHost($workspace, "/settings/sso/{$uid}/enabled"), ['enabled' => true])->assertSessionHasNoErrors();
     ceilingSignOut($test);
 }
@@ -77,7 +77,7 @@ test('an owner’s new connection still brings people in as Member', function ()
 test('a connection is only saved or turned on by someone who could give the role people join with', function () {
     [$workspace, $sam] = ceilingWorkspace();
     $this->actingAs($workspace->owner)->post(ssoHost($workspace, '/settings/sso'), ['type' => 'oidc', 'name' => 'IdP'])->assertSessionHasNoErrors();
-    $this->put(ssoHost($workspace, '/settings/sso/'.ssoConnection($workspace)->uid), ['issuer' => SSO_ISSUER, 'client_id' => 'serveros-client', 'client_secret' => 'shh-secret'])->assertSessionHasNoErrors();
+    $this->put(ssoHost($workspace, '/settings/sso/'.ssoConnection($workspace)->uid), ['issuer' => SSO_ISSUER, 'client_id' => 'athelnos-client', 'client_secret' => 'shh-secret'])->assertSessionHasNoErrors();
     $uid = ssoConnection($workspace)->uid;
     $message = 'People who sign in with IdP join as Member, which has more access than your role. Pick a lower default role, or ask someone with that access to make this change.';
 
@@ -86,7 +86,7 @@ test('a connection is only saved or turned on by someone who could give the role
     $this->put(ssoHost($workspace, "/settings/sso/{$uid}"), ['sync_roles' => true])->assertSessionHasErrors(['default_role' => $message]);
     $this->put(ssoHost($workspace, "/settings/sso/{$uid}/enabled"), ['enabled' => true])->assertSessionHasErrors(['enabled' => $message]);
     $connection = ssoConnection($workspace);
-    expect($connection->client_id)->toBe('serveros-client')
+    expect($connection->client_id)->toBe('athelnos-client')
         ->and($connection->sync_roles)->toBeFalse()
         ->and($connection->enabled)->toBeFalse();
 

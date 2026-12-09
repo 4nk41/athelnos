@@ -10,13 +10,13 @@ return [
     'web' => false,
     'port_editable' => false,
     'notes' => 'Your bot token is in the DISCORD_TOKEN environment variable, so log in with process.env.DISCORD_TOKEN. The deploy passes once the bot has stayed running for a few seconds.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [
         ['key' => 'DISCORD_TOKEN', 'label' => 'Bot token', 'hint' => 'From the Bot page of your app in the Discord Developer Portal.', 'secret' => true, 'required' => true],
         ['key' => 'START_COMMAND', 'label' => 'Start command', 'default' => 'npm start', 'hint' => 'For example node index.js if package.json has no start script.'],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM node:22-alpine
 WORKDIR /app
 COPY package*.json ./

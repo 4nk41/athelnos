@@ -11,7 +11,7 @@ return [
     'port_editable' => true,
     'health' => '/_health',
     'notes' => 'The admin panel is at /admin. SQLite lives inside the container and is lost on redeploy, so set DATABASE_CLIENT to postgres and add DATABASE_URL (or the DATABASE_HOST fields) for anything real. Uploads go to public/uploads unless you add an upload provider.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [
         ['key' => 'APP_KEYS', 'label' => 'App keys', 'default' => '{random:32}', 'secret' => true],
         ['key' => 'API_TOKEN_SALT', 'label' => 'API token salt', 'default' => '{random:32}', 'secret' => true],
@@ -23,7 +23,7 @@ return [
         ['key' => 'PUBLIC_URL', 'label' => 'Public URL', 'default' => '{url}'],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM node:22-slim
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app

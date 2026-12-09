@@ -416,7 +416,7 @@ const appTemplateOptions = computed<SelectMenuOption<string>[]>(() =>
 );
 
 // What code can be built with: Railpack, its own Dockerfile or Compose file,
-// a prebuilt image instead, or ServerOS's setup for a framework.
+// a prebuilt image instead, or AthelnOS's setup for a framework.
 const GENERIC = [
     'auto-build',
     'custom-dockerfile',
@@ -453,7 +453,7 @@ const setupOptions = computed<
     return [
         { label: trans('From your code'), options: generic },
         {
-            label: trans('ServerOS’s setup for a framework'),
+            label: trans('AthelnOS’s setup for a framework'),
             options: frameworks,
         },
     ];
@@ -725,7 +725,7 @@ async function machineJob(
     if (!response) {
         return {
             answer: null,
-            error: trans('Couldn’t reach ServerOS. Try again.'),
+            error: trans('Couldn’t reach AthelnOS. Try again.'),
         };
     }
     let answer = (await response.json().catch(() => ({}))) as MachineAnswer;
@@ -1980,7 +1980,7 @@ watch(
                                 {{
                                     fromScan
                                         ? $t(
-                                              'Check what ServerOS found, then deploy. Everything can be changed after.',
+                                              'Check what AthelnOS found, then deploy. Everything can be changed after.',
                                           )
                                         : selected.description
                                 }}
@@ -2007,7 +2007,7 @@ watch(
                             <template v-else-if="isOwnCode">
                                 {{
                                     $t(
-                                        'Paste a repository and ServerOS works out how to build and run it.',
+                                        'Paste a repository and AthelnOS works out how to build and run it.',
                                     )
                                 }}
                             </template>
@@ -2104,7 +2104,7 @@ watch(
                             <p class="text-[12.5px]/4 text-fg-muted">
                                 {{
                                     $t(
-                                        'Press Enter and ServerOS looks inside it, then sets it up.',
+                                        'Press Enter and AthelnOS looks inside it, then sets it up.',
                                     )
                                 }}
                             </p>
@@ -2595,7 +2595,7 @@ watch(
                         >
                             {{
                                 $t(
-                                    'The ServerOS daemon on :machine is too old for this. It updates itself, or run “sudo serverosd update” on it.',
+                                    'The AthelnOS daemon on :machine is too old for this. It updates itself, or run “sudo athelnosd update” on it.',
                                     { machine: machineName },
                                 )
                             }}
@@ -2865,7 +2865,7 @@ watch(
                             </h3>
                             <p v-if="filledFields.length" :class="hint">
                                 {{
-                                    $t('ServerOS fills in :names for :name.', {
+                                    $t('AthelnOS fills in :names for :name.', {
                                         names: filledNames,
                                         name: selected.name,
                                     }) + ' '
@@ -3015,12 +3015,12 @@ watch(
                                     :port-note="
                                         !selected.portEditable
                                             ? $t(
-                                                  'Set by ServerOS’s :name setup.',
+                                                  'Set by AthelnOS’s :name setup.',
                                                   { name: selected.name },
                                               )
                                             : method === 'railpack'
                                               ? $t(
-                                                    'ServerOS sets PORT to it. Listen on it, on 0.0.0.0.',
+                                                    'AthelnOS sets PORT to it. Listen on it, on 0.0.0.0.',
                                                 )
                                               : null
                                     "
@@ -3060,7 +3060,7 @@ watch(
                             <p class="text-fg-secondary">
                                 {{
                                     $t(
-                                        'Save these now. ServerOS doesn’t keep them, so this is the only time you’ll see them.',
+                                        'Save these now. AthelnOS doesn’t keep them, so this is the only time you’ll see them.',
                                     )
                                 }}
                             </p>
@@ -3147,7 +3147,7 @@ watch(
                             <p class="text-fg-secondary">
                                 {{
                                     $t(
-                                        'Save these now. ServerOS doesn’t keep them, so this is the only time you’ll see them.',
+                                        'Save these now. AthelnOS doesn’t keep them, so this is the only time you’ll see them.',
                                     )
                                 }}
                             </p>
@@ -3202,7 +3202,7 @@ watch(
                             {{
                                 result.localUrl || result.port
                                     ? $t(
-                                          'ServerOS will not put it on a reverse proxy. It listens on this machine at :address. Point your tunnel or proxy there.',
+                                          'AthelnOS will not put it on a reverse proxy. It listens on this machine at :address. Point your tunnel or proxy there.',
                                           {
                                               address:
                                                   result.localUrl ??
@@ -3210,7 +3210,7 @@ watch(
                                           },
                                       )
                                     : $t(
-                                          'ServerOS won’t install or start a reverse proxy, or stop the one already on this machine. Point your tunnel or proxy at the app’s port.',
+                                          'AthelnOS won’t install or start a reverse proxy, or stop the one already on this machine. Point your tunnel or proxy at the app’s port.',
                                       )
                             }}
                         </p>

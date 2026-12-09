@@ -495,7 +495,7 @@ class Workspace extends Model
      */
     public function workflows(): HasMany
     {
-        // ServerOS's own (an agent task's) aren't the workspace's to list or edit.
+        // AthelnOS's own (an agent task's) aren't the workspace's to list or edit.
         return $this->hasMany(Workflow::class)->where('internal', false);
     }
 
@@ -533,7 +533,7 @@ class Workspace extends Model
 
     /**
      * The machines that use the allowance: not the ones a package runs for
-     * the workspace, like ServerOS's agent machines.
+     * the workspace, like AthelnOS's agent machines.
      *
      * @return HasMany<Machine, $this>
      */

@@ -17,7 +17,7 @@ class PanelBackupController extends Controller
 {
     public static function visible(Request $request, Workspace $workspace): bool
     {
-        return (bool) config('serveros.install.docker') && Edition::installAdmin($request->user(), $workspace);
+        return (bool) config('athelnos.install.docker') && Edition::installAdmin($request->user(), $workspace);
     }
 
     #[Audited]
@@ -39,7 +39,7 @@ class PanelBackupController extends Controller
         $after = PanelBackups::settings();
 
         if ($before !== $after) {
-            Activity::record($workspace, 'panel.backups', 'ServerOS', meta: ['from' => $before, 'to' => $after]);
+            Activity::record($workspace, 'panel.backups', 'AthelnOS', meta: ['from' => $before, 'to' => $after]);
         } else {
             AuditContext::nothingChanged();
         }

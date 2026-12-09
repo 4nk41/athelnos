@@ -30,7 +30,7 @@ test('admins can invite people by email with a role', function () {
         $mail = $notification->toMail($notifiable);
 
         return $notifiable->routes['mail'] === 'sam@example.com'
-            && $mail->subject === 'Join Northwind on ServerOS'
+            && $mail->subject === 'Join Northwind on AthelnOS'
             && str_starts_with($notification->acceptUrl(), rtrim(config('app.url'), '/').'/invitations/')
             && WorkspaceInvitation::findByToken($notification->plainToken)?->is($invitation);
     });
@@ -60,7 +60,7 @@ test('existing members cannot be invited', function () {
 });
 
 test('a workspace with no plan can only invite admins', function () {
-    config(['serveros.hard_paywall' => false]);
+    config(['athelnos.hard_paywall' => false]);
     Notification::fake();
     $workspace = Workspace::factory()->trialExpired()->create();
 

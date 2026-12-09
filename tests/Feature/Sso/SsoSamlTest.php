@@ -12,7 +12,7 @@ use OneLogin\Saml2\Utils;
 require_once __DIR__.'/../../SsoHelpers.php';
 
 beforeEach(function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     ssoFakeDns();
 });
 
@@ -136,7 +136,7 @@ test('sign-ins started at the IdP need the workspace to allow them', function (b
         $result->assertRedirect($workspace->url());
         $this->assertAuthenticated();
     } else {
-        $result->assertRedirect(ssoRoot('/login'))->assertSessionHas('oauth_error', fn (string $m) => str_contains($m, 'only takes sign-ins started from ServerOS'));
+        $result->assertRedirect(ssoRoot('/login'))->assertSessionHas('oauth_error', fn (string $m) => str_contains($m, 'only takes sign-ins started from AthelnOS'));
         $this->assertGuest();
     }
 })->with([true, false]);

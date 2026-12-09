@@ -63,8 +63,8 @@ function composeName(
             : null;
     }
 
-    return project.startsWith('serveros-')
-        ? project.slice('serveros-'.length) || null
+    return project.startsWith('athelnos-')
+        ? project.slice('athelnos-'.length) || null
         : null;
 }
 

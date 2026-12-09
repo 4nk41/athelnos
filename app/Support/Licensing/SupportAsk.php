@@ -21,7 +21,7 @@ final class SupportAsk
     /** @return array{donateUrl: string, licenseUrl: string}|null */
     public static function for(Workspace $workspace, ?User $user, int $machines): ?array
     {
-        if (! Edition::selfHosted() || ! config('serveros.support_ask.enabled', true)
+        if (! Edition::selfHosted() || ! config('athelnos.support_ask.enabled', true)
             || $user === null || ! $user->can('manageSettings', $workspace)
             || $machines === 0 || $workspace->created_at === null || $workspace->created_at->gt(now()->subDays(self::AFTER_DAYS))
             || self::licensed($workspace)) {
@@ -29,8 +29,8 @@ final class SupportAsk
         }
 
         return [
-            'donateUrl' => (string) config('serveros.support_ask.donate_url'),
-            'licenseUrl' => (string) config('serveros.support_ask.license_url'),
+            'donateUrl' => (string) config('athelnos.support_ask.donate_url'),
+            'licenseUrl' => (string) config('athelnos.support_ask.license_url'),
         ];
     }
 

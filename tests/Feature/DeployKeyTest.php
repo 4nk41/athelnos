@@ -39,9 +39,9 @@ test('the machine makes a deploy key for the app and the dialog reads it back', 
     $answer = $this->actingAs($workspace->owner)->postJson($url.'/key', ['service' => 'shop'])->assertOk()->json();
     expect($answer['state'])->toBe('queued')->and(sentKeyJobs())->toBe([['type' => 'deploy_key', 'service' => 'shop']]);
 
-    DaemonJob::query()->findOrFail($answer['jobId'])->forceFill(['state' => 'succeeded', 'result' => ['public_key' => 'ssh-ed25519 AAAA serveros-shop']])->save();
+    DaemonJob::query()->findOrFail($answer['jobId'])->forceFill(['state' => 'succeeded', 'result' => ['public_key' => 'ssh-ed25519 AAAA athelnos-shop']])->save();
     $this->actingAs($workspace->owner)->getJson($url.'/jobs/'.$answer['jobId'])
-        ->assertOk()->assertJson(['state' => 'succeeded', 'publicKey' => 'ssh-ed25519 AAAA serveros-shop']);
+        ->assertOk()->assertJson(['state' => 'succeeded', 'publicKey' => 'ssh-ed25519 AAAA athelnos-shop']);
 
     $this->actingAs($workspace->owner)->postJson($url.'/key', ['service' => '../etc'])->assertUnprocessable();
 });

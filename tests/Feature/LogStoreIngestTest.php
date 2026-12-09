@@ -41,7 +41,7 @@ function lsiShip(Machine $machine, array $messages): void
 function lsiBreak(WorkspaceLogStore $store): string
 {
     $path = $store->database;
-    lsiMove($store, sys_get_temp_dir().'/serveros-missing-'.Str::random(8).'/logs.sqlite');
+    lsiMove($store, sys_get_temp_dir().'/athelnos-missing-'.Str::random(8).'/logs.sqlite');
 
     return $path;
 }

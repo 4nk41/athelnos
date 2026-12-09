@@ -100,7 +100,7 @@ final class ProjectFacts
             return $template === null ? null : ['slug' => $template->slug, 'name' => $template->name];
         }
 
-        $dockerfile = $job['files']['.serveros/Dockerfile'] ?? null;
+        $dockerfile = $job['files']['.athelnos/Dockerfile'] ?? null;
         if (! is_string($dockerfile)) {
             return null;
         }
@@ -208,7 +208,7 @@ final class ProjectFacts
         }
         $found = [];
         foreach ($this->catalog->all() as $template) {
-            $file = $template->files['.serveros/Dockerfile'] ?? null;
+            $file = $template->files['.athelnos/Dockerfile'] ?? null;
             if ($template->isApp() && is_string($file)) {
                 $found[sha1(self::normalise($file))][] = $template;
             }

@@ -12,7 +12,7 @@ final class Edition
 {
     public static function selfHosted(): bool
     {
-        return config('serveros.edition') === 'self-hosted';
+        return config('athelnos.edition') === 'self-hosted';
     }
 
     // Every sign-up owns a workspace, so owning one isn't enough: it's the person who

@@ -320,21 +320,21 @@ test('disconnecting removes the hostname from Cloudflare, and the subdomain is h
 
 test('status.{our domain} serves our own status page, when one is set', function () {
     [$workspace] = domainWorkspace();
-    $fleet = new WorkspaceStatusPage(['slug' => 'serveros-qbml', 'enabled' => true, 'public' => true, 'show_uptime' => true]);
+    $fleet = new WorkspaceStatusPage(['slug' => 'athelnos-qbml', 'enabled' => true, 'public' => true, 'show_uptime' => true]);
     $fleet->workspace_id = $workspace->id;
     $fleet->save();
     $host = 'https://status.'.config('app.domain');
 
     $this->get("{$host}/")->assertRedirect();
 
-    config()->set('serveros.status_page', 'serveros-qbml');
+    config()->set('athelnos.status_page', 'athelnos-qbml');
     $this->get("{$host}/")->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('status/Show')
         ->url('/')
         ->where('jsonUrl', "{$host}/status.json")
         ->where('meta.image', fn (string $image) => str_starts_with($image, "{$host}/og.png?v=")));
     $this->get("{$host}/status.json")->assertOk()->assertJsonPath('title', $workspace->name);
-    $this->get("{$host}/status/serveros-qbml/badge.svg")->assertOk();
+    $this->get("{$host}/status/athelnos-qbml/badge.svg")->assertOk();
 });
 
 test('a private status page on its own hostname says so there, with a way to sign in on ours, and settings warn about it', function () {

@@ -10,13 +10,13 @@ return [
     'web' => true,
     'port_editable' => true,
     'health' => '/up',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [
         ['key' => 'SECRET_KEY_BASE', 'label' => 'Secret key base', 'default' => '{random:64}', 'secret' => true],
         ['key' => 'RAILS_ENV', 'label' => 'Environment', 'default' => 'production'],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM ruby:3.3-slim
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential git libpq-dev libyaml-dev pkg-config && rm -rf /var/lib/apt/lists/*
 ENV RAILS_ENV=production BUNDLE_WITHOUT=development:test RAILS_SERVE_STATIC_FILES=1 RAILS_LOG_TO_STDOUT=1

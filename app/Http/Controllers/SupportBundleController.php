@@ -17,7 +17,7 @@ class SupportBundleController extends Controller
 
         $path = (new SupportBundle(Redactor::fromConfig()))->zip();
 
-        return response()->download($path, 'serveros-support-'.now()->format('Y-m-d-His').'.zip', [
+        return response()->download($path, 'athelnos-support-'.now()->format('Y-m-d-His').'.zip', [
             'Content-Type' => 'application/zip',
             'Cache-Control' => 'no-store',
         ])->deleteFileAfterSend();

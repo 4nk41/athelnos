@@ -62,18 +62,18 @@ function codeGitHubApp(): void
     $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
     openssl_pkey_export($key, $pem);
     config()->set('services.github_app', [
-        'id' => '12345', 'slug' => 'serveros', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh',
+        'id' => '12345', 'slug' => 'athelnos', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh',
         'private_key' => base64_encode($pem),
     ]);
 }
 
-/** A workspace with GitHub connected and its code going to northwind/infra, in serveros/. */
+/** A workspace with GitHub connected and its code going to northwind/infra, in athelnos/. */
 function codeRepoWorkspace(): Workspace
 {
     codeGitHubApp();
     [$workspace] = codeWorkspace();
     $workspace->githubInstallations()->create(['installation_id' => 42, 'account_login' => 'northwind', 'account_type' => 'Organization', 'repository_ids' => null]);
-    $workspace->forceFill(['code_repository' => ['repo' => 'northwind/infra', 'branch' => 'serveros/export', 'folder' => 'serveros', 'private' => true]])->save();
+    $workspace->forceFill(['code_repository' => ['repo' => 'northwind/infra', 'branch' => 'athelnos/export', 'folder' => 'athelnos', 'private' => true]])->save();
 
     return $workspace;
 }
@@ -93,7 +93,7 @@ function proposedShop(Workspace $workspace): string
 
 /**
  * GitHub for the code screens: open pull requests on northwind/infra, one of
- * which changes serveros/projects/shop.yml.
+ * which changes athelnos/projects/shop.yml.
  *
  * @param  array<string, mixed>  $overrides  "METHOD path" => response
  */
@@ -114,7 +114,7 @@ function fakeCodeGitHub(Workspace $workspace, array $overrides = []): void
                 'head' => ['ref' => 'readme', 'sha' => str_repeat('b', 40)], 'base' => ['ref' => 'main'], 'updated_at' => '2026-11-25T10:00:00Z'],
         ]),
         'GET repos/northwind/infra/pulls/7/files' => Http::response([
-            ['filename' => 'serveros/projects/shop.yml', 'status' => 'modified', 'additions' => 4, 'deletions' => 1,
+            ['filename' => 'athelnos/projects/shop.yml', 'status' => 'modified', 'additions' => 4, 'deletions' => 1,
                 'patch' => "@@ -14,7 +14,10 @@ services:\n     port: 3000\n-    port: 3000\n+    port: 3001\n+  cache:"],
             ['filename' => 'docs/notes.md', 'status' => 'added', 'additions' => 1, 'deletions' => 0, 'patch' => '@@ -0,0 +1 @@\n+hi'],
         ]),
@@ -127,7 +127,7 @@ function fakeCodeGitHub(Workspace $workspace, array $overrides = []): void
             ['user' => ['login' => 'lee'], 'state' => 'CHANGES_REQUESTED', 'submitted_at' => '2026-11-26T10:07:00Z'],
         ]),
         "GET repos/northwind/infra/commits/{$sha}/check-runs" => Http::response(['message' => 'Resource not accessible by integration'], 403),
-        'GET repos/northwind/infra/contents/serveros/projects/shop.yml' => Http::response(['content' => chunk_split(base64_encode($shop), 60, "\n"), 'encoding' => 'base64']),
+        'GET repos/northwind/infra/contents/athelnos/projects/shop.yml' => Http::response(['content' => chunk_split(base64_encode($shop), 60, "\n"), 'encoding' => 'base64']),
         ...$overrides,
     ];
 
@@ -154,9 +154,9 @@ test('the workspace is written out as files from what it really runs', function 
         ->where('code.projects', 1)
         ->where('code.secrets', 1)
         ->where('code.open', 'projects/shop.yml')
-        ->where('code.files', fn ($files) => collect($files)->pluck('path')->all() === ['machines/db-1.yml', 'machines/web-1.yml', 'projects/shop.yml', 'backups.yml', 'monitors.yml', 'policies.yml', 'serveros.yml'])
+        ->where('code.files', fn ($files) => collect($files)->pluck('path')->all() === ['machines/db-1.yml', 'machines/web-1.yml', 'projects/shop.yml', 'backups.yml', 'monitors.yml', 'policies.yml', 'athelnos.yml'])
         ->where('repository', null)
-        ->where('defaults', ['branch' => 'serveros/export', 'folder' => 'serveros'])
+        ->where('defaults', ['branch' => 'athelnos/export', 'folder' => 'athelnos'])
         ->where('canManage', true));
 
     $page = $response->viewData('page');
@@ -193,7 +193,7 @@ test('needs a look lists what the files can’t describe, from the real inventor
 
     $response->assertInertia(fn (Assert $page) => $page
         ->has('needsLook', 3)
-        ->where('needsLook.0.title', 'scheduler on web-1 isn’t managed by ServerOS')
+        ->where('needsLook.0.title', 'scheduler on web-1 isn’t managed by AthelnOS')
         ->where('needsLook.0.path', 'machines/web-1.yml')
         ->where('needsLook.1.title', 'We can’t tell what sync on web-1 is')
         ->where('needsLook.2.title', 'docs in Docs has no repository')
@@ -201,7 +201,7 @@ test('needs a look lists what the files can’t describe, from the real inventor
 
     $page = $response->viewData('page');
     expect(codeFile($page, 'machines/web-1.yml'))
-        ->toContain('# Needs a look: ServerOS found scheduler but doesn’t control it')
+        ->toContain('# Needs a look: AthelnOS found scheduler but doesn’t control it')
         ->toContain('# Needs a look: this file only says how sync runs');
     expect(codeFile($page, 'projects/docs.yml'))->toContain('# Needs a look: docs wasn’t deployed from a GitHub repository');
     expect(codeFile($page, 'projects/shop.yml'))->not->toContain('Needs a look');
@@ -215,7 +215,7 @@ test('a workspace with nothing in it gets the empty files and nothing to look at
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('code.machines', 0)
-            ->where('code.files', fn ($files) => collect($files)->pluck('path')->all() === ['backups.yml', 'monitors.yml', 'policies.yml', 'serveros.yml'])
+            ->where('code.files', fn ($files) => collect($files)->pluck('path')->all() === ['backups.yml', 'monitors.yml', 'policies.yml', 'athelnos.yml'])
             ->where('needsLook', []));
 });
 
@@ -256,25 +256,25 @@ test('the code repository is picked from the repositories the GitHub App reaches
     fakeCodeGitHub($workspace);
     $url = $workspace->url('/code/repository');
 
-    $this->actingAs($workspace->owner)->put($url, ['repo' => 'northwind/elsewhere', 'branch' => 'serveros/export', 'folder' => 'serveros'])->assertSessionHasErrors('repo');
-    $this->actingAs($workspace->owner)->put($url, ['repo' => 'northwind/infra', 'branch' => 'main', 'folder' => 'serveros'])->assertSessionHasErrors('branch');
-    $this->actingAs($workspace->owner)->put($url, ['repo' => 'northwind/infra', 'branch' => 'serveros/export', 'folder' => '../outside'])->assertSessionHasErrors('folder');
+    $this->actingAs($workspace->owner)->put($url, ['repo' => 'northwind/elsewhere', 'branch' => 'athelnos/export', 'folder' => 'athelnos'])->assertSessionHasErrors('repo');
+    $this->actingAs($workspace->owner)->put($url, ['repo' => 'northwind/infra', 'branch' => 'main', 'folder' => 'athelnos'])->assertSessionHasErrors('branch');
+    $this->actingAs($workspace->owner)->put($url, ['repo' => 'northwind/infra', 'branch' => 'athelnos/export', 'folder' => '../outside'])->assertSessionHasErrors('folder');
     expect($workspace->fresh()->code_repository)->toBeNull();
 
     $this->actingAs($workspace->owner)
-        ->put($url, ['repo' => 'Northwind/Infra', 'branch' => '', 'folder' => '/ops/serveros/'])
+        ->put($url, ['repo' => 'Northwind/Infra', 'branch' => '', 'folder' => '/ops/athelnos/'])
         ->assertSessionHasNoErrors()
         ->assertInertiaFlash('toast.message', 'Your workspace’s code goes to northwind/infra now.');
 
-    expect($workspace->fresh()->code_repository)->toBe(['repo' => 'northwind/infra', 'branch' => 'serveros/export', 'folder' => 'ops/serveros', 'private' => true]);
+    expect($workspace->fresh()->code_repository)->toBe(['repo' => 'northwind/infra', 'branch' => 'athelnos/export', 'folder' => 'ops/athelnos', 'private' => true]);
     $activity = Activity::query()->where('workspace_id', $workspace->id)->where('action', 'github.code_repository')->sole();
-    expect($activity->subject)->toBe('northwind/infra')->and($activity->meta)->toMatchArray(['branch' => 'serveros/export', 'folder' => 'ops/serveros']);
+    expect($activity->subject)->toBe('northwind/infra')->and($activity->meta)->toMatchArray(['branch' => 'athelnos/export', 'folder' => 'ops/athelnos']);
 
     $this->actingAs($workspace->owner)
         ->get(route('workspace.code.index', $workspace))
         ->assertInertia(fn (Assert $page) => $page
             ->where('repository.repo', 'northwind/infra')
-            ->where('repository.folder', 'ops/serveros')
+            ->where('repository.folder', 'ops/athelnos')
             ->where('repository.url', 'https://github.com/northwind/infra')
             ->where('repository.pullRequest', null));
 });
@@ -302,7 +302,7 @@ test('download zip has every file, named after the workspace', function () {
     for ($i = 0; $i < $zip->numFiles; $i++) {
         $names[] = $zip->getNameIndex($i);
     }
-    expect($names)->toBe(['northwind/machines/db-1.yml', 'northwind/machines/web-1.yml', 'northwind/projects/shop.yml', 'northwind/backups.yml', 'northwind/monitors.yml', 'northwind/policies.yml', 'northwind/serveros.yml'])
+    expect($names)->toBe(['northwind/machines/db-1.yml', 'northwind/machines/web-1.yml', 'northwind/projects/shop.yml', 'northwind/backups.yml', 'northwind/monitors.yml', 'northwind/policies.yml', 'northwind/athelnos.yml'])
         ->and($zip->getFromName('northwind/projects/shop.yml'))->toContain('repo: northwind/shop')->toEndWith("\n")
         ->and($zip->getFromName('northwind/projects/shop.yml'))->not->toContain('hunter2');
     $zip->close();
@@ -316,13 +316,13 @@ test('open pull request writes the files to a new branch and opens one', functio
         'GET repos/northwind/infra/git/commits/base0' => Http::response(['tree' => ['sha' => 'tree0']]),
         'GET repos/northwind/infra/git/trees/tree0' => Http::response(['tree' => [
             ['path' => 'README.md', 'type' => 'blob', 'sha' => 'r'],
-            ['path' => 'serveros/machines/gone.yml', 'type' => 'blob', 'sha' => 'g'],
-            ['path' => 'serveros/notes.md', 'type' => 'blob', 'sha' => 'n'],
+            ['path' => 'athelnos/machines/gone.yml', 'type' => 'blob', 'sha' => 'g'],
+            ['path' => 'athelnos/notes.md', 'type' => 'blob', 'sha' => 'n'],
         ]]),
         'POST repos/northwind/infra/git/blobs' => Http::response(['sha' => 'blob1'], 201),
         'POST repos/northwind/infra/git/trees' => Http::response(['sha' => 'tree1'], 201),
         'POST repos/northwind/infra/git/commits' => Http::response(['sha' => 'commit1'], 201),
-        'POST repos/northwind/infra/git/refs' => Http::response(['ref' => 'refs/heads/serveros/export'], 201),
+        'POST repos/northwind/infra/git/refs' => Http::response(['ref' => 'refs/heads/athelnos/export'], 201),
         'GET repos/northwind/infra/pulls' => Http::response([]),
         'POST repos/northwind/infra/pulls' => Http::response(['number' => 12, 'html_url' => 'https://github.com/northwind/infra/pull/12'], 201),
     ]);
@@ -344,14 +344,14 @@ test('open pull request writes the files to a new branch and opens one', functio
         $paths = collect($request['tree'])->pluck('sha', 'path');
 
         return $request['base_tree'] === 'tree0'
-            && $paths->has('serveros/projects/shop.yml') && $paths->has('serveros/serveros.yml')
-            && $paths->has('serveros/machines/gone.yml') && $paths['serveros/machines/gone.yml'] === null
-            && ! $paths->has('serveros/notes.md') && ! $paths->has('README.md');
+            && $paths->has('athelnos/projects/shop.yml') && $paths->has('athelnos/athelnos.yml')
+            && $paths->has('athelnos/machines/gone.yml') && $paths['athelnos/machines/gone.yml'] === null
+            && ! $paths->has('athelnos/notes.md') && ! $paths->has('README.md');
     });
     Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/git/commits') && $request->method() === 'POST' && $request['parents'] === ['base0']);
-    Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/git/refs') && $request['ref'] === 'refs/heads/serveros/export' && $request['sha'] === 'commit1');
+    Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/git/refs') && $request['ref'] === 'refs/heads/athelnos/export' && $request['sha'] === 'commit1');
     Http::assertSent(fn (HttpRequest $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/pulls')
-        && $request['head'] === 'serveros/export' && $request['base'] === 'main' && $request['title'] === 'Northwind as code');
+        && $request['head'] === 'athelnos/export' && $request['base'] === 'main' && $request['title'] === 'Northwind as code');
     Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/access_tokens')
         && ($request['permissions']['contents'] ?? null) === 'write' && ($request['permissions']['pull_requests'] ?? null) === 'write');
 
@@ -363,18 +363,18 @@ test('open pull request writes the files to a new branch and opens one', functio
 test('open pull request commits on top of the branch and updates the pull request already open', function () {
     $workspace = codeRepoWorkspace();
     $files = collect(CodeScreens::export($workspace)['files']);
-    $root = implode("\n", $files->firstWhere('path', 'serveros.yml')['lines'])."\n";
+    $root = implode("\n", $files->firstWhere('path', 'athelnos.yml')['lines'])."\n";
     fakeCodeGitHub($workspace, [
         'GET repos/northwind/infra' => Http::response(['default_branch' => 'main']),
-        'GET repos/northwind/infra/git/ref/heads/serveros/export' => Http::response(['object' => ['sha' => 'head1']]),
+        'GET repos/northwind/infra/git/ref/heads/athelnos/export' => Http::response(['object' => ['sha' => 'head1']]),
         'GET repos/northwind/infra/git/commits/head1' => Http::response(['tree' => ['sha' => 'tree1']]),
         'GET repos/northwind/infra/git/trees/tree1' => Http::response(['tree' => [
-            ['path' => 'serveros/serveros.yml', 'type' => 'blob', 'sha' => sha1('blob '.strlen($root)."\0".$root)],
+            ['path' => 'athelnos/athelnos.yml', 'type' => 'blob', 'sha' => sha1('blob '.strlen($root)."\0".$root)],
         ]]),
         'POST repos/northwind/infra/git/blobs' => Http::response(['sha' => 'blob2'], 201),
         'POST repos/northwind/infra/git/trees' => Http::response(['sha' => 'tree2'], 201),
         'POST repos/northwind/infra/git/commits' => Http::response(['sha' => 'commit2'], 201),
-        'PATCH repos/northwind/infra/git/refs/heads/serveros/export' => Http::response(['ref' => 'refs/heads/serveros/export']),
+        'PATCH repos/northwind/infra/git/refs/heads/athelnos/export' => Http::response(['ref' => 'refs/heads/athelnos/export']),
         'GET repos/northwind/infra/pulls' => Http::response([['number' => 12, 'html_url' => 'https://github.com/northwind/infra/pull/12']]),
     ]);
 
@@ -386,7 +386,7 @@ test('open pull request commits on top of the branch and updates the pull reques
     Http::assertSent(fn (HttpRequest $request) => $request->method() === 'PATCH' && $request['sha'] === 'commit2' && $request['force'] === false);
     Http::assertSent(fn (HttpRequest $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/git/commits') && $request['parents'] === ['head1']);
     Http::assertSent(fn (HttpRequest $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/git/trees')
-        && ! collect($request['tree'])->pluck('path')->contains('serveros/serveros.yml'));
+        && ! collect($request['tree'])->pluck('path')->contains('athelnos/athelnos.yml'));
     Http::assertNotSent(fn (HttpRequest $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/pulls'));
     Http::assertNotSent(fn (HttpRequest $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/git/refs'));
     expect(Activity::query()->where('action', 'github.code_pull_request')->sole()->meta)->toMatchArray(['updated' => true]);
@@ -406,8 +406,8 @@ test('open pull request says plainly when GitHub turns it down, and changes noth
         ->and(Activity::query()->where('action', 'github.code_pull_request')->exists())->toBeFalse();
     Http::assertNotSent(fn (HttpRequest $request) => $request->method() === 'POST' && str_contains($request->url(), '/git/'));
 })->with([
-    'gone' => [404, [], 'ServerOS can’t find northwind/infra. It may have been renamed or deleted, or taken out of ServerOS’s GitHub App.'],
-    'not allowed' => [403, [], 'ServerOS’s GitHub App isn’t allowed to do that in northwind/infra. Check what it can reach in Settings › GitHub.'],
+    'gone' => [404, [], 'AthelnOS can’t find northwind/infra. It may have been renamed or deleted, or taken out of AthelnOS’s GitHub App.'],
+    'not allowed' => [403, [], 'AthelnOS’s GitHub App isn’t allowed to do that in northwind/infra. Check what it can reach in Settings › GitHub.'],
     'rate limited' => [403, ['X-RateLimit-Remaining' => '0'], 'GitHub’s rate limit was hit. Try again in a few minutes.'],
 ]);
 
@@ -445,7 +445,7 @@ test('review changes reads the real open pull request that changes the files, it
             ->where('pullRequest.commit', 'aaaaaaa')
             ->where('pullRequest.url', 'https://github.com/northwind/infra/pull/7')
             ->has('pullRequest.files', 1)
-            ->where('pullRequest.files.0.path', 'serveros/projects/shop.yml')
+            ->where('pullRequest.files.0.path', 'athelnos/projects/shop.yml')
             ->where('pullRequest.files.0.lines.0', ['no' => null, 'sign' => '@', 'text' => '@@ -14,7 +14,10 @@ services:'])
             ->where('pullRequest.files.0.lines.2', ['no' => 15, 'sign' => '-', 'text' => '    port: 3000'])
             ->where('pullRequest.files.0.lines.3', ['no' => 15, 'sign' => '+', 'text' => '    port: 3001'])
@@ -622,7 +622,7 @@ test('set up code reads the project’s repository, branch and commit from its l
             ->where('source.branch', null));
 });
 
-test('set up code takes the branch from GitHub when pushes don’t deploy, and the stack ServerOS recognised', function () {
+test('set up code takes the branch from GitHub when pushes don’t deploy, and the stack AthelnOS recognised', function () {
     codeGitHubApp();
     [$workspace, $web] = codeWorkspace();
     $workspace->githubInstallations()->create(['installation_id' => 42, 'account_login' => 'northwind', 'account_type' => 'Organization', 'repository_ids' => null]);

@@ -51,8 +51,8 @@ test('a PHP template builds on the PHP version asked for', function () {
     $default = (new TemplateDeployment($template, $machine, $input))->job()['files'];
     $old = (new TemplateDeployment($template, $machine, [...$input, 'php' => '8.1']))->job()['files'];
 
-    expect($default->{'.serveros/Dockerfile'})->toContain('FROM serversideup/php:8.4-fpm-nginx')
-        ->and($old->{'.serveros/Dockerfile'})->toContain('FROM serversideup/php:8.1-fpm-nginx')
+    expect($default->{'.athelnos/Dockerfile'})->toContain('FROM serversideup/php:8.4-fpm-nginx')
+        ->and($old->{'.athelnos/Dockerfile'})->toContain('FROM serversideup/php:8.1-fpm-nginx')
         ->not->toContain('8.4-fpm-nginx')
         ->and(TemplateDeployment::usesPhp($template))->toBeTrue()
         ->and(TemplateDeployment::usesPhp(app(ServiceTemplateCatalog::class)->find('postgres')))->toBeFalse();
@@ -61,7 +61,7 @@ test('a PHP template builds on the PHP version asked for', function () {
 test('deploying a template again keeps the secrets it generated last time, unless new ones are given', function () {
     $template = app(ServiceTemplateCatalog::class)->find('postgres');
     $machine = Machine::factory()->create();
-    $running = ['services' => [['key' => 'docker:pg', 'name' => 'serveros-db-postgres-1', 'status' => 'running', 'details' => ['compose_project' => 'serveros-db']]]];
+    $running = ['services' => [['key' => 'docker:pg', 'name' => 'athelnos-db-postgres-1', 'status' => 'running', 'details' => ['compose_project' => 'athelnos-db']]]];
     $machine->forceFill(['inventory' => $running])->save();
 
     $first = new TemplateDeployment($template, $machine, ['service' => 'db']);

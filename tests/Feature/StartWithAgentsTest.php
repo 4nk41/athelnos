@@ -3,7 +3,7 @@
 use App\Models\User;
 
 beforeEach(function () {
-    config()->set('serveros.agents', true);
+    config()->set('athelnos.agents', true);
 });
 
 test('starting with Agents signs up and lands on Agents, not connect a machine', function () {
@@ -30,7 +30,7 @@ test('signed in, starting with Agents goes straight there', function () {
 });
 
 test('there is no Agents to start with while it is off', function () {
-    config()->set('serveros.agents', false);
+    config()->set('athelnos.agents', false);
 
     $this->get('/start/agents')->assertNotFound();
 });

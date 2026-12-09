@@ -28,7 +28,7 @@ class DomainCheck
     public function checkWildcard(Machine $machine, string $domain): array
     {
         $domain = strtolower($domain);
-        $probe = 'serveros-check-'.bin2hex(random_bytes(4)).'.'.$domain;
+        $probe = 'athelnos-check-'.bin2hex(random_bytes(4)).'.'.$domain;
 
         return [...$this->lookup($machine, $probe, '*.'.$domain), 'domain' => '*.'.$domain];
     }

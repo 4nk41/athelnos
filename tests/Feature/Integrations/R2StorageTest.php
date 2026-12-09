@@ -158,20 +158,20 @@ test('setting up backups makes an R2 bucket, its lifecycle rules and an account 
 
     $account = FakeR2::ACCOUNT;
     $create = collect($this->r2->calls)->first(fn ($c) => $c['method'] === 'POST' && $c['path'] === "accounts/{$account}/r2/buckets");
-    expect($create['body'])->toBe(['name' => 'serveros-acme-backups', 'locationHint' => 'weur', 'storageClass' => 'Standard'])
+    expect($create['body'])->toBe(['name' => 'athelnos-acme-backups', 'locationHint' => 'weur', 'storageClass' => 'Standard'])
         ->and($create['jurisdiction'])->toBe('eu')
-        ->and($this->r2->lifecycle['eu/serveros-acme-backups'])->toBe([
-            ['id' => 'serveros-abort-uploads', 'enabled' => true, 'conditions' => ['prefix' => ''], 'abortMultipartUploadsTransition' => ['condition' => ['type' => 'Age', 'maxAge' => 604800]]],
-            ['id' => 'serveros-keep', 'enabled' => true, 'conditions' => ['prefix' => ''], 'deleteObjectsTransition' => ['condition' => ['type' => 'Age', 'maxAge' => 2592000]]],
+        ->and($this->r2->lifecycle['eu/athelnos-acme-backups'])->toBe([
+            ['id' => 'athelnos-abort-uploads', 'enabled' => true, 'conditions' => ['prefix' => ''], 'abortMultipartUploadsTransition' => ['condition' => ['type' => 'Age', 'maxAge' => 604800]]],
+            ['id' => 'athelnos-keep', 'enabled' => true, 'conditions' => ['prefix' => ''], 'deleteObjectsTransition' => ['condition' => ['type' => 'Age', 'maxAge' => 2592000]]],
         ]);
 
     $token = $this->r2->madeToken();
     $tokenId = array_key_last($this->r2->made);
     expect($token['kind'])->toBe('account')
-        ->and($token['name'])->toBe('ServerOS backups serveros-acme-backups')
+        ->and($token['name'])->toBe('AthelnOS backups athelnos-acme-backups')
         ->and($token['policies'])->toBe([[
             'effect' => 'allow',
-            'resources' => ["com.cloudflare.edge.r2.bucket.{$account}_eu_serveros-acme-backups" => '*'],
+            'resources' => ["com.cloudflare.edge.r2.bucket.{$account}_eu_athelnos-acme-backups" => '*'],
             'permission_groups' => [['id' => FakeR2::WRITE_GROUP]],
         ]])
         ->and(collect($this->r2->calls)->firstWhere('path', "accounts/{$account}/tokens/permission_groups")['query'])->toBe(['name' => 'Workers R2 Storage Bucket Item Write']);
@@ -179,10 +179,10 @@ test('setting up backups makes an R2 bucket, its lifecycle rules and an account 
     $destination = BackupDestination::query()->sole();
     expect($destination->name)->toBe('Off-site')
         ->and($destination->settings)->toBe([
-            'endpoint' => "{$account}.eu.r2.cloudflarestorage.com", 'region' => 'auto', 'bucket' => 'serveros-acme-backups',
+            'endpoint' => "{$account}.eu.r2.cloudflarestorage.com", 'region' => 'auto', 'bucket' => 'athelnos-acme-backups',
             'access_key' => $tokenId, 'secret_key' => hash('sha256', $token['value']), 'path_style' => true, 'prefix' => '',
         ])
-        ->and($this->r2->uploads)->toBe([['key' => $tokenId, 'path' => '/serveros-acme-backups/.serveros-check']])
+        ->and($this->r2->uploads)->toBe([['key' => $tokenId, 'path' => '/athelnos-acme-backups/.athelnos-check']])
         ->and(IntegrationBucket::query()->sole())->toMatchArray(['jurisdiction' => 'eu', 'location' => 'weur', 'key_id' => $tokenId, 'key_kind' => 'account', 'keep_days' => 30, 'state' => 'ready'])
         ->and($web->fresh()->backup_destination_id)->toBe($destination->id)
         ->and(json_encode(Activity::query()->get()->toArray()))->not->toContain($token['value']);
@@ -196,12 +196,12 @@ test('a token that can only make user tokens makes one of those, and it’s dele
     r2SetUp($workspace, $integration)->assertSessionHasNoErrors();
     $bucket = IntegrationBucket::query()->sole();
     expect($bucket->key_kind)->toBe('user')
-        ->and($this->r2->madeToken()['policies'][0]['resources'])->toBe(['com.cloudflare.edge.r2.bucket.'.FakeR2::ACCOUNT.'_default_serveros-acme-backups' => '*']);
+        ->and($this->r2->madeToken()['policies'][0]['resources'])->toBe(['com.cloudflare.edge.r2.bucket.'.FakeR2::ACCOUNT.'_default_athelnos-acme-backups' => '*']);
 
     $this->delete($workspace->url('/integrations/'.$integration->id), ['choices' => ['keys'], 'confirm' => 'Acme'])->assertSessionHasNoErrors();
     expect($this->r2->made)->toBe([])
         ->and($this->r2->called())->toContain('DELETE user/tokens/'.$bucket->key_id)
-        ->and($this->r2->buckets)->toHaveKey('default/serveros-acme-backups');
+        ->and($this->r2->buckets)->toHaveKey('default/athelnos-acme-backups');
 });
 
 test('when the token can’t make tokens the bucket waits for a key someone pastes, which is checked first', function () {
@@ -212,7 +212,7 @@ test('when the token can’t make tokens the bucket waits for a key someone past
 
     r2SetUp($workspace, $integration, ['machines' => [$web->id]])
         ->assertSessionHasNoErrors()
-        ->assertInertiaFlash('toast.message', 'Made serveros-acme-backups. Add an access key for it to finish.');
+        ->assertInertiaFlash('toast.message', 'Made athelnos-acme-backups. Add an access key for it to finish.');
 
     $bucket = IntegrationBucket::query()->sole();
     expect($bucket->state)->toBe('needs_keys')
@@ -225,7 +225,7 @@ test('when the token can’t make tokens the bucket waits for a key someone past
     $keys('fakepastedaccesskeyunknown')->assertSessionHasErrors(['secret_key' => 'Those keys were turned down. Check the access key and secret.']);
     expect(BackupDestination::query()->count())->toBe(0);
 
-    $this->r2->pastedKey('fakepastedaccesskeyforbucket', 'serveros-acme-backups');
+    $this->r2->pastedKey('fakepastedaccesskeyforbucket', 'athelnos-acme-backups');
     $keys('fakepastedaccesskeyforbucket')->assertSessionHasNoErrors();
 
     $destination = BackupDestination::query()->sole();
@@ -243,7 +243,7 @@ test('usage comes from the GraphQL storage dataset, with the jurisdiction in the
     $workspace = r2Workspace();
     $integration = r2Account($workspace);
     r2SetUp($workspace, $integration, ['jurisdiction' => 'eu'])->assertSessionHasNoErrors();
-    $this->r2->storage['eu_serveros-acme-backups'] = ['objectCount' => 42, 'payloadSize' => 120_000_000_000, 'metadataSize' => 50_000];
+    $this->r2->storage['eu_athelnos-acme-backups'] = ['objectCount' => 42, 'payloadSize' => 120_000_000_000, 'metadataSize' => 50_000];
 
     $props = r2AccountProps($workspace, $integration);
 
@@ -251,7 +251,7 @@ test('usage comes from the GraphQL storage dataset, with the jurisdiction in the
         ->and($props['buckets'][0]['cost'])->toBe('$1.80')
         ->and($props['price'])->toBe('$0.015 per GB a month')
         ->and(collect($props['options'])->pluck('key')->all())->toBe(['location', 'jurisdiction'])
-        ->and($this->r2->bodyOf('POST', 'graphql')['variables'])->toMatchArray(['accountTag' => FakeR2::ACCOUNT, 'bucketName' => 'eu_serveros-acme-backups']);
+        ->and($this->r2->bodyOf('POST', 'graphql')['variables'])->toMatchArray(['accountTag' => FakeR2::ACCOUNT, 'bucketName' => 'eu_athelnos-acme-backups']);
 });
 
 test('a token without Account Analytics says how to see the size', function () {
@@ -269,18 +269,18 @@ test('a token without Account Analytics says how to see the size', function () {
 test('a bucket name already in the account gets a number, and a clash on create picks another', function () {
     $workspace = r2Workspace();
     $integration = r2Account($workspace);
-    $this->r2->bucket('serveros-acme-backups');
+    $this->r2->bucket('athelnos-acme-backups');
     $this->r2->failNext('POST', 'accounts/'.FakeR2::ACCOUNT.'/r2/buckets', 409, FakeCloudflare::error(10004, 'The bucket you tried to create already exists, and you own it.'));
 
     r2SetUp($workspace, $integration)->assertSessionHasNoErrors();
 
     $names = collect($this->r2->calls)->filter(fn ($c) => $c['method'] === 'POST' && str_ends_with($c['path'], '/r2/buckets'))->pluck('body.name')->values();
-    expect($names[0])->toBe('serveros-acme-backups-2')
-        ->and($names[1])->toMatch('/^serveros-acme-backups-[a-z0-9]{5}$/')
+    expect($names[0])->toBe('athelnos-acme-backups-2')
+        ->and($names[1])->toMatch('/^athelnos-acme-backups-[a-z0-9]{5}$/')
         ->and(IntegrationBucket::query()->sole()->bucket)->toBe($names[1]);
 });
 
-test('disconnecting with the keys ticked deletes the account token ServerOS made and leaves the bucket', function () {
+test('disconnecting with the keys ticked deletes the account token AthelnOS made and leaves the bucket', function () {
     $workspace = r2Workspace();
     $integration = r2Account($workspace);
     r2SetUp($workspace, $integration)->assertSessionHasNoErrors();
@@ -288,10 +288,10 @@ test('disconnecting with the keys ticked deletes the account token ServerOS made
 
     $this->delete($workspace->url('/integrations/'.$integration->id), ['choices' => ['keys'], 'confirm' => 'Acme'])
         ->assertRedirect()
-        ->assertInertiaFlash('toast.message', 'Disconnected Acme and deleted 1 key ServerOS made. The buckets and backups stay at Cloudflare R2.');
+        ->assertInertiaFlash('toast.message', 'Disconnected Acme and deleted 1 key AthelnOS made. The buckets and backups stay at Cloudflare R2.');
 
     expect($this->r2->called())->toContain('DELETE accounts/'.FakeR2::ACCOUNT.'/tokens/'.$bucket->key_id)
         ->and($this->r2->made)->toBe([])
-        ->and($this->r2->buckets)->toHaveKey('default/serveros-acme-backups')
+        ->and($this->r2->buckets)->toHaveKey('default/athelnos-acme-backups')
         ->and(BackupDestination::query()->count())->toBe(0);
 });

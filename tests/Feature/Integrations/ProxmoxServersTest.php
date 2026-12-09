@@ -124,7 +124,7 @@ test('connecting Proxmox tidies the address and token, names it after the cluste
         ->and(DB::table('integrations')->value('credentials'))->not->toContain('fake-proxmox-secret')
         ->and($integration->meta)->toMatchArray([
             'address' => 'pve.example.com:8006', 'version' => '8.2.4', 'cluster' => 'homelab', 'nodes' => 2,
-            'vms' => 3, 'containers' => 1, 'templates' => 1, 'servers' => 4, 'token' => 'serveros@pve!panel', 'pinned' => false, 'missing' => null,
+            'vms' => 3, 'containers' => 1, 'templates' => 1, 'servers' => 4, 'token' => 'athelnos@pve!panel', 'pinned' => false, 'missing' => null,
         ])
         ->and($rows->pluck('server_id')->sort()->values()->all())->toBe(['100', '101', '102', '105'])
         ->and($rows['100']->machine_id)->toBe($web->id)
@@ -151,13 +151,13 @@ test('connecting Proxmox tidies the address and token, names it after the cluste
             ['label' => 'Nodes', 'value' => '2'],
             ['label' => 'VMs', 'value' => '3'],
             ['label' => 'Containers', 'value' => '1'],
-            ['label' => 'Token ID', 'value' => 'serveros@pve!panel'],
+            ['label' => 'Token ID', 'value' => 'athelnos@pve!panel'],
             ['label' => 'Certificate', 'value' => 'Trusted authority'],
         ])
         ->where('provider.fields.0.key', 'url')
         ->where('provider.fields.1.secret', true)
         ->where('provider.fields.2.key', 'fingerprint')
-        ->where('usage', fn ($usage) => collect($usage)->contains('1 container is listed read only. ServerOS doesn’t change containers.')));
+        ->where('usage', fn ($usage) => collect($usage)->contains('1 container is listed read only. AthelnOS doesn’t change containers.')));
     $deferred = pveDeferred($show);
     $list = collect($deferred['servers']['list'])->keyBy('id');
     expect(collect($deferred['servers']['list'])->firstWhere('name', 'pihole')['can'])->toBe(['servers'])
@@ -184,7 +184,7 @@ test('a pinned certificate fingerprint is checked in the handshake, against the 
     $workspace = Workspace::factory()->create();
     $shown = strtoupper(implode(':', str_split(FakeProxmox::FINGERPRINT, 2)));
 
-    pveConnect($workspace)->assertSessionHasErrors(['credentials.fingerprint' => 'ServerOS doesn’t trust the certificate at pve.example.com. Proxmox makes its own, so pin it: paste its SHA-256 fingerprint from the node’s System › Certificates.']);
+    pveConnect($workspace)->assertSessionHasErrors(['credentials.fingerprint' => 'AthelnOS doesn’t trust the certificate at pve.example.com. Proxmox makes its own, so pin it: paste its SHA-256 fingerprint from the node’s System › Certificates.']);
     pveConnect($workspace, ['fingerprint' => str_repeat('0f', 32)])->assertSessionHasErrors(['credentials.fingerprint' => 'The certificate at pve.example.com doesn’t match the fingerprint you pinned. If you renewed it, connect again with the new fingerprint.']);
     expect(collect($pve->calls)->pluck('path')->unique()->values()->all())->toBe(['version'])
         ->and(collect($pve->calls)->where('pin', '!=', null)->count())->toBe(1);
@@ -232,10 +232,10 @@ test('a Proxmox address in a private network is refused on the hosted panel befo
 
 test('a self-hosted panel reaches Proxmox on its own network once private addresses are allowed, but never link-local', function () {
     $pve = FakeProxmox::install()->vm(100, 'web-1');
-    config()->set(['serveros.edition' => 'self-hosted', 'monitors.allow_private' => false]);
+    config()->set(['athelnos.edition' => 'self-hosted', 'monitors.allow_private' => false]);
     $workspace = Workspace::factory()->create();
 
-    pveConnect($workspace, ['url' => 'pve.lan'])->assertSessionHasErrors(['credentials.url' => 'ServerOS can’t reach pve.lan, or it points into a private network. To use a private address, set MONITORS_ALLOW_PRIVATE=true.']);
+    pveConnect($workspace, ['url' => 'pve.lan'])->assertSessionHasErrors(['credentials.url' => 'AthelnOS can’t reach pve.lan, or it points into a private network. To use a private address, set MONITORS_ALLOW_PRIVATE=true.']);
     Http::assertNothingSent();
 
     config()->set('monitors.allow_private', true);
@@ -251,7 +251,7 @@ test('a token Proxmox turns down, or one that can’t see VMs, is never saved, a
     $pve = FakeProxmox::install()->vm(100, 'web-1');
     $workspace = Workspace::factory()->create();
 
-    pveConnect($workspace, ['token' => 'serveros@pve!panel=wrong-secret-for-tests'])
+    pveConnect($workspace, ['token' => 'athelnos@pve!panel=wrong-secret-for-tests'])
         ->assertSessionHasErrors(['credentials.token' => 'Proxmox turned the token down. Check it’s copied in full and hasn’t been deleted.']);
     pveConnect($workspace, ['token' => 'just-a-secret'])
         ->assertSessionHasErrors(['credentials.token' => 'That isn’t a Proxmox API token. Paste it as user@realm!tokenid=secret.']);
@@ -272,7 +272,7 @@ test('a token Proxmox turns down, or one that can’t see VMs, is never saved, a
             && collect($facts)->contains(['label' => 'Missing privileges', 'value' => 'VM.Snapshot, VM.Monitor'])));
 });
 
-test('a new VM is cloned from the template, sized, given cloud-init, started, and ServerOS goes in through the guest agent', function () {
+test('a new VM is cloned from the template, sized, given cloud-init, started, and AthelnOS goes in through the guest agent', function () {
     config()->set('daemon.install_ready', true);
     Queue::fake([AdvanceIntegrationOperation::class]);
     $pve = FakeProxmox::install()
@@ -303,7 +303,7 @@ test('a new VM is cloned from the template, sized, given cloud-init, started, an
 
     $post()->assertCreated()->assertJsonPath('operation.steps.0', ['key' => 'create', 'label' => 'Make the server', 'state' => 'current']);
 
-    expect($pve->bodyOf('POST', 'nodes/pve2/qemu/9000/clone'))->toBe(['newid' => 200, 'name' => 'web-3', 'full' => 1, 'description' => 'Made from ServerOS.']);
+    expect($pve->bodyOf('POST', 'nodes/pve2/qemu/9000/clone'))->toBe(['newid' => 200, 'name' => 'web-3', 'full' => 1, 'description' => 'Made from AthelnOS.']);
     $operation = IntegrationOperation::query()->sole();
     $row = IntegrationServer::query()->sole();
     expect($operation->only(['kind', 'step']))->toBe(['kind' => 'create', 'step' => 'create'])
@@ -334,7 +334,7 @@ test('a new VM is cloned from the template, sized, given cloud-init, started, an
     $exec = collect($pve->execs)->first();
     expect($exec['command'])->toBe(['bash', '-s'])
         ->and($exec['input'])->toContain('cloud-init status --wait')->toContain('get.docker.com')->toContain('--token=')
-        ->and(ServerOperations::props($operation->fresh()))->toMatchArray(['note' => 'Installing ServerOS through the guest agent.', 'command' => null]);
+        ->and(ServerOperations::props($operation->fresh()))->toMatchArray(['note' => 'Installing AthelnOS through the guest agent.', 'command' => null]);
     preg_match('/--token=\x27([a-f0-9]{64})\x27/', $exec['input'], $match);
     $enrolment = DaemonEnrolment::query()->sole();
     expect(hash('sha256', $match[1] ?? ''))->toBe($enrolment->token_hash);

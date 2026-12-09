@@ -50,7 +50,7 @@ final class StartAgents extends Tool
             'prompt' => Schema::string('What the agents should do, in plain words, as the person would write it.', maxLength: AgentSpec::MAX_PROMPT),
             'agents' => Schema::integer('How many agents work on it, each on its own (1–'.AgentTask::MAX_AGENTS.', default 1).', 1, AgentTask::MAX_AGENTS),
             'machine' => Schema::machine('Where they run: a machine’s id or name. Leave it out to use the online machine with a Coding agent container and the most room.'),
-            'on_serveros' => Schema::boolean('Run them on ServerOS’s own machines instead of the workspace’s, when list_agent_machines offers that: paid for in agent time, and a machine takes a few minutes to start.'),
+            'on_athelnos' => Schema::boolean('Run them on AthelnOS’s own machines instead of the workspace’s, when list_agent_machines offers that: paid for in agent time, and a machine takes a few minutes to start.'),
             'container' => Schema::string('Optional: the container they run in, by key or name (list_agent_machines). Defaults to the machine’s Coding agent container.', maxLength: 255),
             'pull_request' => Schema::string('Optional: an open pull request to work on: its GitHub link, owner/name#12, or its number with repo.', maxLength: 300),
             'repo' => Schema::string('Optional: the GitHub repository, as owner/name or its URL. Without one, agents work in the container itself and open no pull request.', maxLength: 200),
@@ -87,7 +87,7 @@ final class StartAgents extends Tool
             'prompt' => ['required', 'string', 'max:'.AgentSpec::MAX_PROMPT],
             'agents' => ['sometimes', 'integer', 'min:1', 'max:'.AgentTask::MAX_AGENTS],
             'machine' => ['sometimes', 'nullable', 'string', 'max:120'],
-            'on_serveros' => ['sometimes', 'boolean'],
+            'on_athelnos' => ['sometimes', 'boolean'],
             'container' => ['sometimes', 'nullable', 'string', 'max:255'],
             'pull_request' => ['sometimes', 'nullable', 'string', 'max:300'],
             'repo' => ['sometimes', 'nullable', 'string', 'max:200'],
@@ -104,13 +104,13 @@ final class StartAgents extends Tool
         if (trim($data['prompt']) === '') {
             throw new ToolError('Write what the agents should do.');
         }
-        Agents::requireCanRun($context, hosted: (bool) ($data['on_serveros'] ?? false));
+        Agents::requireCanRun($context, hosted: (bool) ($data['on_athelnos'] ?? false));
 
         $agent = $data['agent'] ?? 'claude';
         if ($agent === 'opencode' && blank($data['model'] ?? null)) {
             throw new ToolError('Choose OpenCode’s model, like ollama/qwen3-coder:30b.');
         }
-        if ((bool) ($data['on_serveros'] ?? false)) {
+        if ((bool) ($data['on_athelnos'] ?? false)) {
             try {
                 [$machine, $container] = $context->within(fn () => $this->hosting->place($context->workspace, $context->user, (int) ($data['agents'] ?? 1)));
             } catch (RuntimeException $e) {
@@ -204,7 +204,7 @@ final class StartAgents extends Tool
         if (filled($containerRef)) {
             $found = $containers->first(fn (array $c) => $c['key'] === $containerRef || strcasecmp(ltrim($c['name'], '/'), ltrim((string) $containerRef, '/')) === 0);
             if ($found === null) {
-                throw new ToolError("No managed container “{$containerRef}” on {$machine->name}. Agents run in containers ServerOS manages: list_agent_machines shows them.");
+                throw new ToolError("No managed container “{$containerRef}” on {$machine->name}. Agents run in containers AthelnOS manages: list_agent_machines shows them.");
             }
 
             return [$machine, $found['key']];
@@ -247,7 +247,7 @@ final class StartAgents extends Tool
         }
         $github = $this->tasks->pullRequest($context->workspace, $link, fresh: true);
         if ($github === null || $github['headRef'] === null) {
-            throw new ToolError("GitHub didn’t show ServerOS {$link}. The person may need to install the ServerOS GitHub app on {$owner}/{$name} (Settings → Integrations).");
+            throw new ToolError("GitHub didn’t show AthelnOS {$link}. The person may need to install the AthelnOS GitHub app on {$owner}/{$name} (Settings → Integrations).");
         }
         if ($github['state'] !== 'open') {
             throw new ToolError("{$link} is {$github['state']}. Agents work on open pull requests; pass repo and branch to start from a branch instead.");

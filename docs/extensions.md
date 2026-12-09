@@ -6,9 +6,9 @@ The panel never refers to a package. Each one registers itself from its service 
 
 ## What a workspace may use
 
-Ask the workspace, never the plan: `$workspace->hasFeature(Feature::CustomDomains)`, `$workspace->limitOf(Limit::Machines)`, `$workspace->isActive()`. `App\Support\Entitlements` answers from the plan on serveros.com (`SERVEROS_EDITION=cloud`) and from the edition on a self-hosted install (`SERVEROS_EDITION=self-hosted`).
+Ask the workspace, never the plan: `$workspace->hasFeature(Feature::CustomDomains)`, `$workspace->limitOf(Limit::Machines)`, `$workspace->isActive()`. `App\Support\Entitlements` answers from the plan on serveros.com (`ATHELNOS_EDITION=cloud`) and from the edition on a self-hosted install (`ATHELNOS_EDITION=self-hosted`).
 
-On a self-hosted install with panel-ee, a workspace's ServerOS Business license adds to the free edition: panel-ee puts its `LicenseEntitlements` in front of `SelfHostedEntitlements` (with `$app->extend`), adding the key's features and machine allowance. Keys are signed by serveros.com's license server and checked offline.
+On a self-hosted install with panel-ee, a workspace's AthelnOS Business license adds to the free edition: panel-ee puts its `LicenseEntitlements` in front of `SelfHostedEntitlements` (with `$app->extend`), adding the key's features and machine allowance. Keys are signed by serveros.com's license server and checked offline.
 
 ## Routes
 
@@ -57,7 +57,7 @@ The panel has no website of its own: `/` opens on the dashboard (or on signing i
 - **Its fonts:** a package's `resources/fonts/web/fonts.json` names the families it brings, `{"JetBrains Mono": {"weights": [400, 500], "preload": [500]}}`, with their files beside it (`jetbrains-mono-400.woff2`). `vite.config.ts` adds them after the panel's own, so its root view can list them in `@fonts` and a build without the package has only the panel's.
 - **Its icons:** `node scripts/solar-icons.mjs` also writes the site's `lib/solarIcons.tsx` and `lib/docIcons.tsx` into the package that has `resources/js/marketing/lib`, and the build splits the site's icon imports one module per icon, as it does the panel's.
 
-A package's write routes in a workspace, account settings or `/admin` say whether they're audited (`#[Audited]` or `#[NotAudited('why')]`) like the panel's: the audit coverage test checks `ServerOS\` controllers too.
+A package's write routes in a workspace, account settings or `/admin` say whether they're audited (`#[Audited]` or `#[NotAudited('why')]`) like the panel's: the audit coverage test checks `AthelnOS\` controllers too.
 
 ## Sidebar sections and settings pages
 
@@ -171,7 +171,7 @@ Workspace pages get it as the `upgrade` prop, `{href: '/billing', label: 'Billin
 
 ## The Powered by link
 
-A workspace's public status pages say "Powered by ServerOS" and its workflow emails "Sent with ServerOS", linking to the install's own address. A package can send that link somewhere else, per workspace:
+A workspace's public status pages say "Powered by AthelnOS" and its workflow emails "Sent with AthelnOS", linking to the install's own address. A package can send that link somewhere else, per workspace:
 
 ```php
 $extensions->setPoweredByLink(fn (Workspace $workspace) => 'https://example.com/?ref='.$workspace->slug);
@@ -329,7 +329,7 @@ The model's `casts()` puts them before its own, so the panel's always win. `Work
 
 Use Laravel's own package tools: `loadMigrationsFrom`, `mergeConfigFrom`, `commands`, and `callAfterResolving(Schedule::class, ...)` for scheduled jobs.
 
-A package's own strings go in its `lang/{code}.json`, loaded with `loadJsonTranslationsFrom` for `__()`. The build merges them into the panel's `lang/{code}.json` wherever the front end imports one (`packageTranslations()` in `vite.config.ts`), so `$t` has the same lines; the panel's line wins when both have a key. Where the panel's config is neutral (`mail.support.address`, `services.seline.token`, `daemon.install_script`, who runs the install in `serveros.brand.*`), a package can fill in its own from `register()` when the environment left it empty.
+A package's own strings go in its `lang/{code}.json`, loaded with `loadJsonTranslationsFrom` for `__()`. The build merges them into the panel's `lang/{code}.json` wherever the front end imports one (`packageTranslations()` in `vite.config.ts`), so `$t` has the same lines; the panel's line wins when both have a key. Where the panel's config is neutral (`mail.support.address`, `services.seline.token`, `daemon.install_script`, who runs the install in `athelnos.brand.*`), a package can fill in its own from `register()` when the environment left it empty.
 
 The front-end build reads a package's `build.env.json` (`{"NAME": "value"}`) for settings neither the environment nor `.env` gives, like a Sentry project (`SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_URL`). Config keys the panel used to have keep their names: merge a package's `config/cloud.php` as `cloud`, or a file of extra services as `services`. Page props every page gets go through `Inertia::share()` in the provider's `boot()`; the panel's own shared props are merged over them, so don't reuse a name the panel shares.
 

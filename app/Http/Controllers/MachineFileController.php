@@ -93,8 +93,8 @@ class MachineFileController extends Controller
         $message = (string) ($job->error['message'] ?? 'The machine couldn’t do that.');
         $path = (string) ($job->command['job']['path'] ?? '');
 
-        return preg_match('/outside (the )?(permitted|directories ServerOS may reach)/', $message) === 1
-            ? "ServerOS can’t reach {$path}. It can only open the folders of services it runs or has adopted."
+        return preg_match('/outside (the )?(permitted|directories AthelnOS may reach)/', $message) === 1
+            ? "AthelnOS can’t reach {$path}. It can only open the folders of services it runs or has adopted."
             : $message;
     }
 }

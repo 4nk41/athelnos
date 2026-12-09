@@ -30,7 +30,7 @@ class WorkspaceLogStoreController extends Controller
             'workspace' => $workspace->toPageProps(),
             'canManage' => Gate::allows('manageSettings', $workspace),
             'planAllows' => $workspace->hasOwnLogStorage(),
-            'egressIp' => config('serveros.egress_ip'),
+            'egressIp' => config('athelnos.egress_ip'),
             'retentionDays' => ($workspace->effectivePlan() ?? Plan::Business)->logRetentionDays(),
             'store' => $store === null ? null : [
                 'host' => $store->host,
@@ -156,7 +156,7 @@ class WorkspaceLogStoreController extends Controller
         LogStore::flush();
 
         Activity::record($workspace, 'workspace.log_storage_disable', $store->host);
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('New log lines go to ServerOS again.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('New log lines go to AthelnOS again.')]);
 
         return back();
     }
@@ -194,7 +194,7 @@ class WorkspaceLogStoreController extends Controller
     {
         Gate::authorize('manageSettings', $workspace);
         if (! $workspace->hasOwnLogStorage()) {
-            throw ValidationException::withMessages(['host' => Edition::selfHosted() ? __('Logs in your own database need a ServerOS license.') : __('Logs in your own database come with Scale.')]);
+            throw ValidationException::withMessages(['host' => Edition::selfHosted() ? __('Logs in your own database need a AthelnOS license.') : __('Logs in your own database come with Scale.')]);
         }
     }
 

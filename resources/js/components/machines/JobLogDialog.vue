@@ -599,7 +599,7 @@ async function stopWaiting(): Promise<void> {
                     {{
                         ' ' +
                         $t(
-                            'This deploy was sent before ServerOS kept deploy settings, so it can’t be retried from here.',
+                            'This deploy was sent before AthelnOS kept deploy settings, so it can’t be retried from here.',
                         )
                     }}
                     <button

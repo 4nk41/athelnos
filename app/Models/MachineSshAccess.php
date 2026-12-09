@@ -63,11 +63,11 @@ class MachineSshAccess extends Model
     public const LISTED = [self::REQUESTED, self::WAITING_KEY, self::ADDING, self::ACTIVE, self::FAILED, self::REMOVING];
 
     /**
-     * The logins ServerOS may manage keys for. The daemon only lets the panel
-     * change authorized_keys for users ServerOS manages, and "serveros" is the
+     * The logins AthelnOS may manage keys for. The daemon only lets the panel
+     * change authorized_keys for users AthelnOS manages, and "athelnos" is the
      * one meant for people.
      */
-    public const LOGINS = ['serveros'];
+    public const LOGINS = ['athelnos'];
 
     protected $guarded = ['id'];
 

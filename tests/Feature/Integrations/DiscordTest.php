@@ -27,7 +27,7 @@ use Tests\Support\FakeDiscord;
 
 beforeEach(function () {
     Notification::fake();
-    config()->set('app.url', 'https://panel.serveros-test.com');
+    config()->set('app.url', 'https://panel.athelnos-test.com');
 });
 
 function dcWorkspace(): Workspace
@@ -79,7 +79,7 @@ test('without a Discord app on this panel the row keeps webhook alerts and says 
     $items = collect(app(WorkspaceIntegrations::class)->props($workspace, $workspace->owner)['integrations'])->keyBy('key');
     expect($items['discord']['connected'])->toBeTrue()
         ->and($items['discord']['action'])->toBe(['label' => 'Manage', 'alerts' => true])
-        ->and($items['discord']['note'])->toBe('Alerts go through a Discord webhook here. Buttons and commands need a Discord app set up on this ServerOS install.');
+        ->and($items['discord']['note'])->toBe('Alerts go through a Discord webhook here. Buttons and commands need a Discord app set up on this AthelnOS install.');
 
     $this->actingAs($workspace->owner)->get($workspace->url('/integrations/discord/install'))->assertNotFound();
     $this->postJson('/api/discord/interactions', ['type' => 1])->assertNotFound();
@@ -97,7 +97,7 @@ test('connecting adds the bot through Discord’s invite, proves the server with
     $url = (string) $go->headers->get('Location');
     parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
     expect($url)->toStartWith('https://discord.com/oauth2/authorize?')
-        ->and($query)->toMatchArray(['client_id' => FakeDiscord::APP, 'scope' => 'bot applications.commands', 'permissions' => '84992', 'response_type' => 'code', 'integration_type' => '0', 'redirect_uri' => 'https://panel.serveros-test.com/discord/callback'])
+        ->and($query)->toMatchArray(['client_id' => FakeDiscord::APP, 'scope' => 'bot applications.commands', 'permissions' => '84992', 'response_type' => 'code', 'integration_type' => '0', 'redirect_uri' => 'https://panel.athelnos-test.com/discord/callback'])
         ->and($url)->not->toContain(FakeDiscord::SECRET)->not->toContain(FakeDiscord::BOT_TOKEN);
 
     // A state from somewhere else, or a code Discord doesn't know, connects nothing.
@@ -194,7 +194,7 @@ test('slash commands read for the alerts channel and linked members, and /link t
     // Another server's interactions don't reach this workspace.
     $stranger = dcCommand('status');
     $stranger['guild_id'] = '1299999999999999999';
-    expect(dcInteract($discord, $stranger)->json('data.content'))->toContain('isn’t connected to ServerOS');
+    expect(dcInteract($discord, $stranger)->json('data.content'))->toContain('isn’t connected to AthelnOS');
 });
 
 test('alerts post to the picked channel with buttons, the buttons check permissions, and the recovery edits the alert', function () {
@@ -212,23 +212,23 @@ test('alerts post to the picked channel with buttons, the buttons check permissi
         ->and($message['body']['embeds'][0])->toMatchArray(['title' => 'Shop is down', 'color' => 0xE5484D])
         ->and($message['body']['allowed_mentions'])->toBe(['parse' => []])
         ->and($message['body']['components'][0]['components'])->toBe([
-            ['type' => 2, 'style' => 1, 'label' => 'Check now', 'custom_id' => 'serveros:check:'.$post->id],
-            ['type' => 2, 'style' => 2, 'label' => 'Mute 1 hour', 'custom_id' => 'serveros:mute:'.$post->id],
+            ['type' => 2, 'style' => 1, 'label' => 'Check now', 'custom_id' => 'athelnos:check:'.$post->id],
+            ['type' => 2, 'style' => 2, 'label' => 'Mute 1 hour', 'custom_id' => 'athelnos:mute:'.$post->id],
             ['type' => 2, 'style' => 5, 'label' => 'Open the monitor', 'url' => $workspace->url('/monitors/'.$monitor->id)],
         ])
         ->and($post)->integration_id->toBe($integration->id)->message_id->toBe((string) $id);
 
-    expect(dcInteract($discord, dcButton('serveros:mute:'.$post->id))->json('data'))->toMatchArray(['flags' => 64])
+    expect(dcInteract($discord, dcButton('athelnos:mute:'.$post->id))->json('data'))->toMatchArray(['flags' => 64])
         ->and($monitor->fresh()->muted_until)->toBeNull();
 
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
     ChatIdentity::query()->create(['workspace_id' => $workspace->id, 'user_id' => $viewer->id, 'chat' => 'discord', 'external_id' => '9002']);
-    expect(dcInteract($discord, dcButton('serveros:mute:'.$post->id, '9002'))->json('data.content'))->toContain('can’t do that')
+    expect(dcInteract($discord, dcButton('athelnos:mute:'.$post->id, '9002'))->json('data.content'))->toContain('can’t do that')
         ->and($monitor->fresh()->muted_until)->toBeNull();
 
     ChatIdentity::query()->create(['workspace_id' => $workspace->id, 'user_id' => $workspace->owner->id, 'chat' => 'discord', 'external_id' => '9001']);
-    $muted = dcInteract($discord, dcButton('serveros:mute:'.$post->id))->json();
+    $muted = dcInteract($discord, dcButton('athelnos:mute:'.$post->id))->json();
     expect($muted['data'])->not->toHaveKey('flags')
         ->and($muted['data']['content'])->toBe('Dana: Muted Shop’s alerts for 1 h 0 min. It’s still checked.')
         ->and($monitor->fresh()->muted_until?->isFuture())->toBeTrue()

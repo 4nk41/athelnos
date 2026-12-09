@@ -3,7 +3,7 @@
 namespace App\Support\Integrations\Servers;
 
 /**
- * The cloud-init a server made from ServerOS starts with: Docker, then the
+ * The cloud-init a server made from AthelnOS starts with: Docker, then the
  * panel's install command, so the machine joins on its own.
  */
 final class CloudInit
@@ -15,19 +15,19 @@ final class CloudInit
             'set -e',
             'curl -fsSL https://get.docker.com | sh',
             $install,
-            'rm -f /root/serveros-install.sh',
+            'rm -f /root/athelnos-install.sh',
         ]));
 
         return <<<YAML
         #cloud-config
         hostname: {$hostname}
         write_files:
-          - path: /root/serveros-install.sh
+          - path: /root/athelnos-install.sh
             permissions: '0700'
             content: |
         {$script}
         runcmd:
-          - [ bash, /root/serveros-install.sh ]
+          - [ bash, /root/athelnos-install.sh ]
         YAML;
     }
 

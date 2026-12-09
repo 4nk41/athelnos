@@ -42,7 +42,7 @@ function serviceMachine(): array
         'uid' => (string) Str::uuid(),
         'last_seen_at' => now(),
         'inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
-            ['key' => 'docker:abc123def456', 'name' => 'serveros-cache-redis-1', 'kind' => 'cache', 'manager' => 'compose',
+            ['key' => 'docker:abc123def456', 'name' => 'athelnos-cache-redis-1', 'kind' => 'cache', 'manager' => 'compose',
                 'status' => 'running', 'ports' => [6380], 'confidence' => 90, 'origin' => 'created', 'details' => ['managed' => 'true', 'image' => 'redis:7-alpine']],
             ['key' => 'systemd:nginx.service', 'name' => 'nginx', 'kind' => 'web_server', 'manager' => 'systemd',
                 'status' => 'running', 'ports' => [80], 'confidence' => 90, 'details' => []],
@@ -74,7 +74,7 @@ test('a service page shows the service, its stats and its history', function () 
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('workspace/ServiceShow')
-            ->where('service.name', 'serveros-cache-redis-1')
+            ->where('service.name', 'athelnos-cache-redis-1')
             ->where('service.managed', true)
             ->where('service.container', true)
             ->where('stats.pids', 6)
@@ -115,7 +115,7 @@ test('removing needs the name typed, and only works on containers', function () 
         ->assertUnprocessable()
         ->assertJsonValidationErrors('confirm');
 
-    $this->actingAs($workspace->owner)->postJson($actions, ['action' => 'remove', 'confirm' => 'serveros-cache-redis-1', 'delete_data' => true])
+    $this->actingAs($workspace->owner)->postJson($actions, ['action' => 'remove', 'confirm' => 'athelnos-cache-redis-1', 'delete_data' => true])
         ->assertAccepted();
     expect(lastSentJob())->toBe(['type' => 'service_remove', 'service' => 'docker:abc123def456', 'delete_data' => true, 'delete_adopted_volumes' => false]);
 });
@@ -225,7 +225,7 @@ function realPasskey(User $user, string $rawId): array
 function signedAssertion(OpenSSLAsymmetricKey $key, string $rawId, string $challenge, string $origin, int $counter = 1): array
 {
     $clientData = (string) json_encode(['type' => 'webauthn.get', 'challenge' => $challenge, 'origin' => $origin, 'crossOrigin' => false], JSON_UNESCAPED_SLASHES);
-    $authData = hash('sha256', 'serveros.test', true).chr(0x05).pack('N', $counter);
+    $authData = hash('sha256', 'athelnos.test', true).chr(0x05).pack('N', $counter);
     openssl_sign($authData.hash('sha256', $clientData, true), $signature, $key, OPENSSL_ALGO_SHA256);
 
     return ['credential' => [
@@ -352,7 +352,7 @@ test('any container can show its docker inspect, adopted or not, once the daemon
         ->assertInertia(fn (Assert $page) => $page->where('inspect', null));
 });
 
-test('removing a container ServerOS only found adopts it first, then removes it once that’s done', function () {
+test('removing a container AthelnOS only found adopts it first, then removes it once that’s done', function () {
     [$workspace, $machine, $url] = serviceMachine();
     $inventory = $machine->inventory;
     $inventory['services'][] = ['key' => 'docker:1a2b3c4d5e6f', 'name' => 'old-app', 'kind' => 'app', 'manager' => 'docker',

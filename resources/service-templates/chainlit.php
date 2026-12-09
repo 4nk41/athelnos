@@ -11,12 +11,12 @@ return [
     'port_editable' => true,
     'health' => '/',
     'notes' => 'Add your model API keys as environment variables after it is created.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [
         ['key' => 'CHAINLIT_APP', 'label' => 'App file', 'default' => 'app.py'],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1
 WORKDIR /app

@@ -11,7 +11,7 @@ return [
     'port_editable' => false,
     'health' => '/',
     'notes' => 'Content lives in your repository, so commit entries and redeploy. Edits made in the control panel on the server are lost on the next deploy unless you use Statamic Git or a database driver.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [
         ['key' => 'APP_KEY', 'label' => 'App key', 'default' => '{base64:32}', 'secret' => true, 'hint' => 'Generated. Keep it the same between deploys.'],
         ['key' => 'APP_ENV', 'label' => 'Environment', 'default' => 'production'],
@@ -19,7 +19,7 @@ return [
         ['key' => 'APP_URL', 'label' => 'App URL', 'default' => '{url}'],
     ],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM composer:2 AS vendor
 WORKDIR /app
 COPY . .

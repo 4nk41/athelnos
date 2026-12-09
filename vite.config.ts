@@ -48,7 +48,7 @@ function simpleIconsPerIcon(): Plugin {
     let icons: Record<string, Record<string, unknown>> | null = null;
 
     return {
-        name: 'serveros:simple-icons-per-icon',
+        name: 'athelnos:simple-icons-per-icon',
         apply: 'build',
         enforce: 'pre',
         transform(code, id) {
@@ -125,7 +125,7 @@ function solarIconsPerIcon(options: {
               resolve(dirname(importer), spec) === file.replace(/\.tsx?$/, '');
 
     return {
-        name: `serveros:solar-icons-per-icon:${source}`,
+        name: `athelnos:solar-icons-per-icon:${source}`,
         apply: 'build',
         enforce: 'pre',
         configResolved(config) {
@@ -200,7 +200,7 @@ function panelI18n(): Plugin {
     let file = '';
 
     return {
-        name: 'serveros:panel-i18n',
+        name: 'athelnos:panel-i18n',
         enforce: 'pre',
         configResolved(config) {
             file = `${config.root}/resources/js/lib/i18n.ts`;
@@ -336,7 +336,7 @@ const siteSsr =
 
 function packageStyles(): Plugin {
     return {
-        name: 'serveros:package-css',
+        name: 'athelnos:package-css',
         enforce: 'pre',
         transform(code, id) {
             if (!id.split('?')[0].endsWith('/resources/css/app.css')) {
@@ -362,7 +362,7 @@ function packageTranslations(): Plugin {
     let langDir = '';
 
     return {
-        name: 'serveros:package-translations',
+        name: 'athelnos:package-translations',
         enforce: 'pre',
         configResolved(config) {
             langDir = `${config.root}/lang/`;
@@ -447,7 +447,7 @@ function packagePublicFiles(): Plugin {
     };
 
     return {
-        name: 'serveros:package-public-files',
+        name: 'athelnos:package-public-files',
         buildStart() {
             for (const path of packages) {
                 if (existsSync(`${path}/public`)) {
@@ -511,7 +511,7 @@ export default defineConfig({
             },
         }),
         {
-            name: 'serveros:no-react-refresh-in-vue',
+            name: 'athelnos:no-react-refresh-in-vue',
             apply: 'serve',
             configureServer(server) {
                 const { oxc } = server.config;
@@ -545,7 +545,7 @@ export default defineConfig({
               ]
             : []),
         {
-            name: 'serveros:self-contained-ssr-bundle',
+            name: 'athelnos:self-contained-ssr-bundle',
             apply: 'build',
             config: (_config, env) =>
                 env.isSsrBuild ? { ssr: { noExternal: true } } : undefined,

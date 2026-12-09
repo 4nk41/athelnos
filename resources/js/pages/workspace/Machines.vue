@@ -353,7 +353,7 @@ const filtering = computed(
         tagFilter.value.length > 0,
 );
 
-const storageKey = 'serveros:open-machine-sections';
+const storageKey = 'athelnos:open-machine-sections';
 
 function readOpen(): Set<number> {
     try {
@@ -1880,7 +1880,7 @@ function formatBytes(bytes: number | undefined): string {
                 <DialogDescription>
                     {{
                         $t(
-                            'It disappears from ServerOS along with its deploy history. Nothing on the machine itself is touched, so you can connect it again later.',
+                            'It disappears from AthelnOS along with its deploy history. Nothing on the machine itself is touched, so you can connect it again later.',
                         )
                     }}
                 </DialogDescription>

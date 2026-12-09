@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * Where the ServerOS Slack app's button presses and /serveros commands
+ * Where the AthelnOS Slack app's button presses and /athelnos commands
  * arrive. Each is checked against the app's signing secret and its time,
  * answered at once (Slack waits three seconds), and done after the answer.
  */

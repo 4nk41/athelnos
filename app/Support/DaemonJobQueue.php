@@ -91,7 +91,7 @@ class DaemonJobQueue
         }
 
         if ($machine->uid === null || $machine->disconnected_at !== null || $machine->last_seen_at === null || $machine->last_seen_at->lt(now()->subSeconds(60))) {
-            return "{$machine->name} is offline, so it can’t take work right now. Check the machine is on and the ServerOS daemon is running.";
+            return "{$machine->name} is offline, so it can’t take work right now. Check the machine is on and the AthelnOS daemon is running.";
         }
 
         return null;
@@ -100,7 +100,7 @@ class DaemonJobQueue
     /** @param  array<string, mixed>  $job */
     public static function needsPlan(Machine $machine, string $kind, array $job = []): ?string
     {
-        // A package's own machine is paid for by the package (agent time on ServerOS's machines).
+        // A package's own machine is paid for by the package (agent time on AthelnOS's machines).
         if (! in_array($kind, self::NEEDS_PLAN, true) || $machine->hosted_by !== null || $machine->workspace->isActive()) {
             return null;
         }
@@ -513,7 +513,7 @@ class DaemonJobQueue
             return $command;
         }
         if (! self::canFetchPrivate($machine)) {
-            throw new RuntimeException("{$machine->name}’s daemon is too old to deploy private repositories. Update it with “sudo serverosd update”, then deploy again.");
+            throw new RuntimeException("{$machine->name}’s daemon is too old to deploy private repositories. Update it with “sudo athelnosd update”, then deploy again.");
         }
         $command['job']['repo_token'] = $token;
 
@@ -628,11 +628,11 @@ class DaemonJobQueue
     {
         $since = config('daemon.deploy_secrets_since');
         if (! is_string($since) || $since === '' || ! self::versionKnown($machine)) {
-            return __('This machine’s daemon, or the gateway between it and ServerOS, is too old to fetch secrets from OpenBao. Update whichever is older, then deploy again.');
+            return __('This machine’s daemon, or the gateway between it and AthelnOS, is too old to fetch secrets from OpenBao. Update whichever is older, then deploy again.');
         }
 
         return self::atLeast($machine, $since)
-            ? __('This machine’s daemon can fetch secrets from OpenBao, but the gateway between it and ServerOS is older and leaves that out. Update the gateway, then deploy again.')
+            ? __('This machine’s daemon can fetch secrets from OpenBao, but the gateway between it and AthelnOS is older and leaves that out. Update the gateway, then deploy again.')
             : __('This machine’s daemon can’t fetch secrets from OpenBao yet. Update it, then deploy again.');
     }
 

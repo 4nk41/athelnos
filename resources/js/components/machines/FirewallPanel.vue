@@ -478,14 +478,14 @@ const showRules = ref(false);
                         class="flex shrink-0 items-center gap-2 text-xs text-(--ds-text-muted)"
                     >
                         <span v-if="rule.managed">{{
-                            $t('Added by ServerOS')
+                            $t('Added by AthelnOS')
                         }}</span>
                         <span v-if="rule.ipv6">{{ $t('IPv6 only') }}</span>
                         <span
                             v-if="rule.opaque"
                             :title="
                                 $t(
-                                    'This rule depends on a network interface or another chain that ServerOS doesn’t check, so ServerOS can’t tell which connections it allows. ServerOS never changes it, and ports it could open show as “May be open”.',
+                                    'This rule depends on a network interface or another chain that AthelnOS doesn’t check, so AthelnOS can’t tell which connections it allows. AthelnOS never changes it, and ports it could open show as “May be open”.',
                                 )
                             "
                             >{{ $t('Partly checked') }}</span
@@ -519,10 +519,10 @@ const showRules = ref(false);
             {{
                 firewall.unreadable === 1
                     ? $t(
-                          '1 rule depends on a network interface or another chain that ServerOS doesn’t check. Ports that rule could open show as “May be open”.',
+                          '1 rule depends on a network interface or another chain that AthelnOS doesn’t check. Ports that rule could open show as “May be open”.',
                       )
                     : $t(
-                          ':unreadable rules depend on a network interface or another chain that ServerOS doesn’t check. Ports those rules could open show as “May be open”.',
+                          ':unreadable rules depend on a network interface or another chain that AthelnOS doesn’t check. Ports those rules could open show as “May be open”.',
                           { unreadable: String(firewall.unreadable) },
                       )
             }}

@@ -68,7 +68,7 @@ const loose = computed(() => {
     return groupBy ? props.machines.filter((m) => !groupBy(m)) : props.machines;
 });
 
-const storageKey = 'serveros:open-machine-groups';
+const storageKey = 'athelnos:open-machine-groups';
 
 function readOpen(): Set<number> {
     try {

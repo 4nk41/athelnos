@@ -20,15 +20,15 @@ function servicePage(): array
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $web = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
     $db = Machine::factory()->for($workspace)->create(['name' => 'db-1']);
-    $app = fn (string $commit) => ['key' => 'docker:'.substr($commit, 0, 12), 'name' => 'serveros-shop-'.substr($commit, 0, 12), 'kind' => 'container', 'manager' => 'docker',
-        'status' => 'running', 'ports' => [3000], 'confidence' => 90, 'details' => ['managed' => 'true', 'image' => 'serveros/shop:'.substr($commit, 0, 7), 'restart_policy' => 'unless-stopped']];
+    $app = fn (string $commit) => ['key' => 'docker:'.substr($commit, 0, 12), 'name' => 'athelnos-shop-'.substr($commit, 0, 12), 'kind' => 'container', 'manager' => 'docker',
+        'status' => 'running', 'ports' => [3000], 'confidence' => 90, 'details' => ['managed' => 'true', 'image' => 'athelnos/shop:'.substr($commit, 0, 7), 'restart_policy' => 'unless-stopped']];
     $web->forceFill([
         'uid' => (string) Str::uuid(),
         'last_seen_at' => now(),
         'inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
             $app(str_repeat('b', 40)),
-            ['key' => 'docker:redis00000001', 'name' => 'serveros-redis-redis-1', 'kind' => 'container', 'manager' => 'compose', 'status' => 'running',
-                'ports' => [], 'confidence' => 90, 'details' => ['managed' => 'true', 'compose_project' => 'serveros-redis', 'image' => 'redis:7-alpine']],
+            ['key' => 'docker:redis00000001', 'name' => 'athelnos-redis-redis-1', 'kind' => 'container', 'manager' => 'compose', 'status' => 'running',
+                'ports' => [], 'confidence' => 90, 'details' => ['managed' => 'true', 'compose_project' => 'athelnos-redis', 'image' => 'redis:7-alpine']],
             ['key' => 'docker:queue0000001', 'name' => 'shop-queue', 'kind' => 'container', 'manager' => 'compose', 'status' => 'stopped',
                 'ports' => [], 'confidence' => 90, 'details' => ['managed' => 'true', 'compose_project' => 'jobs']],
             ['key' => 'docker:mail00000001', 'name' => 'mailer', 'kind' => 'container', 'manager' => 'compose', 'status' => 'running',
@@ -40,8 +40,8 @@ function servicePage(): array
         'uid' => (string) Str::uuid(),
         'last_seen_at' => now(),
         'inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
-            ['key' => 'docker:pg0000000001', 'name' => 'serveros-shop-db-postgres-1', 'kind' => 'container', 'manager' => 'compose', 'status' => 'running',
-                'ports' => [5432], 'confidence' => 90, 'details' => ['managed' => 'true', 'compose_project' => 'serveros-shop-db', 'image' => 'postgres:17']],
+            ['key' => 'docker:pg0000000001', 'name' => 'athelnos-shop-db-postgres-1', 'kind' => 'container', 'manager' => 'compose', 'status' => 'running',
+                'ports' => [5432], 'confidence' => 90, 'details' => ['managed' => 'true', 'compose_project' => 'athelnos-shop-db', 'image' => 'postgres:17']],
         ]],
     ])->save();
 
@@ -128,13 +128,13 @@ test('a service’s log lines come from the log store, across an app’s release
     [$workspace, $web, $db, $url] = servicePage();
     $now = (int) (microtime(true) * 1000);
     LogIngest::store($web, ['lines' => [
-        ['service' => 'docker:aaaaaaaaaaaa', 'name' => 'serveros-shop-aaaaaaaaaaaa', 'ts' => $now - 7_200_000, 'stream' => 'stdout', 'line' => 'old release started'],
-        ['service' => 'docker:bbbbbbbbbbbb', 'name' => 'serveros-shop-bbbbbbbbbbbb', 'ts' => $now - 60_000, 'stream' => 'stdout', 'line' => 'GET / 200 in 4ms'],
-        ['service' => 'docker:bbbbbbbbbbbb', 'name' => 'serveros-shop-bbbbbbbbbbbb', 'ts' => $now - 30_000, 'stream' => 'stderr', 'line' => 'warn  - slow query took 1.2s'],
-        ['service' => 'docker:redis00000001', 'name' => 'serveros-redis-redis-1', 'ts' => $now - 10_000, 'stream' => 'stdout', 'line' => 'redis is ready'],
+        ['service' => 'docker:aaaaaaaaaaaa', 'name' => 'athelnos-shop-aaaaaaaaaaaa', 'ts' => $now - 7_200_000, 'stream' => 'stdout', 'line' => 'old release started'],
+        ['service' => 'docker:bbbbbbbbbbbb', 'name' => 'athelnos-shop-bbbbbbbbbbbb', 'ts' => $now - 60_000, 'stream' => 'stdout', 'line' => 'GET / 200 in 4ms'],
+        ['service' => 'docker:bbbbbbbbbbbb', 'name' => 'athelnos-shop-bbbbbbbbbbbb', 'ts' => $now - 30_000, 'stream' => 'stderr', 'line' => 'warn  - slow query took 1.2s'],
+        ['service' => 'docker:redis00000001', 'name' => 'athelnos-redis-redis-1', 'ts' => $now - 10_000, 'stream' => 'stdout', 'line' => 'redis is ready'],
     ]]);
     LogIngest::store($db, ['lines' => [
-        ['service' => 'docker:bbbbbbbbbbbb', 'name' => 'serveros-shop-bbbbbbbbbbbb', 'ts' => $now, 'stream' => 'stdout', 'line' => 'another machine'],
+        ['service' => 'docker:bbbbbbbbbbbb', 'name' => 'athelnos-shop-bbbbbbbbbbbb', 'ts' => $now, 'stream' => 'stdout', 'line' => 'another machine'],
     ]]);
     $lines = "{$url}/log-lines";
 

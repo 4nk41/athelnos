@@ -24,7 +24,7 @@ class SetupGuideController extends Controller
             'guide' => SetupGuide::build($workspace, $user),
             'hidden' => SetupGuide::hidden($workspace, $user),
             'results' => fn () => $this->results($workspace, $user),
-            'discordUrl' => config('serveros.brand.discord_url'),
+            'discordUrl' => config('athelnos.brand.discord_url'),
         ]);
     }
 

@@ -157,7 +157,7 @@ test('get_machine gives the whole picture, without secrets', function () {
     [$workspace, $machine, $key] = machineToolsSetup();
     $destination = new BackupDestination(['name' => 'R2', 'type' => 's3', 'settings' => [
         'endpoint' => 'acc.r2.cloudflarestorage.com', 'region' => 'auto', 'bucket' => 'worlds',
-        'access_key' => 'AKIA-VISIBLE-NOT', 'secret_key' => 'shh-secret', 'path_style' => true, 'prefix' => 'serveros',
+        'access_key' => 'AKIA-VISIBLE-NOT', 'secret_key' => 'shh-secret', 'path_style' => true, 'prefix' => 'athelnos',
     ]]);
     $destination->workspace_id = $workspace->id;
     $destination->save();
@@ -200,7 +200,7 @@ test('get_machine gives the whole picture, without secrets', function () {
         ->and($data['services'])->toMatchArray(['total' => 3, 'byStatus' => ['running' => 2, 'exited' => 1], 'containers' => 2, 'managed' => 1])
         ->and($data['services']['notRunning'])->toBe([['key' => 'docker:bbb', 'name' => 'worker', 'status' => 'exited']])
         ->and($data['backups'])->toMatchArray(['schedule' => 'daily', 'backupableServices' => 1])
-        ->and($data['backups']['destination'])->toMatchArray(['name' => 'R2', 'type' => 's3', 'where' => 's3://worlds/serveros'])
+        ->and($data['backups']['destination'])->toMatchArray(['name' => 'R2', 'type' => 's3', 'where' => 's3://worlds/athelnos'])
         ->and($data['backups']['lastRun'])->toMatchArray(['service' => 'shop', 'state' => 'succeeded'])
         ->and($data['statusPage']['planAllows'])->toBeTrue()
         ->and($data['statusPage']['own'])->toMatchArray(['slug' => $page->slug, 'enabled' => true, 'live' => true])
@@ -580,12 +580,12 @@ test('add_machine gives a one-time install command and its status can be followe
     expect(mcpCall($workspace, $key, 'add_machine')['text'])->toContain('not published yet');
 
     config()->set('daemon.install_ready', true);
-    config()->set('daemon.install_url', 'https://serveros.test/install.sh');
-    config()->set('daemon.panel_url', 'https://serveros.test');
+    config()->set('daemon.install_url', 'https://athelnos.test/install.sh');
+    config()->set('daemon.panel_url', 'https://athelnos.test');
     $result = mcpCall($workspace, $key, 'add_machine');
     expect($result['error'])->toBeFalse()
-        ->and($result['data']['command'])->toStartWith("curl -fsSL 'https://serveros.test/install.sh' | sudo bash -s -- --token='")
-        ->and($result['data']['command'])->toContain("--panel='https://serveros.test'");
+        ->and($result['data']['command'])->toStartWith("curl -fsSL 'https://athelnos.test/install.sh' | sudo bash -s -- --token='")
+        ->and($result['data']['command'])->toContain("--panel='https://athelnos.test'");
     preg_match('/--token=\x27([a-f0-9]{64})\x27/', $result['data']['command'], $match);
     $enrolment = DaemonEnrolment::query()->sole();
     expect($enrolment->id)->toBe($result['data']['enrolmentId'])
@@ -614,8 +614,8 @@ test('add_machine gives a one-time install command and its status can be followe
 
 test('add_machine keeps to the plan’s machine limit', function () {
     config()->set('daemon.install_ready', true);
-    config()->set('daemon.install_url', 'https://serveros.test/install.sh');
-    config()->set('daemon.panel_url', 'https://serveros.test');
+    config()->set('daemon.install_url', 'https://athelnos.test/install.sh');
+    config()->set('daemon.panel_url', 'https://athelnos.test');
     $workspace = Workspace::factory()->trialExpired()->create();
     $key = mcpKey($workspace);
 

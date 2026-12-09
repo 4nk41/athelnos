@@ -90,7 +90,7 @@ class ProjectData
             return;
         }
         if (($references = self::sourceReferences($origin, (array) ($source->command['job']['env'] ?? []))) !== []) {
-            $node->forceFill(['data_state' => 'failed', 'data_error' => mb_substr(implode(', ', $references).' on '.$origin->name.(count($references) > 1 ? ' point at secrets' : ' points at a secret')." in OpenBao, which ServerOS never reads, so it can’t sign in to copy the data. Copy it yourself, or give {$origin->name} plain values.", 0, 500)])->save();
+            $node->forceFill(['data_state' => 'failed', 'data_error' => mb_substr(implode(', ', $references).' on '.$origin->name.(count($references) > 1 ? ' point at secrets' : ' points at a secret')." in OpenBao, which AthelnOS never reads, so it can’t sign in to copy the data. Copy it yourself, or give {$origin->name} plain values.", 0, 500)])->save();
 
             return;
         }
@@ -118,7 +118,7 @@ class ProjectData
             return;
         }
         if (! DaemonJobQueue::canProjectData($node->machine)) {
-            $node->forceFill(['data_state' => 'failed', 'data_error' => "{$node->machine->name}’s daemon is too old to copy data. It updates itself, or run “sudo serverosd update” on the machine."])->save();
+            $node->forceFill(['data_state' => 'failed', 'data_error' => "{$node->machine->name}’s daemon is too old to copy data. It updates itself, or run “sudo athelnosd update” on the machine."])->save();
 
             return;
         }
@@ -272,7 +272,7 @@ class ProjectData
 
     public static function command(string $template): string
     {
-        $dump = '/tmp/serveros-copy';
+        $dump = '/tmp/athelnos-copy';
 
         return match ($template) {
             'postgres' => implode("\n", [

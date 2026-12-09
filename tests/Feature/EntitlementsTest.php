@@ -11,7 +11,7 @@ use App\Support\Entitlements\SelfHostedEntitlements;
 
 function useEdition(string $edition): void
 {
-    config(['serveros.edition' => $edition]);
+    config(['athelnos.edition' => $edition]);
     app()->forgetInstance(Entitlements::class);
     app()->singleton(Entitlements::class, fn () => $edition === 'self-hosted' ? new SelfHostedEntitlements : new PlanEntitlements);
 }
@@ -114,7 +114,7 @@ test('a self-hosted workspace is active without a plan, with the free features a
 
 test('a self-hosted install can set its own numbers', function () {
     useEdition('self-hosted');
-    config(['serveros.self_hosted.log_retention_days' => 90, 'serveros.self_hosted.machines' => 3]);
+    config(['athelnos.self_hosted.log_retention_days' => 90, 'athelnos.self_hosted.machines' => 3]);
 
     $workspace = Workspace::factory()->create(['plan' => null]);
 

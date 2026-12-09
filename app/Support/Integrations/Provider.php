@@ -66,13 +66,13 @@ abstract class Provider
     }
 
     /**
-     * Sets up what ServerOS keeps in step with the account, once it's
+     * Sets up what AthelnOS keeps in step with the account, once it's
      * connected and each time it's checked and works.
      */
     public function connected(Integration $integration): void {}
 
     /**
-     * Takes back what ServerOS set up at the provider for this account, just
+     * Takes back what AthelnOS set up at the provider for this account, just
      * before it's disconnected, and says so (null when there was nothing).
      */
     public function disconnect(Integration $integration): ?string

@@ -95,7 +95,7 @@ done < <(gh api "repos/$REPO/compare/$previous...$sha" --paginate --jq '.commits
 Click Update in Settings › General, or run this on the server:
 
 \`\`\`sh
-serveros-panel upgrade
+athelnos-panel upgrade
 \`\`\`
 
 Everything in this release: https://github.com/$REPO/compare/$previous...v$version

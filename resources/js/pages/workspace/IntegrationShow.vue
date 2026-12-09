@@ -457,7 +457,7 @@ const fieldClass =
                                             <span
                                                 :title="
                                                     $t(
-                                                        'ServerOS lists it and links it to its machine, but doesn’t change it at :provider.',
+                                                        'AthelnOS lists it and links it to its machine, but doesn’t change it at :provider.',
                                                         {
                                                             provider:
                                                                 integration.providerName,
@@ -523,7 +523,7 @@ const fieldClass =
                                     <span
                                         v-else
                                         class="text-[12px]/4 text-fg-muted"
-                                        >{{ $t('Not in ServerOS') }}</span
+                                        >{{ $t('Not in AthelnOS') }}</span
                                     >
                                 </span>
                             </li>
@@ -839,14 +839,14 @@ const fieldClass =
                             {{
                                 hasHooks
                                     ? $t(
-                                          'ServerOS forgets the token and takes its webhooks off :provider. Nothing else changes there.',
+                                          'AthelnOS forgets the token and takes its webhooks off :provider. Nothing else changes there.',
                                           {
                                               provider:
                                                   integration.providerName,
                                           },
                                       )
                                     : $t(
-                                          'ServerOS forgets the token. Nothing changes at :provider.',
+                                          'AthelnOS forgets the token. Nothing changes at :provider.',
                                           {
                                               provider:
                                                   integration.providerName,
@@ -891,7 +891,7 @@ const fieldClass =
                     <DialogDescription class="text-[13px]/5 text-fg-tertiary">
                         {{
                             $t(
-                                'Only ServerOS uses this name. It doesn’t change at :provider.',
+                                'Only AthelnOS uses this name. It doesn’t change at :provider.',
                                 { provider: integration.providerName },
                             )
                         }}
@@ -945,11 +945,11 @@ const fieldClass =
                         {{
                             disconnectForm.choices.length
                                 ? $t(
-                                      'ServerOS forgets the token and takes back what you ticked below. Nothing else changes at :provider.',
+                                      'AthelnOS forgets the token and takes back what you ticked below. Nothing else changes at :provider.',
                                       { provider: integration.providerName },
                                   )
                                 : $t(
-                                      'ServerOS forgets the token and stops showing this account. Your servers keep running, and nothing changes at :provider.',
+                                      'AthelnOS forgets the token and stops showing this account. Your servers keep running, and nothing changes at :provider.',
                                       { provider: integration.providerName },
                                   )
                         }}

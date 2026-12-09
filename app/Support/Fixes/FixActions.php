@@ -11,7 +11,7 @@ final class FixActions
         'start' => 'Start a stopped managed service',
         'stop' => 'Stop a managed service',
         'reload' => 'Reload a managed service’s configuration',
-        'repair' => 'Recreate a managed service from how ServerOS deployed it',
+        'repair' => 'Recreate a managed service from how AthelnOS deployed it',
         'command' => 'Run a shell command inside a managed container',
     ];
 

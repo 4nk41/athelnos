@@ -6,17 +6,17 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 test('passkeys work on a workspace address, not on other domains', function () {
-    config()->set('app.domain', 'serveros.test');
-    config()->set('passkeys.allowed_origins', ['https://serveros.test']);
+    config()->set('app.domain', 'athelnos.test');
+    config()->set('passkeys.allowed_origins', ['https://athelnos.test']);
     $pass = fn () => new Response;
 
-    (new AllowWorkspacePasskeys)->handle(Request::create('https://cloud.serveros.test/acme/settings/security'), $pass);
-    expect(config('passkeys.allowed_origins'))->toBe(['https://serveros.test', 'https://cloud.serveros.test']);
+    (new AllowWorkspacePasskeys)->handle(Request::create('https://cloud.athelnos.test/acme/settings/security'), $pass);
+    expect(config('passkeys.allowed_origins'))->toBe(['https://athelnos.test', 'https://cloud.athelnos.test']);
 
-    config()->set('passkeys.allowed_origins', ['https://serveros.test']);
-    (new AllowWorkspacePasskeys)->handle(Request::create('https://serveros.test.evil.com/'), $pass);
-    (new AllowWorkspacePasskeys)->handle(Request::create('https://evilserveros.test/'), $pass);
-    expect(config('passkeys.allowed_origins'))->toBe(['https://serveros.test']);
+    config()->set('passkeys.allowed_origins', ['https://athelnos.test']);
+    (new AllowWorkspacePasskeys)->handle(Request::create('https://athelnos.test.evil.com/'), $pass);
+    (new AllowWorkspacePasskeys)->handle(Request::create('https://evilathelnos.test/'), $pass);
+    expect(config('passkeys.allowed_origins'))->toBe(['https://athelnos.test']);
 });
 
 test('a workspace page allows its own address for passkeys', function () {

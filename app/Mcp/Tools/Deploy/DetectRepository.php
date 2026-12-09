@@ -108,7 +108,7 @@ final class DetectRepository extends Tool
             throw new ToolError('This repository isn’t on GitHub, so the machine you’ll deploy to reads it: give machine.');
         }
         if (! DaemonJobQueue::canDeployBuild($machine)) {
-            throw new ToolError("{$machine->name}’s daemon is too old to read repositories on other hosts. It updates itself, or run “sudo serverosd update” on the server. Until then, pick a template yourself (list_templates kind=app) and deploy with deploy_template.");
+            throw new ToolError("{$machine->name}’s daemon is too old to read repositories on other hosts. It updates itself, or run “sudo athelnosd update” on the server. Until then, pick a template yourself (list_templates kind=app) and deploy with deploy_template.");
         }
         [$repo, $ref, $baseDir] = GitRemote::link($repository);
         if (GitRemote::isSsh($repo) && blank($name)) {

@@ -604,7 +604,7 @@ onBeforeUnmount(() => {
                         )
                     }}
                     <code class="font-ui-mono text-xs text-(--ds-text)"
-                        >sudo serverosd update</code
+                        >sudo athelnosd update</code
                     >
                 </p>
 

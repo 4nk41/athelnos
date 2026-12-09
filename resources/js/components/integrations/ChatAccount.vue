@@ -252,7 +252,7 @@ const rowHelp = 'text-[12px]/4 tracking-[-0.005em] text-fg-muted';
                                 class="text-[12px]/4 text-status-pending"
                                 >{{
                                     $t(
-                                        'The app isn’t in #:channel yet. Type /invite @ServerOS there, or posts won’t arrive.',
+                                        'The app isn’t in #:channel yet. Type /invite @AthelnOS there, or posts won’t arrive.',
                                         {
                                             channel:
                                                 outside(slackForm[purpose]) ??
@@ -355,7 +355,7 @@ const rowHelp = 'text-[12px]/4 tracking-[-0.005em] text-fg-muted';
                               'Buttons and commands run as the person who uses them. A Slack account whose email is a member’s verified email links itself the first time; anyone else gets a one-time link to sign in.',
                           )
                         : $t(
-                              'Buttons and commands run as the person who uses them. The first time, Slack sends them a one-time link to sign in to ServerOS and link their account.',
+                              'Buttons and commands run as the person who uses them. The first time, Slack sends them a one-time link to sign in to AthelnOS and link their account.',
                           )
                 }}
             </p>

@@ -17,7 +17,7 @@ beforeEach(function () {
     $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
     openssl_pkey_export($key, $pem);
     config()->set('services.github_app', [
-        'id' => '12345', 'slug' => 'serveros', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh',
+        'id' => '12345', 'slug' => 'athelnos', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh',
         'private_key' => base64_encode($pem),
     ]);
 });
@@ -91,7 +91,7 @@ test('a private repository says how to connect GitHub, or to share it', function
     $workspace->githubInstallations()->create(['installation_id' => 9, 'account_login' => 'acme']);
     $this->actingAs($workspace->owner)
         ->postJson(workspaceUrl($workspace, '/services/detect'), ['repository' => 'acme/secret-app'])
-        ->assertJsonPath('errors.repository.0', fn (string $m) => str_contains($m, 'shared with ServerOS'));
+        ->assertJsonPath('errors.repository.0', fn (string $m) => str_contains($m, 'shared with AthelnOS'));
 });
 
 test('a private deploy goes with a fresh token that is never stored', function () {
@@ -132,7 +132,7 @@ test('connecting sends you to install the app, and back here once GitHub confirm
     $workspace = Workspace::factory()->create();
 
     $location = $this->actingAs($workspace->owner)->get(workspaceUrl($workspace, '/settings/github/connect'))->headers->get('Location');
-    expect($location)->toStartWith('https://github.com/apps/serveros/installations/new?state=');
+    expect($location)->toStartWith('https://github.com/apps/athelnos/installations/new?state=');
     $state = urldecode(Str::after($location, 'state='));
 
     Http::fake([

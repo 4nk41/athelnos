@@ -31,7 +31,7 @@ To move one to raft, on its machine, with `<name>` the app's name:
 3. Copy the data into raft, in a one-off container on the app's volume:
 
     ```sh
-    docker run --rm -v serveros-<name>_data:/openbao/file \
+    docker run --rm -v athelnos-<name>_data:/openbao/file \
       -v "$PWD/migrate.hcl:/migrate.hcl:ro" \
       openbao/openbao:2.7 operator migrate -config=/migrate.hcl
     ```
@@ -48,7 +48,7 @@ If it was deployed again before step 3, OpenBao comes up new and not initialised
 If it was initialised already, step 3 stops with `cluster already has state`. Stop the app, move the new raft folder aside, then do step 3 again:
 
 ```sh
-docker run --rm -v serveros-<name>_data:/openbao/file --entrypoint sh \
+docker run --rm -v athelnos-<name>_data:/openbao/file --entrypoint sh \
   openbao/openbao:2.7 -c 'mv /openbao/file/raft /openbao/file/raft.unused'
 ```
 

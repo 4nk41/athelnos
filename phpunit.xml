@@ -23,8 +23,8 @@
         <!-- testing also makes Laravel read .env.testing instead of .env, so a local .env never reaches the suite. -->
         <env name="APP_ENV" value="testing"/>
         <!-- Links in tests are https on the default port, whatever a local .env (or a fresh copy of .env.example) says. -->
-        <env name="APP_URL" value="https://serveros.test"/>
-        <env name="APP_DOMAIN" value="serveros.test"/>
+        <env name="APP_URL" value="https://athelnos.test"/>
+        <env name="APP_DOMAIN" value="athelnos.test"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
@@ -43,11 +43,11 @@
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>
         <!-- The suite runs as the cloud edition; the self-hosted tests switch to it themselves. -->
-        <env name="SERVEROS_EDITION" value="cloud"/>
-        <env name="SERVEROS_COMING_SOON" value="false"/>
+        <env name="ATHELNOS_EDITION" value="cloud"/>
+        <env name="ATHELNOS_COMING_SOON" value="false"/>
         <!-- The handoff test turns this on. A local .env must not send every welcome test to the site. -->
-        <env name="SERVEROS_SITE_ONBOARDING" value="false"/>
-        <env name="SERVEROS_ADMIN_EMAILS" value=""/>
+        <env name="ATHELNOS_SITE_ONBOARDING" value="false"/>
+        <env name="ATHELNOS_ADMIN_EMAILS" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

@@ -11,10 +11,10 @@ return [
     'port_editable' => true,
     'health' => '/',
     'notes' => 'Fastify only listens on localhost unless told otherwise. fastify-cli picks up FASTIFY_ADDRESS and FASTIFY_PORT, which are set for you; if you call listen() yourself, pass { port: process.env.PORT, host: "0.0.0.0" }.',
-    'dockerfile' => '.serveros/Dockerfile',
+    'dockerfile' => '.athelnos/Dockerfile',
     'env' => [],
     'files' => [
-        '.serveros/Dockerfile' => <<<'DOCKERFILE'
+        '.athelnos/Dockerfile' => <<<'DOCKERFILE'
 FROM node:22-alpine
 WORKDIR /app
 COPY package*.json ./

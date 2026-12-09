@@ -1,13 +1,13 @@
 # Governance
 
-The ServerOS panel is run by ServerOS Cloud Ltd, the company that makes ServerOS. We build it in the open and welcome contributions, and the maintainers below make the final calls.
+The AthelnOS panel is run by AthelnOS Cloud Ltd, the company that makes AthelnOS. We build it in the open and welcome contributions, and the maintainers below make the final calls.
 
 ## Maintainers
 
 | Name  | GitHub                                             | Role       |
 | ----- | -------------------------------------------------- | ---------- |
 | Liam  | [@liamdevss](https://github.com/liamdevss)         | Co-founder |
-| Harry | [@HarryServerOS](https://github.com/HarryServerOS) | CTO        |
+| Harry | [@HarryAthelnOS](https://github.com/HarryAthelnOS) | CTO        |
 
 Maintainers are listed in [CODEOWNERS](CODEOWNERS) through the `serveroshq/maintainers` team, and one of them reviews every change.
 
@@ -19,7 +19,7 @@ People whose work the maintainers know well are listed in [TRUSTED](TRUSTED). Th
 
 - Day-to-day changes: a maintainer reviews and merges.
 - Bigger changes (new features, breaking changes, new dependencies, anything about security or licensing): discussed in an issue or discussion first. The maintainers decide, and say why.
-- What goes in the open source panel and what goes in paid editions is decided by ServerOS Cloud Ltd.
+- What goes in the open source panel and what goes in paid editions is decided by AthelnOS Cloud Ltd.
 
 ## Releases
 

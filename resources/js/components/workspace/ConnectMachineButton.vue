@@ -627,7 +627,7 @@ const fieldClass =
                         {{
                             method === 'ssh'
                                 ? $t(
-                                      'Soon you can give ServerOS an address, a user and a key, and it installs the daemon for you. For now, run the one command on the server.',
+                                      'Soon you can give AthelnOS an address, a user and a key, and it installs the daemon for you. For now, run the one command on the server.',
                                   )
                                 : $t(
                                       'Connect Hetzner Cloud in Integrations, then make servers that join on their own, or import the ones you have.',
@@ -774,7 +774,7 @@ const fieldClass =
                             <p class="text-[13px]/[19px] text-fg-tertiary">
                                 {{
                                     $t(
-                                        'As root, or with sudo. It installs the ServerOS daemon and starts it.',
+                                        'As root, or with sudo. It installs the AthelnOS daemon and starts it.',
                                     )
                                 }}
                             </p>
@@ -889,7 +889,7 @@ const fieldClass =
                             <p class="text-[13px]/[19px] text-fg-tertiary">
                                 {{
                                     $t(
-                                        'The daemon connects to ServerOS over HTTPS and lists what’s already running and the ports it uses. It changes nothing.',
+                                        'The daemon connects to AthelnOS over HTTPS and lists what’s already running and the ports it uses. It changes nothing.',
                                     )
                                 }}
                             </p>

@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
 final class WorkspaceExport
 {
     public const array HEADER = [
-        "# Written by ServerOS from what's running now.",
+        "# Written by AthelnOS from what's running now.",
         '# Change it here, or keep using the panel.',
     ];
 
@@ -77,7 +77,7 @@ final class WorkspaceExport
         $files[] = ['path' => 'backups.yml', 'lines' => self::backupsFile($machines)];
         $files[] = ['path' => 'monitors.yml', 'lines' => self::monitorsFile($monitors)];
         $files[] = ['path' => 'policies.yml', 'lines' => self::policiesFile($policies)];
-        $files[] = ['path' => 'serveros.yml', 'lines' => self::rootFile($workspace)];
+        $files[] = ['path' => 'athelnos.yml', 'lines' => self::rootFile($workspace)];
 
         return [
             'files' => self::annotate($files, $notes),

@@ -6,21 +6,21 @@ use App\Models\Workspace;
 
 /**
  * Where a workspace's code goes on GitHub: a repository its GitHub App can
- * reach, the branch ServerOS pushes to and the folder the files go in.
+ * reach, the branch AthelnOS pushes to and the folder the files go in.
  *
  * @phpstan-type Repository array{repo: string, owner: string, name: string, branch: string, folder: string, private: bool, url: string, pullRequest: array{number: int, url: string}|null}
  */
 final class CodeRepository
 {
-    public const string BRANCH = 'serveros/export';
+    public const string BRANCH = 'athelnos/export';
 
-    public const string FOLDER = 'serveros';
+    public const string FOLDER = 'athelnos';
 
     public const string REPO_PATTERN = '#^([A-Za-z0-9-]{1,39})/([A-Za-z0-9._-]{1,100})$#';
 
     public const string FOLDER_PATTERN = '#^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$#';
 
-    public const array ROOT_FILES = ['backups.yml', 'monitors.yml', 'policies.yml', 'serveros.yml'];
+    public const array ROOT_FILES = ['backups.yml', 'monitors.yml', 'policies.yml', 'athelnos.yml'];
 
     /** @return Repository|null */
     public static function of(Workspace $workspace): ?array
@@ -56,7 +56,7 @@ final class CodeRepository
         return $folder === '' ? $file : $folder.'/'.$file;
     }
 
-    /** A path in the repository as one of the files ServerOS writes, relative to the folder. */
+    /** A path in the repository as one of the files AthelnOS writes, relative to the folder. */
     public static function relative(string $folder, string $path): ?string
     {
         $prefix = $folder === '' ? '' : $folder.'/';
@@ -70,7 +70,7 @@ final class CodeRepository
             : null;
     }
 
-    /** The machine and project files on the branch that ServerOS may delete once it no longer writes them. */
+    /** The machine and project files on the branch that AthelnOS may delete once it no longer writes them. */
     public static function prune(string $folder): string
     {
         return '#^'.preg_quote($folder === '' ? '' : $folder.'/', '#').'(machines|projects)/[^/]+\.ya?ml$#';

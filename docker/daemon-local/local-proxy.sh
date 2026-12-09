@@ -12,7 +12,7 @@
 # appends its import line.
 set -euo pipefail
 
-NODE="${1:-serveros-test-node}"
+NODE="${1:-athelnos-test-node}"
 
 docker exec -i "$NODE" bash -s <<'SCRIPT'
 set -euo pipefail
@@ -29,7 +29,7 @@ if ! command -v caddy >/dev/null 2>&1; then
   apt-get install -y -q caddy
 fi
 
-mkdir -p /etc/caddy/serveros.d
+mkdir -p /etc/caddy/athelnos.d
 imports="$(grep -h '^import ' /etc/caddy/Caddyfile 2>/dev/null || true)"
 cat > /etc/caddy/Caddyfile <<'CADDY'
 # Local test node: http://<port>.localhost on the Mac reaches 127.0.0.1:<port> here.

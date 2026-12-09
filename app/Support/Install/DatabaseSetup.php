@@ -17,7 +17,7 @@ final class DatabaseSetup
 
     public const KEYS = ['DB_CONNECTION', 'DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD'];
 
-    private const CONNECTION = 'serveros_install';
+    private const CONNECTION = 'athelnos_install';
 
     public function __construct(private Migrator $migrator) {}
 

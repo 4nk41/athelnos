@@ -34,7 +34,7 @@ class AppVersionController extends Controller
 {
     public static function lastDeploy(Machine $machine, ?string $container): ?DaemonJob
     {
-        if (! preg_match('/^\/?serveros-(.+)-[0-9a-f]{12}(?:-b)?$/', (string) $container, $match)) {
+        if (! preg_match('/^\/?athelnos-(.+)-[0-9a-f]{12}(?:-b)?$/', (string) $container, $match)) {
             return null;
         }
 

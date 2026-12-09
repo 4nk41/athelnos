@@ -19,7 +19,7 @@ const TUNNEL_READY = 'http://cloudflared:20241/ready';
 
 beforeEach(function () {
     $this->freezeTime();
-    config(['serveros.edition' => 'self-hosted', 'app.url' => 'https://panel.example.com', 'serveros.tunnel' => null]);
+    config(['athelnos.edition' => 'self-hosted', 'app.url' => 'https://panel.example.com', 'athelnos.tunnel' => null]);
     app()->forgetInstance(Entitlements::class);
     app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
@@ -74,7 +74,7 @@ test('only the install’s admins see the panel’s health', function () {
             ->where('panelHealth.tunnel', null));
     expect($this->certs->asked)->toBe([['panel.example.com', 443]]);
 
-    config(['serveros.edition' => 'cloud']);
+    config(['athelnos.edition' => 'cloud']);
     $this->actingAs($workspace->owner)->get(healthUrl($workspace))
         ->assertInertia(fn (Assert $page) => $page->where('panelHealth', null));
 });
@@ -143,7 +143,7 @@ test('a panel on plain http has no certificate to read', function () {
 });
 
 test('behind a Cloudflare Tunnel, Cloudflare does HTTPS and cloudflared says whether it’s connected', function () {
-    config(['serveros.tunnel' => 'cloudflare']);
+    config(['athelnos.tunnel' => 'cloudflare']);
     $workspace = Workspace::factory()->create();
     Http::fake([TUNNEL_READY => Http::response(['status' => 200, 'readyConnections' => 4, 'connectorId' => 'a54c7280'])]);
 
@@ -157,7 +157,7 @@ test('behind a Cloudflare Tunnel, Cloudflare does HTTPS and cloudflared says whe
 });
 
 test('a tunnel with no connections is down, and an unreachable cloudflared is unknown', function () {
-    config(['serveros.tunnel' => 'cloudflare']);
+    config(['athelnos.tunnel' => 'cloudflare']);
 
     // What cloudflared answers while it can't reach Cloudflare.
     Http::fake([TUNNEL_READY => Http::response(['status' => 503, 'readyConnections' => 0, 'connectorId' => 'a54c7280'], 503)]);
@@ -176,7 +176,7 @@ test('the check runs every hour on self-hosted installs only', function () {
     $scheduled = fn () => collect(app(Schedule::class)->events())
         ->filter(fn ($event) => str_contains((string) $event->command, 'panel:check-health'));
 
-    // The test app boots as ServerOS Cloud, so the schedule has no check yet.
+    // The test app boots as AthelnOS Cloud, so the schedule has no check yet.
     expect($scheduled())->toBeEmpty();
 
     require base_path('routes/console.php');

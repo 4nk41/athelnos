@@ -1,4 +1,4 @@
-# The ServerOS panel's development image: PHP 8.4 with the extensions the
+# The AthelnOS panel's development image: PHP 8.4 with the extensions the
 # app and its tests use, Composer and Node 22. The project itself is
 # mounted at /app, so edits on the host show up straight away.
 FROM php:8.4-cli-bookworm
@@ -15,7 +15,7 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && install-php-extensions bcmath exif gd intl pcntl pdo_sqlite sockets zip \
     && rm -rf /var/lib/apt/lists/* \
     && cp "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini" \
-    && printf 'memory_limit=2G\nupload_max_filesize=64M\npost_max_size=64M\n' > "$PHP_INI_DIR/conf.d/serveros.ini"
+    && printf 'memory_limit=2G\nupload_max_filesize=64M\npost_max_size=64M\n' > "$PHP_INI_DIR/conf.d/athelnos.ini"
 
 # Run as your own user, so files the container writes (vendor,
 # node_modules, the database, logs) belong to you on the host.

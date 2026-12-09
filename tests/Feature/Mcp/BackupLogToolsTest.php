@@ -36,7 +36,7 @@ function backupLogMachine(Workspace $workspace, string $name = 'game-box', ?arra
         'uid' => (string) Str::uuid(),
         'last_seen_at' => $online ? now() : now()->subHour(),
         'inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => $services ?? [
-            ['key' => 'docker:mc', 'name' => 'serveros-mc-mc-1', 'kind' => 'game_server', 'manager' => 'docker', 'status' => 'running', 'ports' => [25565], 'details' => ['managed' => 'true']],
+            ['key' => 'docker:mc', 'name' => 'athelnos-mc-mc-1', 'kind' => 'game_server', 'manager' => 'docker', 'status' => 'running', 'ports' => [25565], 'details' => ['managed' => 'true']],
             ['key' => 'systemd:nginx.service', 'name' => 'nginx.service', 'kind' => 'web_server', 'manager' => 'systemd', 'status' => 'running', 'ports' => [80], 'details' => []],
         ]],
     ])->save();
@@ -57,7 +57,7 @@ function backupLogS3(Workspace $workspace, string $name = 'R2', string $status =
 {
     $destination = new BackupDestination(['name' => $name, 'type' => 's3', 'settings' => [
         'endpoint' => 'acc.r2.cloudflarestorage.com', 'region' => 'auto', 'bucket' => 'worlds',
-        'access_key' => 'AKIA-LOOK-AWAY', 'secret_key' => 'shh-very-secret', 'path_style' => true, 'prefix' => 'serveros',
+        'access_key' => 'AKIA-LOOK-AWAY', 'secret_key' => 'shh-very-secret', 'path_style' => true, 'prefix' => 'athelnos',
     ]]);
     $destination->workspace_id = $workspace->id;
     $destination->status = $status;
@@ -80,7 +80,7 @@ function backupLogBackup(Machine $machine, array $attributes = []): Backup
     $backup = new Backup([
         'backup_destination_id' => $attributes['backup_destination_id'] ?? null,
         'service' => $attributes['service'] ?? 'docker:mc',
-        'service_name' => $attributes['service_name'] ?? 'serveros-mc-mc-1',
+        'service_name' => $attributes['service_name'] ?? 'athelnos-mc-mc-1',
         'trigger' => $attributes['trigger'] ?? 'scheduled',
         'state' => $attributes['state'] ?? 'succeeded',
     ]);
@@ -173,9 +173,9 @@ test('update_backup_settings won’t keep fewer until each service has backed up
     config()->set('daemon.backup_keep_since', '0.1.1-pre.60');
     [$workspace, $machine, $key] = backupLogSetup();
     $machine->forceFill(['backup_destination_id' => backupLogS3($workspace)->id, 'backup_schedule' => 'daily', 'daemon_version' => '0.1.1-pre.60'])->save();
-    $machine->backups()->create(['service' => 'docker:mc', 'service_name' => 'serveros-mc-mc-1', 'trigger' => 'manual', 'state' => 'succeeded'])
+    $machine->backups()->create(['service' => 'docker:mc', 'service_name' => 'athelnos-mc-mc-1', 'trigger' => 'manual', 'state' => 'succeeded'])
         ->forceFill(['snapshot' => 'from-before', 'finished_at' => now()])->save();
-    $why = 'Back up serveros-mc-mc-1 once more before game-box keeps fewer.';
+    $why = 'Back up athelnos-mc-mc-1 once more before game-box keeps fewer.';
 
     expect(mcpCall($workspace, $key, 'update_backup_settings', ['machine' => 'game-box', 'keep' => 3])['text'])->toContain($why)
         ->and(mcpCall($workspace, $key, 'list_backups', [])['data']['machines'][0]['cannotKeepFewer'])->toContain($why)
@@ -207,7 +207,7 @@ test('list_backup_destinations shows where backups go, never the keys', function
         ->and(collect($result['data']['destinations'])->pluck('name')->all())->toBe(['R2', 'Vault']);
     [$s3, $sftp] = $result['data']['destinations'];
     expect($s3)->toMatchArray([
-        'id' => $r2->id, 'type' => 's3', 'where' => 's3://worlds/serveros', 'status' => 'ready', 'machineCount' => 1,
+        'id' => $r2->id, 'type' => 's3', 'where' => 's3://worlds/athelnos', 'status' => 'ready', 'machineCount' => 1,
         'machines' => [['id' => $machine->id, 'name' => 'game-box', 'schedule' => 'daily']],
         'receivingMachine' => null,
     ])
@@ -299,7 +299,7 @@ test('run_backup backs up the managed services like Back up now', function () {
         ->and($result['data'])->toMatchArray(['machine' => ['id' => $machine->id, 'name' => 'game-box'], 'started' => 1, 'finished' => false])
         ->and($result['data']['backups'])->toHaveCount(1)
         ->and($result['data']['backups'][0])->toMatchArray([
-            'service' => 'docker:mc', 'serviceName' => 'serveros-mc-mc-1', 'trigger' => 'manual', 'state' => 'queued',
+            'service' => 'docker:mc', 'serviceName' => 'athelnos-mc-mc-1', 'trigger' => 'manual', 'state' => 'queued',
             'status' => 'Queued', 'destination' => ['id' => $r2->id, 'name' => 'R2'],
         ])
         ->and($result['data']['jobs'][0])->toMatchArray(['kind' => 'backup_to', 'state' => 'queued', 'service' => 'docker:mc', 'machineId' => $machine->id])
@@ -311,7 +311,7 @@ test('run_backup backs up the managed services like Back up now', function () {
 
     $sent = backupLogCommands();
     expect($sent)->toHaveCount(1)
-        ->and($sent[0]['command']['job'])->toMatchArray(['type' => 'backup_to', 'service' => 'docker:mc', 'reason' => 'manual', 'prefix' => "serveros/{$workspace->slug}/game-box"]);
+        ->and($sent[0]['command']['job'])->toMatchArray(['type' => 'backup_to', 'service' => 'docker:mc', 'reason' => 'manual', 'prefix' => "athelnos/{$workspace->slug}/game-box"]);
 
     $activity = Activity::query()->where('action', 'backup.run')->sole();
     expect($activity->subject)->toBe('game-box')
@@ -324,7 +324,7 @@ test('run_backup backs up the managed services like Back up now', function () {
     $asleep->forceFill(['backup_destination_id' => $r2->id])->save();
     $theirs = backupLogMachine(Workspace::factory()->create(), 'theirs');
 
-    expect(mcpCall($workspace, $key, 'run_backup', ['machine' => 'bare'])['text'])->toContain('Nothing on it is managed by ServerOS yet.')
+    expect(mcpCall($workspace, $key, 'run_backup', ['machine' => 'bare'])['text'])->toContain('Nothing on it is managed by AthelnOS yet.')
         ->and(mcpCall($workspace, $key, 'run_backup', ['machine' => 'asleep'])['text'])->toContain('asleep is offline')
         ->and(mcpCall($workspace, $key, 'run_backup', ['machine' => (string) $theirs->id])['text'])->toContain('No machine')
         ->and(Backup::query()->count())->toBe(1);
@@ -365,8 +365,8 @@ test('run_backup with @all backs up every machine that can be and says why other
     $r2 = backupLogS3($workspace);
     $machine->forceFill(['backup_destination_id' => $r2->id])->save();
     $db = backupLogMachine($workspace, 'db-1', [
-        ['key' => 'docker:pg', 'name' => 'serveros-pg-postgres-1', 'kind' => 'database', 'status' => 'running', 'ports' => [], 'details' => ['managed' => 'true']],
-        ['key' => 'docker:redis', 'name' => 'serveros-redis-redis-1', 'kind' => 'database', 'status' => 'running', 'ports' => [], 'details' => ['managed' => 'true']],
+        ['key' => 'docker:pg', 'name' => 'athelnos-pg-postgres-1', 'kind' => 'database', 'status' => 'running', 'ports' => [], 'details' => ['managed' => 'true']],
+        ['key' => 'docker:redis', 'name' => 'athelnos-redis-redis-1', 'kind' => 'database', 'status' => 'running', 'ports' => [], 'details' => ['managed' => 'true']],
     ]);
     $db->forceFill(['backup_destination_id' => $r2->id])->save();
     $asleep = backupLogMachine($workspace, 'asleep', online: false);
@@ -410,9 +410,9 @@ test('list_backups shows the history newest first with filters and a cursor', fu
     $machine->forceFill(['backup_destination_id' => $r2->id, 'backup_schedule' => 'daily', 'last_backup_at' => now()->subHour()])->save();
     $db = backupLogMachine($workspace, 'db-1', []);
 
-    $old = backupLogBackup($machine, ['backup_destination_id' => $r2->id, 'state' => 'succeeded', 'bytes' => 5 * 1024 * 1024, 'location' => 's3://worlds/serveros/acme/game-box/1', 'created_at' => now()->subDays(3), 'finished_at' => now()->subDays(3)->addMinutes(2)]);
+    $old = backupLogBackup($machine, ['backup_destination_id' => $r2->id, 'state' => 'succeeded', 'bytes' => 5 * 1024 * 1024, 'location' => 's3://worlds/athelnos/acme/game-box/1', 'created_at' => now()->subDays(3), 'finished_at' => now()->subDays(3)->addMinutes(2)]);
     $failed = backupLogBackup($machine, ['backup_destination_id' => $r2->id, 'state' => 'failed', 'error' => 'The bucket is full.', 'trigger' => 'manual', 'created_at' => now()->subDay(), 'finished_at' => now()->subDay()]);
-    $dbBackup = backupLogBackup($db, ['backup_destination_id' => $b2->id, 'service' => 'docker:pg', 'service_name' => 'serveros-pg-postgres-1', 'state' => 'running', 'trigger' => 'workflow']);
+    $dbBackup = backupLogBackup($db, ['backup_destination_id' => $b2->id, 'service' => 'docker:pg', 'service_name' => 'athelnos-pg-postgres-1', 'state' => 'running', 'trigger' => 'workflow']);
     backupLogBackup(backupLogMachine(Workspace::factory()->create(), 'theirs'), ['service_name' => 'not-mine']);
 
     $all = mcpCall($workspace, $key, 'list_backups');
@@ -423,7 +423,7 @@ test('list_backups shows the history newest first with filters and a cursor', fu
     expect($all['data']['backups'][2])->toMatchArray([
         'machine' => ['id' => $machine->id, 'name' => 'game-box'], 'service' => 'docker:mc', 'state' => 'succeeded', 'status' => 'Done',
         'bytes' => 5 * 1024 * 1024, 'size' => '5 MB', 'destination' => ['id' => $r2->id, 'name' => 'R2'], 'seconds' => 120,
-        'location' => 's3://worlds/serveros/acme/game-box/1', 'trigger' => 'scheduled',
+        'location' => 's3://worlds/athelnos/acme/game-box/1', 'trigger' => 'scheduled',
     ])
         ->and($all['data']['backups'][1])->toMatchArray(['state' => 'failed', 'error' => 'The bucket is full.', 'trigger' => 'manual']);
 
@@ -438,7 +438,7 @@ test('list_backups shows the history newest first with filters and a cursor', fu
     expect($ids(['machine' => 'db-1']))->toBe([$dbBackup->id])
         ->and($ids(['state' => 'failed']))->toBe([$failed->id])
         ->and($ids(['trigger' => 'workflow']))->toBe([$dbBackup->id])
-        ->and($ids(['service' => 'serveros-pg-postgres-1']))->toBe([$dbBackup->id])
+        ->and($ids(['service' => 'athelnos-pg-postgres-1']))->toBe([$dbBackup->id])
         ->and($ids(['service' => 'docker:mc']))->toBe([$failed->id, $old->id])
         ->and($ids(['destination' => 'b2']))->toBe([$dbBackup->id])
         ->and($ids(['since' => now()->subDays(2)->toIso8601String()]))->toBe([$dbBackup->id, $failed->id])

@@ -75,7 +75,7 @@ const page = usePage<{ errors: Record<string, string> }>();
 
 const mode = ref<'edit' | 'runs'>(props.run ? 'runs' : 'edit');
 
-const VIEW_KEY = 'serveros:workflow-view';
+const VIEW_KEY = 'athelnos:workflow-view';
 function storedView(): 'easy' | 'power' {
     try {
         return localStorage.getItem(VIEW_KEY) === 'easy' ? 'easy' : 'power';

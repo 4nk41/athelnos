@@ -34,7 +34,7 @@ body:
     id: daemon-version
     attributes:
       label: Daemon version
-      description: Output of `serverosd --version`, if a machine is involved.
+      description: Output of `athelnosd --version`, if a machine is involved.
   - type: input
     id: environment
     attributes:

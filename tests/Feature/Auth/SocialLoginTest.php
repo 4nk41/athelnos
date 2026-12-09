@@ -16,7 +16,7 @@ use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as ProviderUser;
 
 beforeEach(function () {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     foreach (['google', 'github'] as $provider) {
         config()->set("services.{$provider}.client_id", 'id');
         config()->set("services.{$provider}.client_secret", 'secret');
@@ -183,7 +183,7 @@ test('an account whose email was never confirmed isn’t linked or confirmed by 
 });
 
 test('on an invite-only self-hosted panel, a social sign-in only makes an account for someone invited', function () {
-    config(['serveros.edition' => 'self-hosted', 'serveros.sign_ups' => 'closed']);
+    config(['athelnos.edition' => 'self-hosted', 'athelnos.sign_ups' => 'closed']);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
     $workspace = Workspace::factory()->create();
 
@@ -199,7 +199,7 @@ test('on an invite-only self-hosted panel, a social sign-in only makes an accoun
 });
 
 test('on an invite-only self-hosted panel, Google sign-in still lets in people from a domain a workspace lets join', function () {
-    config(['serveros.edition' => 'self-hosted', 'serveros.sign_ups' => 'closed']);
+    config(['athelnos.edition' => 'self-hosted', 'athelnos.sign_ups' => 'closed']);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
     $workspace = Workspace::factory()->create();
     $workspace->forceFill(['domain_join' => 'auto'])->save();

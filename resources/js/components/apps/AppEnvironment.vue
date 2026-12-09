@@ -420,7 +420,7 @@ const flagTitle = computed(() =>
                             }}</span>
                         </template>
                         <span v-else-if="row.auto" class="text-fg-muted">{{
-                            $t('Set by ServerOS')
+                            $t('Set by AthelnOS')
                         }}</span>
                         <span
                             v-else-if="row.name in pending.values"

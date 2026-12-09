@@ -47,7 +47,7 @@ services:
       - |
         set -e
         docker-ensure-installed.sh true
-        cat > /tmp/serveros-install.php <<'PHP'
+        cat > /tmp/athelnos-install.php <<'PHP'
         <?php
         $$url = rtrim(getenv('WP_URL'), '/');
         for ($$try = 0; $$try < 60; $$try++) {
@@ -68,9 +68,9 @@ services:
         require_once ABSPATH.'wp-admin/includes/upgrade.php';
         wp_install(getenv('WP_TITLE'), getenv('WP_ADMIN_USER'), getenv('WP_ADMIN_EMAIL'), true, '', wp_slash(getenv('WP_ADMIN_PASSWORD')));
         update_option('permalink_structure', '/%postname%/');
-        fwrite(STDERR, "ServerOS: installed WordPress at $$url\n");
+        fwrite(STDERR, "AthelnOS: installed WordPress at $$url\n");
         PHP
-        setpriv --reuid=www-data --regid=www-data --init-groups php /tmp/serveros-install.php
+        setpriv --reuid=www-data --regid=www-data --init-groups php /tmp/athelnos-install.php
         exec docker-entrypoint.sh apache2-foreground
     ports:
       - "127.0.0.1:${PORT}:80"

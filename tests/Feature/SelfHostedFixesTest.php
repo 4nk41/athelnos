@@ -22,7 +22,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 function fixesSelfHosted(): void
 {
-    config(['serveros.edition' => 'self-hosted', 'services.cloudflare.token' => null, 'services.cloudflare.zone_id' => null]);
+    config(['athelnos.edition' => 'self-hosted', 'services.cloudflare.token' => null, 'services.cloudflare.zone_id' => null]);
     app()->forgetInstance(Entitlements::class);
     app(Extensions::class)->setUpgradeLink(null);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
@@ -108,28 +108,28 @@ test('locked paid features on a self-hosted install say they need a license, not
 
     expect($workspace->hasFeature(Feature::CustomDomains))->toBeFalse();
     $this->actingAs($workspace->owner)->post(fixesUrl($workspace, '/settings/domains'), ['purpose' => 'dashboard', 'hostname' => 'ops.acme.test'])
-        ->assertSessionHasErrors(['hostname' => 'Your own domains need a ServerOS license.']);
+        ->assertSessionHasErrors(['hostname' => 'Your own domains need a AthelnOS license.']);
     $this->actingAs($workspace->owner)->put(fixesUrl($workspace, '/settings/status-page'), ['enabled' => true, 'public' => true, 'slug' => 'acme-fleet', 'title' => 'Acme', 'description' => null, 'notice' => null, 'notice_kind' => null, 'show_uptime' => true, 'machines' => null])
-        ->assertSessionHasErrors(['enabled' => 'One status page for every machine needs a ServerOS license.']);
+        ->assertSessionHasErrors(['enabled' => 'One status page for every machine needs a AthelnOS license.']);
     $this->actingAs($workspace->owner)->post(fixesUrl($workspace, '/settings/roles'), ['name' => 'Ops', 'permissions' => ['manage-machines']])
         ->assertSessionHasNoErrors();
     expect($workspace->customRoles()->count())->toBe(1);
 
     $text = json_encode(mcpCall($workspace, mcpKey($workspace), 'get_fleet_status_page')['data']);
-    expect($text)->toContain('needs a ServerOS license')->not->toContain('Scale');
+    expect($text)->toContain('needs a AthelnOS license')->not->toContain('Scale');
 });
 
 test('the machine and monitor limits on a self-hosted install say what applies there', function () {
     fixesSelfHosted();
-    config(['serveros.self_hosted.machines' => 1, 'serveros.self_hosted.monitors' => 0, 'daemon.install_ready' => true]);
+    config(['athelnos.self_hosted.machines' => 1, 'athelnos.self_hosted.monitors' => 0, 'daemon.install_ready' => true]);
     $workspace = Workspace::factory()->create();
     Machine::factory()->for($workspace)->create();
 
     $this->actingAs($workspace->owner)->postJson(fixesUrl($workspace, '/machines/connect'), [])
         ->assertStatus(409)
-        ->assertJsonPath('error', 'This install allows 1 machines per workspace. Remove one, or ask whoever runs this install to raise SERVEROS_SELF_HOSTED_MACHINES.');
+        ->assertJsonPath('error', 'This install allows 1 machines per workspace. Remove one, or ask whoever runs this install to raise ATHELNOS_SELF_HOSTED_MACHINES.');
     $call = mcpCall($workspace, mcpKey($workspace), 'add_machine');
-    expect($call['text'])->toContain('SERVEROS_SELF_HOSTED_MACHINES')->not->toContain('plan');
+    expect($call['text'])->toContain('ATHELNOS_SELF_HOSTED_MACHINES')->not->toContain('plan');
     expect(MonitorSettings::limitReached($workspace))->toContain('This install allows 0 monitors');
 });
 

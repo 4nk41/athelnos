@@ -17,7 +17,7 @@ use Tests\Support\FakeNetbird;
 beforeEach(function () {
     Sleep::fake();
     $this->withoutDefer();
-    config()->set('serveros.edition', 'cloud');
+    config()->set('athelnos.edition', 'cloud');
     app()->instance(HostResolver::class, new class extends HostResolver
     {
         protected function addresses(string $host): array
@@ -102,7 +102,7 @@ test('a private management URL is refused unless MONITORS_ALLOW_PRIVATE is set',
     expect(Integration::query()->count())->toBe(0);
     Http::assertNothingSent();
 
-    config()->set(['serveros.edition' => 'self-hosted', 'monitors.allow_private' => true]);
+    config()->set(['athelnos.edition' => 'self-hosted', 'monitors.allow_private' => true]);
     netbirdConnect($workspace, url: 'https://10.0.0.5')->assertSessionHasNoErrors();
 
     expect(Integration::query()->sole()->credential('url'))->toBe('https://10.0.0.5')

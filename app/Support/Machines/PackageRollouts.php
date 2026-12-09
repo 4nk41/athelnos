@@ -311,7 +311,7 @@ final class PackageRollouts
         $waiting = MachinePackageUpdate::query()->where('machine_id', $machine->id)->get(['name', 'installed', 'candidate']);
         if ($rollout->mode === 'exact') {
             if (! DaemonJobQueue::canInstallVersions($machine)) {
-                return $skip('Daemon too old for exact versions. Update it first with “sudo serverosd update”.');
+                return $skip('Daemon too old for exact versions. Update it first with “sudo athelnosd update”.');
             }
             $install = [];
             $gone = [];
@@ -338,7 +338,7 @@ final class PackageRollouts
                 return $skip('None of these updates were waiting here.');
             }
             if (! MachineUpdatesController::canPick($machine)) {
-                return $skip('Daemon too old to install chosen packages. Update it first with “sudo serverosd update”.');
+                return $skip('Daemon too old to install chosen packages. Update it first with “sudo athelnosd update”.');
             }
             $install = array_map(fn (string $name) => ['name' => $name, 'version' => null], $names);
             [$kind, $job] = ['package_install', ['type' => 'package_install', 'packages' => $names]];

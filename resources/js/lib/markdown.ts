@@ -36,7 +36,7 @@ if (DOMPurify.isSupported)
             !url.searchParams.has('utm_source') &&
             !window.location.hostname.startsWith('docs.')
         ) {
-            url.searchParams.set('utm_source', 'ask-serveros');
+            url.searchParams.set('utm_source', 'ask-athelnos');
             url.searchParams.set('utm_medium', 'chat');
             node.setAttribute('href', url.toString());
         }

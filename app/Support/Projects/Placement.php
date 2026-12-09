@@ -49,8 +49,8 @@ final class Placement
                 continue;
             }
             $project = (string) ($found['details']['compose_project'] ?? '');
-            if (str_starts_with($project, 'serveros-')) {
-                $services[] = substr($project, strlen('serveros-'));
+            if (str_starts_with($project, 'athelnos-')) {
+                $services[] = substr($project, strlen('athelnos-'));
             } elseif ($project === '' && ($release = AppReleases::parse($found['name'] ?? null)) !== null) {
                 $services[] = $release['app'];
             }
@@ -77,14 +77,14 @@ final class Placement
     /** @return list<array<string, mixed>> */
     public static function containers(Machine $machine, string $name): array
     {
-        $release = '/^serveros-'.preg_quote($name, '/').'-[0-9a-f]{7,12}(?:-b)?$/';
+        $release = '/^athelnos-'.preg_quote($name, '/').'-[0-9a-f]{7,12}(?:-b)?$/';
         $found = [];
         foreach ($machine->inventory['services'] ?? [] as $service) {
             if (! is_array($service)) {
                 continue;
             }
             $project = $service['details']['compose_project'] ?? null;
-            if ($project === "serveros-{$name}" || ($project === null && preg_match($release, (string) ($service['name'] ?? '')) === 1)) {
+            if ($project === "athelnos-{$name}" || ($project === null && preg_match($release, (string) ($service['name'] ?? '')) === 1)) {
                 $found[] = $service;
             }
         }

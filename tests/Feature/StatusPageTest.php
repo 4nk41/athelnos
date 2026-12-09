@@ -27,8 +27,8 @@ function statusMachine(?Plan $plan = Plan::Pro): array
         'uid' => (string) Str::uuid(),
         'last_seen_at' => now(),
         'inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
-            $service('docker:aaa', 'serveros-umami-umami-1', 'running'),
-            $service('docker:bbb', 'serveros-umami-db-1', 'running'),
+            $service('docker:aaa', 'athelnos-umami-umami-1', 'running'),
+            $service('docker:bbb', 'athelnos-umami-db-1', 'running'),
             $service('systemd:nginx.service', 'nginx.service', 'failed'),
         ]],
     ])->save();
@@ -86,7 +86,7 @@ test('numbered nodes keep their number when it is all that tells them apart', fu
     expect(StatusReport::friendlyNames([
         'docker:n1' => 'eu-west-node-1',
         'docker:n2' => 'eu-west-node-2',
-        'docker:umami' => 'serveros-umami-umami-1',
+        'docker:umami' => 'athelnos-umami-umami-1',
         'systemd:nginx.service' => 'nginx.service',
     ]))->toBe([
         'docker:n1' => 'Eu West Node 1',
@@ -97,7 +97,7 @@ test('numbered nodes keep their number when it is all that tells them apart', fu
 
     [$workspace, $machine] = statusMachine();
     $inventory = $machine->inventory;
-    $inventory['services'][] = ['key' => 'docker:ccc', 'name' => 'serveros-umami-umami-2', 'kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'confidence' => 90];
+    $inventory['services'][] = ['key' => 'docker:ccc', 'name' => 'athelnos-umami-umami-2', 'kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'confidence' => 90];
     $machine->forceFill(['inventory' => $inventory])->save();
     $page = StatusPage::query()->forceCreate(['machine_id' => $machine->id, 'slug' => 'web-one', 'enabled' => true, 'public' => true, 'include_new' => true, 'show_uptime' => false]);
 

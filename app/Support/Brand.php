@@ -46,7 +46,7 @@ final class Brand
 
     private static function filled(string $key): ?string
     {
-        $value = config("serveros.brand.{$key}");
+        $value = config("athelnos.brand.{$key}");
 
         return is_string($value) && trim($value) !== '' ? trim($value) : null;
     }

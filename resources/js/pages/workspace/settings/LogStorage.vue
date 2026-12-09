@@ -181,12 +181,12 @@ const statusHint = computed(() => {
     if (!props.store) {
         return selfHosted.value
             ? trans('Not set up. Logs are kept in this panel’s database.')
-            : trans('Not set up. Logs are kept by ServerOS.');
+            : trans('Not set up. Logs are kept by AthelnOS.');
     }
     if (!props.store.enabled) {
         return selfHosted.value
             ? trans('Off. New lines go to this panel’s database.')
-            : trans('Off. New lines go to ServerOS’s storage.');
+            : trans('Off. New lines go to AthelnOS’s storage.');
     }
     if (paused.value) {
         return selfHosted.value
@@ -194,11 +194,11 @@ const statusHint = computed(() => {
                   'Paused while the workspace has no license for it. New lines go to this panel’s database.',
               )
             : trans(
-                  'Paused while the workspace isn’t on Scale. New lines go to ServerOS’s storage.',
+                  'Paused while the workspace isn’t on Scale. New lines go to AthelnOS’s storage.',
               );
     }
     if (props.store.status === 'unreachable') {
-        return trans('ServerOS can’t reach it right now.');
+        return trans('AthelnOS can’t reach it right now.');
     }
     return props.store.lastOkAt
         ? trans('New lines go to your database. Last worked :when.', {
@@ -232,13 +232,13 @@ async function copyIp(): Promise<void> {
                               'This workspace’s license doesn’t include your own log storage any more, so new lines go to this panel’s database. Lines already in your database stay there. Add a license that includes it and new lines go to your database again.',
                           )
                         : $t(
-                              'Keeping logs in a Postgres database you own needs a ServerOS license.',
+                              'Keeping logs in a Postgres database you own needs a AthelnOS license.',
                           )
                 }}</template>
                 <template v-else>{{
                     paused
                         ? $t(
-                              'Your plan doesn’t include your own log storage any more, so new lines go to ServerOS’s storage, with its daily limit. Lines already in your database stay there. Move to Scale and new lines go to your database again.',
+                              'Your plan doesn’t include your own log storage any more, so new lines go to AthelnOS’s storage, with its daily limit. Lines already in your database stay there. Move to Scale and new lines go to your database again.',
                           )
                         : $t(
                               'Keeping logs in a Postgres database you own comes with Scale.',
@@ -366,7 +366,7 @@ async function copyIp(): Promise<void> {
                             id="log-database"
                             v-model="form.database"
                             class="max-w-md font-ui-mono md:text-[13px]"
-                            placeholder="serveros_logs"
+                            placeholder="athelnos_logs"
                             spellcheck="false"
                             autocomplete="off"
                             maxlength="63"
@@ -451,7 +451,7 @@ async function copyIp(): Promise<void> {
                         :label="$t('Allow this address')"
                         :hint="
                             $t(
-                                'ServerOS connects from here. Let it through your firewall on the port above.',
+                                'AthelnOS connects from here. Let it through your firewall on the port above.',
                             )
                         "
                     >
@@ -489,7 +489,7 @@ async function copyIp(): Promise<void> {
                 <p>
                     {{
                         $t(
-                            'You need Postgres 13 or newer, reachable over SSL, and a user that can CREATE in the public schema. ServerOS makes two tables there: log_entries and log_counts.',
+                            'You need Postgres 13 or newer, reachable over SSL, and a user that can CREATE in the public schema. AthelnOS makes two tables there: log_entries and log_counts.',
                         )
                     }}
                 </p>
@@ -551,14 +551,14 @@ async function copyIp(): Promise<void> {
                     {{
                         dialogKind === 'remove'
                             ? $t(
-                                  'ServerOS forgets how to reach it. Lines already in that database stay there.',
+                                  'AthelnOS forgets how to reach it. Lines already in that database stay there.',
                               )
                             : selfHosted
                               ? $t(
                                     'New lines go back to this panel’s database. Lines already in your database stay there, but the panel can’t show them until you turn it on again.',
                                 )
                               : $t(
-                                    'New lines go back to ServerOS’s storage. Lines already in your database stay there, but ServerOS can’t show them until you turn it on again.',
+                                    'New lines go back to AthelnOS’s storage. Lines already in your database stay there, but AthelnOS can’t show them until you turn it on again.',
                                 )
                     }}
                 </DialogDescription>

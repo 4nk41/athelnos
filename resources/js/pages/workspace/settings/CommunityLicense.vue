@@ -26,8 +26,8 @@ const featureLabels: Record<string, string> = {
 };
 
 const imageName = computed(() => props.image.replace(/:[^:/]+$/, ''));
-const envLine = computed(() => `SERVEROS_IMAGE=${props.image}`);
-const upCommand = 'serveros-panel upgrade';
+const envLine = computed(() => `ATHELNOS_IMAGE=${props.image}`);
+const upCommand = 'athelnos-panel upgrade';
 
 const copied = ref<string | null>(null);
 async function copy(text: string, what: string): Promise<void> {
@@ -54,7 +54,7 @@ const muted = 'text-[13px]/5 text-(--ds-text-muted)';
         :title="$t('License')"
         :description="
             $t(
-                'This install is the community edition of ServerOS, built from its open source code (AGPL-3.0). It’s free and has everything except the paid features.',
+                'This install is the community edition of AthelnOS, built from its open source code (AGPL-3.0). It’s free and has everything except the paid features.',
             )
         "
         :icon="Key"
@@ -72,7 +72,7 @@ const muted = 'text-[13px]/5 text-(--ds-text-muted)';
                 :label="$t('Paid features')"
                 :hint="
                     $t(
-                        'They come with the official ServerOS image and turn on with a license key.',
+                        'They come with the official AthelnOS image and turn on with a license key.',
                     )
                 "
             >
@@ -97,7 +97,7 @@ const muted = 'text-[13px]/5 text-(--ds-text-muted)';
                     <p :class="muted" class="md:pt-1.5">
                         {{
                             $t(
-                                'In the install’s folder (/opt/serveros unless you picked another), set this in .env:',
+                                'In the install’s folder (/opt/athelnos unless you picked another), set this in .env:',
                             )
                         }}
                     </p>
@@ -147,7 +147,7 @@ const muted = 'text-[13px]/5 text-(--ds-text-muted)';
                 <p v-else :class="muted" class="md:pt-1.5">
                     {{
                         $t(
-                            'This install runs from source without Docker. For the paid features, install ServerOS with Docker and the official image (:image), as the self-hosting guide shows.',
+                            'This install runs from source without Docker. For the paid features, install AthelnOS with Docker and the official image (:image), as the self-hosting guide shows.',
                             { image: imageName },
                         )
                     }}
@@ -156,7 +156,7 @@ const muted = 'text-[13px]/5 text-(--ds-text-muted)';
 
             <SettingsLine
                 :label="$t('Add your key')"
-                :hint="$t('From your ServerOS account.')"
+                :hint="$t('From your AthelnOS account.')"
             >
                 <p class="text-[13px]/5 md:pt-1.5">
                     {{

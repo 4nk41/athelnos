@@ -138,7 +138,7 @@ class BackupController extends Controller
         if (! is_string($project) || $display !== ($service['name'] ?? null) || ! str_starts_with($display, $project.'-')) {
             return $display;
         }
-        $app = (string) preg_replace('/^serveros-/', '', $project);
+        $app = (string) preg_replace('/^athelnos-/', '', $project);
         $inner = (string) preg_replace('/-\d+$/', '', substr($display, strlen($project) + 1));
 
         return $inner === '' || $inner === $app ? $app : "{$app} · {$inner}";

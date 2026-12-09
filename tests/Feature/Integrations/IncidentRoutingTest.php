@@ -168,7 +168,7 @@ test('a monitor going down pages once with a stable dedup key and a link back, a
     $workspace = Workspace::factory()->create();
     $integration = irAccount($workspace, 'pagerduty');
     $monitor = irMonitor($workspace);
-    $dedup = "serveros:{$workspace->id}:monitor:{$monitor->id}";
+    $dedup = "athelnos:{$workspace->id}:monitor:{$monitor->id}";
 
     irDown($monitor);
     app(IncidentRouter::class)->sweep();
@@ -181,7 +181,7 @@ test('a monitor going down pages once with a stable dedup key and a link back, a
         ->and($trigger['payload']['source'])->toBe('https://shop.example.com/')
         ->and($trigger['payload']['custom_details']['details'])->toContain('Connection refused')
         ->and($trigger['links'][0]['href'])->toBe($workspace->url('/monitors/'.$monitor->id))
-        ->and($trigger['client'])->toBe('ServerOS')
+        ->and($trigger['client'])->toBe('AthelnOS')
         ->and(IntegrationIncident::query()->whereNotNull('open_key')->count())->toBe(1);
 
     irUp($monitor);
@@ -194,7 +194,7 @@ test('a monitor going down pages once with a stable dedup key and a link back, a
         ->and(IntegrationIncident::query()->count())->toBe(2);
 
     $lines = Activity::query()->whereIn('action', ['integration.incident_open', 'integration.incident_resolve'])->oldest('id')->get()->map(fn ($a) => ActivityLine::sentence($a))->all();
-    expect($lines)->toBe(['ServerOS opened Shop is down in PagerDuty', 'ServerOS closed Shop is down in PagerDuty', 'ServerOS opened Shop is down in PagerDuty']);
+    expect($lines)->toBe(['AthelnOS opened Shop is down in PagerDuty', 'AthelnOS closed Shop is down in PagerDuty', 'AthelnOS opened Shop is down in PagerDuty']);
 
     $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$integration->id))
         ->assertInertia(fn (Assert $page) => $page
@@ -224,7 +224,7 @@ test('PagerDuty only pages for what was picked, and never for muted monitors', f
     irDown($shop);
     irDown($api);
     irDown($muted);
-    expect($pagerduty->sent())->toBe(["trigger serveros:{$workspace->id}:monitor:{$api->id}"]);
+    expect($pagerduty->sent())->toBe(["trigger athelnos:{$workspace->id}:monitor:{$api->id}"]);
 
     $machine = irMachine($workspace);
     $machine->forceFill(['last_seen_at' => now()->subMinutes(10)])->save();
@@ -242,7 +242,7 @@ test('a machine that stops reporting pages, and resolves when it reports again',
     $workspace = Workspace::factory()->create();
     irAccount($workspace, 'pagerduty');
     $machine = irMachine($workspace);
-    $dedup = "serveros:{$workspace->id}:machine:{$machine->id}";
+    $dedup = "athelnos:{$workspace->id}:machine:{$machine->id}";
 
     $machine->forceFill(['last_seen_at' => now()->subMinutes(6)])->save();
     app(MachineWatcher::class)->check($machine->fresh('workspace'));
@@ -266,7 +266,7 @@ test('PagerDuty pages for critical CVEs being exploited, not other ones, and res
 
     app(VulnerabilityAlerts::class)->send();
     app(IncidentRouter::class)->sweep();
-    $dedup = "serveros:{$workspace->id}:cve:CVE-2026-1001";
+    $dedup = "athelnos:{$workspace->id}:cve:CVE-2026-1001";
     expect($pagerduty->sent())->toBe(["trigger {$dedup}"])
         ->and($pagerduty->events[0]['payload']['summary'])->toBe('CVE-2026-1001 on web-1')
         ->and($pagerduty->events[0]['payload']['custom_details']['details'])->toContain('Fixed by openssl 3.0.13-0ubuntu3.5.');
@@ -307,7 +307,7 @@ test('a page PagerDuty can’t take is tried again later, and the resolve waits 
 
     $this->travel(2)->minutes();
     app(IncidentRouter::class)->sweep();
-    $dedup = "serveros:{$workspace->id}:monitor:{$monitor->id}";
+    $dedup = "athelnos:{$workspace->id}:monitor:{$monitor->id}";
     expect(collect($pagerduty->sent())->slice(1)->values()->all())->toBe(["trigger {$dedup}", "resolve {$dedup}"])
         ->and(IntegrationEvent::query()->pluck('state')->all())->toBe(['sent', 'sent']);
 
@@ -345,7 +345,7 @@ test('only people who manage machines change what pages, send tests or retry, an
         ->and(Activity::query()->where('action', 'like', 'integration.%')->count())->toBe(0);
 });
 
-test('disconnecting PagerDuty resolves the alerts ServerOS left open', function () {
+test('disconnecting PagerDuty resolves the alerts AthelnOS left open', function () {
     $pagerduty = FakePagerDuty::install();
     $workspace = Workspace::factory()->create();
     $integration = irAccount($workspace, 'pagerduty');
@@ -416,7 +416,7 @@ test('a monitor that stays down opens one Linear issue, and its recovery comment
         ->and($issue['input']['title'])->toBe('Shop is down')
         ->and($issue['input']['priority'])->toBe(1)
         ->and($issue['input']['description'])->toContain('Connection refused')
-        ->and($issue['input']['description'])->toContain('[Open in ServerOS]('.$workspace->url('/monitors/'.$monitor->id).')');
+        ->and($issue['input']['description'])->toContain('[Open in AthelnOS]('.$workspace->url('/monitors/'.$monitor->id).')');
 
     $incident = IntegrationIncident::query()->sole();
     expect($incident->external_key)->toBe('ENG-101')->and($incident->external_url)->toBe('https://linear.app/acme/issue/ENG-101');

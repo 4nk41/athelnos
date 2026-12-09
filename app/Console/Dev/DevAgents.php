@@ -24,7 +24,7 @@ use Illuminate\Support\Str;
 class DevAgents extends Command
 {
     protected $signature = 'dev:agents
-        {workspace=serveros-hq : The slug of the workspace to fill}
+        {workspace=athelnos-hq : The slug of the workspace to fill}
         {--clear : Remove the demo tasks instead}';
 
     protected $description = 'Add or remove demo agent tasks on a local workspace';
@@ -131,7 +131,7 @@ class DevAgents extends Command
         ], $user, false);
 
         $this->task($workspace, $machine, 'Fix the flaky upload test', 'tests/Feature/UploadTest.php fails about one run in five on CI. Find out why and make it reliable.', 'acme/shop', [
-            ['failed', null, '', null, 26 * 3600, 26 * 3600 - 6 * 60, 'Couldn\'t clone acme/shop at main. If it\'s private, connect it with ServerOS\'s GitHub App, or set GH_TOKEN on the agent\'s service.'],
+            ['failed', null, '', null, 26 * 3600, 26 * 3600 - 6 * 60, 'Couldn\'t clone acme/shop at main. If it\'s private, connect it with AthelnOS\'s GitHub App, or set GH_TOKEN on the agent\'s service.'],
         ], $user);
 
         $this->info("Added 8 demo tasks to {$workspace->name} on {$machine->name}, with a demo project for previews. Remove them with `php artisan dev:agents {$workspace->slug} --clear`.");
@@ -224,7 +224,7 @@ class DevAgents extends Command
                 'trigger' => ['kind' => AgentTasks::TRIGGER, 'summary' => $follow !== null ? "Follow-up by {$user->name}" : "Started by {$user->name}", 'data' => array_filter([
                     'task' => $task->id, 'attempt' => $i + 1, 'turn' => $follow !== null ? "follow-{$i}" : 'first', 'by' => $user->name,
                     'after' => $after, 'notes' => $follow['notes'] ?? null, 'previous' => $follow !== null ? ['state' => 'succeeded'] : null,
-                    'base' => $after !== null ? "serveros/agent-{$after}-agent" : 'main',
+                    'base' => $after !== null ? "athelnos/agent-{$after}-agent" : 'main',
                 ], fn ($v) => $v !== null)],
                 'graph' => $graph,
                 'steps' => ['trigger' => ['state' => 'succeeded', 'startedAt' => $started->getTimestamp(), 'finishedAt' => $started->getTimestamp()], AgentTasks::NODE => $step],

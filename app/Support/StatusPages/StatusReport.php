@@ -353,7 +353,7 @@ final class StatusReport
     public static function friendlyName(string $name): string
     {
         $name = AppReleases::parse($name)['app'] ?? $name;
-        $name = preg_replace('/^serveros-/', '', $name) ?? $name;
+        $name = preg_replace('/^athelnos-/', '', $name) ?? $name;
         $name = preg_replace('/\.service$/', '', $name) ?? $name;
         $name = preg_replace('/-\d+$/', '', $name) ?? $name;
 

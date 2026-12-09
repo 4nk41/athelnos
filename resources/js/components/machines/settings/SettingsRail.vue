@@ -331,7 +331,7 @@ const rowLabel =
                     class="font-ui-mono text-[12px]/5 whitespace-nowrap text-fg-secondary"
                     >{{
                         machine.daemonVersion
-                            ? `serverosd ${machine.daemonVersion}`
+                            ? `athelnosd ${machine.daemonVersion}`
                             : '–'
                     }}</span
                 >

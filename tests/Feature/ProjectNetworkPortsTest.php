@@ -26,7 +26,7 @@ function networkPortsMachine(Workspace $workspace, string $name, string $ip, arr
 /** @return array{0: Workspace, 1: Machine, 2: Machine, 3: Project, 4: string} */
 function networkPortsSetup(): array
 {
-    config()->set('serveros.coming_soon', false);
+    config()->set('athelnos.coming_soon', false);
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -36,7 +36,7 @@ function networkPortsSetup(): array
 
     $workspace = Workspace::factory()->create(['mcp_call_limit_override' => -1]);
     $web = networkPortsMachine($workspace, 'web-1', '203.0.113.10', [
-        ['key' => 'docker:shop', 'name' => 'serveros-shop-aaaaaaaaaaaa', 'kind' => 'app', 'status' => 'running', 'details' => []],
+        ['key' => 'docker:shop', 'name' => 'athelnos-shop-aaaaaaaaaaaa', 'kind' => 'app', 'status' => 'running', 'details' => []],
     ]);
     $db = networkPortsMachine($workspace, 'db-1', '203.0.113.20');
     DaemonJob::query()->create([

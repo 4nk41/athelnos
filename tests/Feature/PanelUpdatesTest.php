@@ -25,10 +25,10 @@ use Inertia\Testing\AssertableInertia as Assert;
 const PANEL_RELEASES = 'https://api.github.com/repos/serveroshq/panel/releases/latest';
 
 beforeEach(function () {
-    $this->versionFile = tempnam(sys_get_temp_dir(), 'serveros-version');
+    $this->versionFile = tempnam(sys_get_temp_dir(), 'athelnos-version');
     file_put_contents($this->versionFile, "1.3.2\n");
-    config()->set('serveros.updates.version_file', $this->versionFile);
-    config()->set('serveros.install.docker', true);
+    config()->set('athelnos.updates.version_file', $this->versionFile);
+    config()->set('athelnos.install.docker', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     config()->set('daemon.release_feed_url', 'https://serveros.com/api/daemon/releases/latest');
@@ -41,7 +41,7 @@ afterEach(function () {
 
 function selfHostedPanel(): void
 {
-    config(['serveros.edition' => 'self-hosted']);
+    config(['athelnos.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);
     app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
@@ -174,15 +174,15 @@ test('an update can only start once the server runs the updater, and one at a ti
     Cache::forget(PanelUpdates::UPDATER_SEEN);
 
     updaterRuns();
-    config()->set('serveros.install.docker', false);
+    config()->set('athelnos.install.docker', false);
     $this->actingAs($workspace->owner)->post(panelSettingsUrl($workspace, 'panel-update'))->assertSessionHasErrors('update');
 
-    config()->set('serveros.install.docker', true);
+    config()->set('athelnos.install.docker', true);
     $this->actingAs($workspace->owner)->post(panelSettingsUrl($workspace, 'panel-update'))->assertSessionHasNoErrors();
     $this->actingAs($workspace->owner)->post(panelSettingsUrl($workspace, 'panel-update'))->assertSessionHasErrors('update');
 
     expect(PanelUpdate::query()->sole())->toMatchArray(['version' => '1.4.0', 'from_version' => '1.3.2', 'status' => 'requested', 'workspace_id' => $workspace->id, 'requested_by' => $workspace->owner->id])
-        ->and(ActivityLine::sentence(Activity::query()->where('action', 'panel.update')->sole()))->toContain('started updating ServerOS to 1.4.0');
+        ->and(ActivityLine::sentence(Activity::query()->where('action', 'panel.update')->sole()))->toContain('started updating AthelnOS to 1.4.0');
 });
 
 test('the updater claims the update, and once the panel is back on it the workspace’s machines get the newest daemon', function () {
@@ -215,7 +215,7 @@ test('the updater claims the update, and once the panel is back on it the worksp
     expect($sent)->toHaveCount(1)
         ->and(str_contains($sent->first()->url(), $machine->uid))->toBeTrue()
         ->and($sent->first()->data()['control'])->toMatchArray(['version' => 'v0.1.1-pre.37', 'approved' => true])
-        ->and(ActivityLine::sentence(Activity::query()->where('action', 'panel.updated')->sole()))->toBe('ServerOS is on 1.4.0, updated from 1.3.2')
+        ->and(ActivityLine::sentence(Activity::query()->where('action', 'panel.updated')->sole()))->toBe('AthelnOS is on 1.4.0, updated from 1.3.2')
         ->and(Activity::query()->where('action', 'machine.daemon_update')->sole()->subject)->toBe('web-1');
 
     $this->actingAs($workspace->owner)->get(panelSettingsUrl($workspace, 'general'))
@@ -237,7 +237,7 @@ test('an update that fails, comes back on the old version or never finishes says
     updaterRuns();
     $this->artisan('panel:update-finished', ['update' => $failed->id, '--failed' => 'The update stopped partway.'])->assertSuccessful();
     expect($failed->fresh())->status->toBe('failed')->error->toBe('The update stopped partway.')
-        ->and(ActivityLine::sentence(Activity::query()->where('action', 'panel.update_failed')->sole()))->toBe('ServerOS couldn’t update to 1.4.0');
+        ->and(ActivityLine::sentence(Activity::query()->where('action', 'panel.update_failed')->sole()))->toBe('AthelnOS couldn’t update to 1.4.0');
     $this->artisan('panel:update-finished', ['update' => $failed->id])->assertFailed();
 
     $this->actingAs($workspace->owner)->post(panelSettingsUrl($workspace, 'panel-update'))->assertSessionHasNoErrors();
@@ -253,7 +253,7 @@ test('an update that fails, comes back on the old version or never finishes says
     $this->actingAs($workspace->owner)->getJson(panelSettingsUrl($workspace, 'panel-update'))
         ->assertJsonPath('update.status', 'failed')
         ->assertJsonPath('updater', false);
-    expect($stuck->fresh()->error)->toContain('/var/log/serveros-panel-update.log');
+    expect($stuck->fresh()->error)->toContain('/var/log/athelnos-panel-update.log');
 });
 
 test('the install’s first account sees an update on the home dashboard until one is on its way', function () {

@@ -410,7 +410,7 @@ const field =
                             >{{
                                 current.provider === 'ollama'
                                     ? $t(
-                                          'Where Ollama listens. ServerOS lists its models from /api/tags to check it.',
+                                          'Where Ollama listens. AthelnOS lists its models from /api/tags to check it.',
                                       )
                                     : $t(
                                           'Any API that works like OpenAI’s: DeepSeek, Groq, a vLLM server and more.',

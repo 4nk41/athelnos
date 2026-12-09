@@ -234,7 +234,7 @@ class MachineServerController extends Controller
         $row->delete();
 
         if ($keep) {
-            Inertia::flash('toast', ['type' => 'success', 'message' => __('Deleted the server at :provider. :machine stays in ServerOS.', ['provider' => $provider, 'machine' => $machine->name])]);
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('Deleted the server at :provider. :machine stays in AthelnOS.', ['provider' => $provider, 'machine' => $machine->name])]);
 
             return back();
         }

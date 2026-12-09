@@ -221,7 +221,7 @@ class WorkspaceDomainController extends Controller
             return true;
         }
         if ($label === 'status') {
-            return filled(config('serveros.status_page'));
+            return filled(config('athelnos.status_page'));
         }
 
         return preg_match(WorkspaceSlugs::PATTERN, $label) === 1
@@ -232,7 +232,7 @@ class WorkspaceDomainController extends Controller
     {
         Gate::authorize('manageSettings', $workspace);
         if (! $workspace->hasCustomDomains()) {
-            throw ValidationException::withMessages(['hostname' => Edition::selfHosted() ? 'Your own domains need a ServerOS license.' : 'Your own domains come with Scale.']);
+            throw ValidationException::withMessages(['hostname' => Edition::selfHosted() ? 'Your own domains need a AthelnOS license.' : 'Your own domains come with Scale.']);
         }
     }
 

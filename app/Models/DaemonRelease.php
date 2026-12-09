@@ -84,7 +84,7 @@ class DaemonRelease extends Model
 
     public static function fileName(string $version, string $arch): string
     {
-        return "serverosd-{$version}-linux-{$arch}";
+        return "athelnosd-{$version}-linux-{$arch}";
     }
 
     public static function path(string $version, ?string $file = null): string

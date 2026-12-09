@@ -26,7 +26,7 @@ function tunnelToken(string $id = TUNNEL_ID): string
 /** @return array{0: Workspace, 1: Machine, 2: string} */
 function tunnelMachine(string $daemon = '0.1.1-pre.37'): array
 {
-    config()->set('serveros.edition', 'self-hosted');
+    config()->set('athelnos.edition', 'self-hosted');
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -94,7 +94,7 @@ test('a token that isn’t one, an old daemon and the cloud edition are turned a
     expect($this->actingAs($workspace->owner)->postJson("{$url}/tunnel", ['token' => tunnelToken()])->assertStatus(409)->json('error'))->toContain('0.1.1-pre.37');
 
     [$workspace, , $url] = tunnelMachine();
-    config()->set('serveros.edition', 'cloud');
+    config()->set('athelnos.edition', 'cloud');
     $this->actingAs($workspace->owner)->postJson("{$url}/tunnel", ['token' => tunnelToken()])->assertNotFound();
 
     expect(tunnelJobsSent())->toBe([]);
@@ -141,7 +141,7 @@ test('the settings page only offers a tunnel on self-hosted installs', function 
     [$workspace, , $url] = tunnelMachine();
     expect($this->actingAs($workspace->owner)->get("{$url}/settings")->assertOk()->viewData('page')['props']['tunnel'])->not->toBeNull();
 
-    config()->set('serveros.edition', 'cloud');
+    config()->set('athelnos.edition', 'cloud');
     expect($this->get("{$url}/settings")->assertOk()->viewData('page')['props']['tunnel'])->toBeNull();
 });
 
@@ -179,7 +179,7 @@ test('behind a tunnel, the panel believes cloudflared about who’s visiting, an
 
     expect($seen($request()))->toBe('http 172.18.0.9');
 
-    config()->set('serveros.tunnel', 'cloudflare');
+    config()->set('athelnos.tunnel', 'cloudflare');
     expect($seen($request()))->toBe('https 198.51.100.23');
 });
 
@@ -191,11 +191,11 @@ test('the visitor’s address and HTTPS are settled before anything else runs, t
 });
 
 test('the installer’s address step checks the tunnel and the gateway’s own name', function () {
-    config()->set('serveros.tunnel', 'cloudflare');
+    config()->set('athelnos.tunnel', 'cloudflare');
     config()->set('daemon.gateway_host', 'gateway.example.com:8443');
     $request = Request::create('https://example.com/install');
     $dns = ['example.com' => ['104.21.10.20'], 'gateway.example.com' => ['203.0.113.7']];
-    $check = fn (array $dns) => new AddressCheck(fn (string $host) => $dns[$host] ?? (str_starts_with($host, 'serveros-check-') ? ['104.21.10.20'] : []));
+    $check = fn (array $dns) => new AddressCheck(fn (string $host) => $dns[$host] ?? (str_starts_with($host, 'athelnos-check-') ? ['104.21.10.20'] : []));
 
     $result = $check($dns)->check('example.com', $request);
     expect($result['status'])->toBe('ok')
@@ -208,5 +208,5 @@ test('the installer’s address step checks the tunnel and the gateway’s own n
     config()->set('daemon.gateway_host', 'panel.example.com:8443');
     $result = $check(['panel.example.com' => ['104.21.10.20']])->check('panel.example.com', Request::create('https://panel.example.com/install'));
     expect($result['status'])->toBe('fail')
-        ->and(collect($result['lines'])->pluck('text')->implode(' '))->toContain('SERVEROS_GATEWAY_HOST')->not->toContain('*.panel.example.com');
+        ->and(collect($result['lines'])->pluck('text')->implode(' '))->toContain('ATHELNOS_GATEWAY_HOST')->not->toContain('*.panel.example.com');
 });

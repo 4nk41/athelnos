@@ -8,7 +8,7 @@ test('serveros.com has an MCP server card listing every tool of the workspace se
     $this->getJson('https://'.config('app.domain').'/.well-known/mcp/server-card.json')
         ->assertOk()
         ->assertHeader('Access-Control-Allow-Origin', '*')
-        ->assertJsonPath('name', 'serveros')
+        ->assertJsonPath('name', 'athelnos')
         ->assertJsonPath('remotes.0.url', 'https://cloud.'.config('app.domain').'/{workspace}/mcp')
         ->assertJsonPath('authentication.required', true)
         ->assertJsonCount($count, 'tools')
