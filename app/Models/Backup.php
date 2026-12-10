@@ -26,6 +26,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $restore_state
  * @property string|null $restore_error
  * @property CarbonImmutable|null $restored_at
+ * @property string|null $drill_job_id
+ * @property string|null $drill_state
+ * @property string|null $drill_error
+ * @property array<string, mixed>|null $drill_report
+ * @property CarbonImmutable|null $drilled_at
+ * @property int|null $drilled_by
  * @property CarbonImmutable|null $finished_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -38,7 +44,10 @@ class Backup extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['finished_at' => 'datetime', 'restored_at' => 'datetime', 'keep' => 'integer', 'failed_after_snapshot' => 'boolean'];
+        return [
+            'finished_at' => 'datetime', 'restored_at' => 'datetime', 'drilled_at' => 'datetime',
+            'keep' => 'integer', 'failed_after_snapshot' => 'boolean', 'drill_report' => 'array',
+        ];
     }
 
     /** @return BelongsTo<Machine, $this> */
@@ -73,6 +82,11 @@ class Backup extends Model
                 'state' => $this->restore_state,
                 'error' => $this->restore_error,
                 'at' => $this->restored_at?->toIso8601String(),
+            ],
+            'drill' => $this->drill_state === null ? null : [
+                'state' => $this->drill_state,
+                'error' => $this->drill_error,
+                'at' => $this->drilled_at?->toIso8601String(),
             ],
             'createdAt' => $this->created_at?->toIso8601String(),
             'finishedAt' => $this->finished_at?->toIso8601String(),

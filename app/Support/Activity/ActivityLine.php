@@ -173,6 +173,9 @@ final class ActivityLine
                 ? $set('undid the restore of', null, 'warn')
                 : $set('restored', isset($meta['from']) ? $t('from the backup of :name', ['name' => $meta['from']]) : null, 'warn'),
             'backup.restore_failed' => $set('couldn’t be restored', null, 'bad'),
+            'backup.drill' => $set('started a test restore of', null, 'warn'),
+            'backup.drill_succeeded' => $set('test restored', null, 'good'),
+            'backup.drill_failed' => $set('couldn’t test restore', null, 'bad'),
             'backups.schedule' => $set('set backups for', self::keeping($t, $meta, match ($meta['schedule'] ?? null) {
                 'off' => $t('to manual only'),
                 null => null,
@@ -566,7 +569,7 @@ final class ActivityLine
         if ($a->action === 'console.command' && $details) {
             $out['detail'] = $meta['command'] ?? null;
             $out['mono'] = true;
-        } elseif (in_array($a->action, ['backup.failed', 'backup.restore_failed'], true)) {
+        } elseif (in_array($a->action, ['backup.failed', 'backup.restore_failed', 'backup.drill_failed'], true)) {
             $out['detail'] = $meta['error'] ?? null;
         } elseif ($a->action === 'panel.update_failed') {
             $out['detail'] = $meta['error'] ?? null;
@@ -578,7 +581,7 @@ final class ActivityLine
             $out['detail'] = $t(($meta['reason'] ?? null) === 'left' ? 'They left the workspace.' : 'Their access expired.');
         }
 
-        if (! $a->byPerson() && in_array($a->action, ['machine.offline', 'machine.online', 'machine.disk_full', 'monitor.down', 'monitor.up', 'backup.failed', 'backup.restore_failed', 'machine.connect', 'service.down', 'service.up', 'service.crash_loop', 'workflow.run', 'workflow.failed', 'workflow.skipped', 'app.push_skipped', 'app.push_replaced', 'app.schedule_skipped', 'fix.done', 'fix.failed', 'mcp.revoke', 'domain.active', 'machine.daemon_updated', 'daemon.update_waiting', 'panel.updated', 'panel.update_failed', 'panel.certificate_expiring', 'email_domain.unverified', 'cloud.suspend', 'cloud.resume', 'cloud.end', 'cloud.throttle', 'machine.ssh_access.failed', 'machine.ssh_access.end'], true)) {
+        if (! $a->byPerson() && in_array($a->action, ['machine.offline', 'machine.online', 'machine.disk_full', 'monitor.down', 'monitor.up', 'backup.failed', 'backup.restore_failed', 'backup.drill_failed', 'machine.connect', 'service.down', 'service.up', 'service.crash_loop', 'workflow.run', 'workflow.failed', 'workflow.skipped', 'app.push_skipped', 'app.push_replaced', 'app.schedule_skipped', 'fix.done', 'fix.failed', 'mcp.revoke', 'domain.active', 'machine.daemon_updated', 'daemon.update_waiting', 'panel.updated', 'panel.update_failed', 'panel.certificate_expiring', 'email_domain.unverified', 'cloud.suspend', 'cloud.resume', 'cloud.end', 'cloud.throttle', 'machine.ssh_access.failed', 'machine.ssh_access.end'], true)) {
             $out['leads'] = true;
         }
 

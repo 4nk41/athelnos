@@ -96,7 +96,13 @@ export type BackupRow = {
         error: string | null;
         at: string | null;
     } | null;
+    drill: {
+        state: 'queued' | 'running' | 'succeeded' | 'failed';
+        error: string | null;
+        at: string | null;
+    } | null;
     cannotRestore: string | null;
+    cannotDrill: string | null;
     createdAt: string;
     finishedAt: string | null;
 };

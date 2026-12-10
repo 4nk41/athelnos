@@ -656,7 +656,9 @@ final class ReadmeFacts
         if ($copied->isEmpty()) {
             return [];
         }
-        $restored = Backup::query()->where('machine_id', $machine->id)->where('restore_state', 'succeeded')->distinct()->pluck('service')->all();
+        $restored = Backup::query()->where('machine_id', $machine->id)
+            ->where(fn ($q) => $q->where('restore_state', 'succeeded')->orWhere('drill_state', 'succeeded'))
+            ->distinct()->pluck('service')->all();
         $names = [];
         $services = collect(WorkspaceExport::services($machine))->keyBy('key');
         foreach ($copied as $key => $name) {

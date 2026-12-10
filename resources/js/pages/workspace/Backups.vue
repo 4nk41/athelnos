@@ -462,12 +462,67 @@ async function restore(): Promise<void> {
     }
 }
 
+const drilling = ref<BackupRow | null>(null);
+const drillOpen = ref(false);
+const drillConfirm = ref('');
+const drillBusy = ref(false);
+const drillError = ref<string | null>(null);
+
+function drillBackup(backup: BackupRow): void {
+    if (backup.cannotDrill) {
+        toast.error(backup.cannotDrill);
+
+        return;
+    }
+    drilling.value = backup;
+    drillConfirm.value = '';
+    drillError.value = null;
+    drillOpen.value = true;
+}
+
+async function drill(): Promise<void> {
+    const target = drilling.value;
+    if (!target || drillConfirm.value !== target.serviceName) return;
+    drillBusy.value = true;
+    drillError.value = null;
+    try {
+        const { ok, data } = await post(
+            onWorkspace(
+                backupsRoutes.drill({
+                    workspace: props.workspace.slug,
+                    backup: target.id,
+                }),
+            ).url,
+            { confirm: drillConfirm.value },
+        );
+        if (!ok) {
+            drillError.value = firstError(
+                data,
+                trans('The test restore could not start.'),
+            );
+
+            return;
+        }
+        drillOpen.value = false;
+        toast.success(
+            trans('Testing the :name backup on :machine.', {
+                name: target.serviceLabel,
+                machine: target.machine.name,
+            }),
+        );
+        refresh();
+    } finally {
+        drillBusy.value = false;
+    }
+}
+
 const busy = computed(
     () =>
         props.history.some(
             (b) =>
                 ['queued', 'running'].includes(b.state) ||
-                ['queued', 'running'].includes(b.restore?.state ?? ''),
+                ['queued', 'running'].includes(b.restore?.state ?? '') ||
+                ['queued', 'running'].includes(b.drill?.state ?? ''),
         ) || props.destinations.some((d) => d.status === 'setting_up'),
 );
 
@@ -836,6 +891,7 @@ const starterKinds = computed(() => [
                 :history="history"
                 :can-manage="canManage"
                 @restore="restoreBackup"
+                @drill="drillBackup"
             />
             <p
                 v-else
@@ -919,6 +975,65 @@ const starterKinds = computed(() => [
                         :disabled="
                             !restoreBusy &&
                             restoreConfirm !== restoring?.serviceName
+                        "
+                    />
+                </div>
+            </form>
+        </DialogContent>
+    </Dialog>
+
+    <Dialog v-model:open="drillOpen">
+        <DialogContent
+            class="workspace-panel ds-modal font-ui text-foreground sm:max-w-md"
+        >
+            <DialogHeader>
+                <DialogTitle>
+                    {{
+                        $t('Test restore :serviceName?', {
+                            serviceName: String(drilling?.serviceLabel ?? ''),
+                        })
+                    }}
+                </DialogTitle>
+                <DialogDescription>
+                    {{
+                        $t(
+                            'The machine reads this backup and restores it into a temporary, isolated target. The running service and its current data are not changed. Databases may take a while.',
+                        )
+                    }}
+                </DialogDescription>
+            </DialogHeader>
+            <form class="flex flex-col gap-4" @submit.prevent="drill">
+                <div class="grid gap-2">
+                    <label for="drill-confirm" class="text-[13px]/5">
+                        {{ $t('Type') }}
+                        <span class="font-ui-mono text-fg-primary">{{
+                            drilling?.serviceName
+                        }}</span>
+                        {{ $t('to confirm.') }}
+                    </label>
+                    <Input
+                        id="drill-confirm"
+                        v-model="drillConfirm"
+                        autocomplete="off"
+                        spellcheck="false"
+                        class="font-ui-mono"
+                    />
+                </div>
+                <InputError :message="drillError ?? undefined" />
+                <div class="flex justify-end gap-2">
+                    <DashButton
+                        :label="$t('Cancel')"
+                        @click="drillOpen = false"
+                    />
+                    <DashButton
+                        type="submit"
+                        variant="primary"
+                        :label="
+                            drillBusy ? $t('Starting…') : $t('Test restore')
+                        "
+                        :loading="drillBusy"
+                        :disabled="
+                            !drillBusy && drillConfirm !== drilling?.serviceName
                         "
                     />
                 </div>

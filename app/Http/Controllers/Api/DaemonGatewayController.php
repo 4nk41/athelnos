@@ -343,6 +343,8 @@ class DaemonGatewayController extends Controller
                         BackupRunner::recordReceiver($job);
                     } elseif ($job->kind === 'restore') {
                         BackupRunner::recordRestore($job);
+                    } elseif ($job->kind === 'backup_drill') {
+                        BackupRunner::recordDrill($job);
                     } elseif ($job->kind === 'deploy') {
                         BackupRunner::recordPreDeploy($job);
                     } elseif ($job->kind === 'rollback') {

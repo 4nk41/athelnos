@@ -5,6 +5,7 @@ import {
     CircleMinus,
     CircleX,
     Ellipsis,
+    FlaskConical,
     LoaderCircle,
     RotateCcw,
 } from '@lucide/vue';
@@ -32,7 +33,10 @@ const { history, canManage } = defineProps<{
     canManage: boolean;
 }>();
 
-const emit = defineEmits<{ restore: [backup: BackupRow] }>();
+const emit = defineEmits<{
+    restore: [backup: BackupRow];
+    drill: [backup: BackupRow];
+}>();
 
 const badges: Record<
     BackupState,
@@ -75,6 +79,19 @@ function restoreNote(backup: BackupRow): string | null {
         return trans('Restored :when', { when: when(restore.at, true) });
 
     return trans('Restoring…');
+}
+
+function drillNote(backup: BackupRow): string | null {
+    const drill = backup.drill;
+    if (!drill) return null;
+    if (drill.state === 'failed') return trans('Test restore failed');
+    if (drill.state === 'succeeded') {
+        return drill.at
+            ? trans('Test restore passed :when', { when: when(drill.at, true) })
+            : trans('Test restore passed');
+    }
+
+    return trans('Testing…');
 }
 
 const serviceHref = (backup: BackupRow) =>
@@ -121,6 +138,21 @@ const serviceHref = (backup: BackupRow) =>
                                 }"
                                 :title="backup.restore?.error ?? undefined"
                                 >{{ restoreNote(backup) }}</span
+                            >
+                        </template>
+                        <template v-if="drillNote(backup)">
+                            ·
+                            <span
+                                :class="{
+                                    'text-status-down':
+                                        backup.drill?.state === 'failed',
+                                    'text-status-deploying': [
+                                        'queued',
+                                        'running',
+                                    ].includes(backup.drill?.state ?? ''),
+                                }"
+                                :title="backup.drill?.error ?? undefined"
+                                >{{ drillNote(backup) }}</span
                             >
                         </template>
                     </span>
@@ -209,11 +241,28 @@ const serviceHref = (backup: BackupRow) =>
                                     : $t('Restore…')
                             }}
                         </DropdownMenuItem>
+                        <DropdownMenuItem
+                            :disabled="backup.cannotDrill !== null"
+                            :title="backup.cannotDrill ?? undefined"
+                            @select="emit('drill', backup)"
+                        >
+                            <FlaskConical class="size-4" :stroke-width="1.75" />
+                            {{ $t('Test restore…') }}
+                        </DropdownMenuItem>
                         <p
                             v-if="backup.cannotRestore"
                             class="px-2 pt-1 pb-1.5 text-[12px]/4 text-fg-muted"
                         >
                             {{ backup.cannotRestore }}
+                        </p>
+                        <p
+                            v-if="
+                                backup.cannotDrill &&
+                                backup.cannotDrill !== backup.cannotRestore
+                            "
+                            class="px-2 pt-1 pb-1.5 text-[12px]/4 text-fg-muted"
+                        >
+                            {{ backup.cannotDrill }}
                         </p>
                     </DropdownMenuContent>
                 </DropdownMenu>

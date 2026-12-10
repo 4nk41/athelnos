@@ -345,6 +345,54 @@ class BackupRunner
     }
 
     /**
+     * Why the backup can't be test restored, or null. A drill reads the
+     * backup into a disposable target without touching the running service,
+     * but the snapshot still has to be one the machine keeps.
+     */
+    public function cannotDrill(Backup $backup): ?string
+    {
+        if ($backup->state !== 'succeeded' || $backup->snapshot === null) {
+            return 'Only a backup that finished can be tested.';
+        }
+        if (in_array($backup->drill_state, ['queued', 'running'], true)) {
+            return 'A test restore is already running. Wait for it to finish.';
+        }
+
+        return self::notRestorable($backup, self::counted($backup->machine, $backup->service, $backup->trigger === 'pre-deploy'))
+            ?? $this->queue->unavailable($backup->machine);
+    }
+
+    /**
+     * @param  iterable<Backup>  $backups
+     * @return array<int, string|null>
+     */
+    public function cannotDrillAll(iterable $backups): array
+    {
+        [$kept, $offline, $reasons] = [[], [], []];
+
+        foreach ($backups as $backup) {
+            if ($backup->state !== 'succeeded' || $backup->snapshot === null) {
+                $reasons[$backup->id] = 'Only a backup that finished can be tested.';
+
+                continue;
+            }
+            if (in_array($backup->drill_state, ['queued', 'running'], true)) {
+                $reasons[$backup->id] = 'A test restore is already running. Wait for it to finish.';
+
+                continue;
+            }
+            $group = $backup->machine_id.'|'.$backup->service.'|'.($backup->trigger === 'pre-deploy' ? 'deploy' : 'backup');
+            $kept[$group] ??= self::counted($backup->machine, $backup->service, $backup->trigger === 'pre-deploy');
+            $offline[$backup->machine_id] ??= $this->queue->unavailable($backup->machine) ?? false;
+
+            $reasons[$backup->id] = self::notRestorable($backup, $kept[$group])
+                ?? ($offline[$backup->machine_id] !== false ? $offline[$backup->machine_id] : null);
+        }
+
+        return $reasons;
+    }
+
+    /**
      * The backups of a service the machine still has, newest first: the
      * last it keeps, or the last few deploys' snapshots. None from before
      * the oldest it had when told to keep more, which it removed already.
@@ -474,6 +522,32 @@ class BackupRunner
         return $job;
     }
 
+    /** @throws RuntimeException */
+    public function drill(Backup $backup, User $user): DaemonJob
+    {
+        if (($reason = $this->cannotDrill($backup)) !== null) {
+            throw new RuntimeException($reason);
+        }
+
+        $service = self::currentKey($backup);
+        $job = $this->queue->queue($backup->machine, $user, 'backup_drill', [
+            'type' => 'backup_drill',
+            'service' => $service,
+            'snapshot' => $backup->snapshot,
+        ], $service, self::TIMEOUT_SECS);
+
+        $backup->forceFill([
+            'drill_job_id' => $job->id,
+            'drill_state' => 'queued',
+            'drill_error' => null,
+            'drill_report' => null,
+            'drilled_at' => null,
+            'drilled_by' => $user->id,
+        ])->save();
+
+        return $job;
+    }
+
     public static function recordRestore(DaemonJob $job): void
     {
         $backup = Backup::query()->where('restore_job_id', $job->id)->first();
@@ -519,6 +593,43 @@ class BackupRunner
         }
         if ($state === 'failed') {
             Activity::system($backup->machine->workspace_id, 'backup.restore_failed', $backup->service_name, $backup->machine, ['error' => $backup->restore_error]);
+        }
+    }
+
+    public static function recordDrill(DaemonJob $job): void
+    {
+        $backup = Backup::query()->where('drill_job_id', $job->id)->first();
+        if ($backup === null) {
+            return;
+        }
+
+        $state = match ($job->state) {
+            'queued', 'running', 'succeeded' => $job->state,
+            default => 'failed',
+        };
+        $error = is_array($job->error) ? (string) ($job->error['message'] ?? '') : '';
+        if ($state === 'failed'
+            && str_contains($error, 'snapshot')
+            && (str_contains($error, 'no longer kept') || str_contains($error, 'not found'))) {
+            $error = "This backup is no longer kept on {$backup->machine->name}. Test restoring from the destination isn’t supported yet.";
+        }
+        $wasRunning = in_array($backup->drill_state, ['queued', 'running'], true);
+
+        $backup->forceFill([
+            'drill_state' => $state,
+            'drill_error' => $state === 'failed' ? mb_substr($error ?: 'The test restore failed.', 0, 1000) : null,
+            'drill_report' => $state === 'succeeded' && is_array($job->result) ? $job->result : null,
+            'drilled_at' => $state === 'succeeded' ? ($backup->drilled_at ?? now()) : $backup->drilled_at,
+        ])->save();
+
+        if (! $wasRunning) {
+            return;
+        }
+        if ($state === 'succeeded') {
+            Activity::system($backup->machine->workspace_id, 'backup.drill_succeeded', $backup->service_name, $backup->machine);
+        }
+        if ($state === 'failed') {
+            Activity::system($backup->machine->workspace_id, 'backup.drill_failed', $backup->service_name, $backup->machine, ['error' => $backup->drill_error]);
         }
     }
 

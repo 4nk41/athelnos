@@ -12,6 +12,7 @@ use App\Models\Workspace;
 use App\Support\Activity\ActivityLine;
 use App\Support\Backups\BackupRunner;
 use App\Support\Backups\S3Probe;
+use App\Support\Machines\Readme\ReadmeFacts;
 use App\Support\Monitors\HostResolver;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request as GatewayRequest;
@@ -994,4 +995,114 @@ test('the Backups page sums up coverage, the last day and what each destination 
         ->etc());
 
     expect($idle->fresh()->backup_destination_id)->toBeNull();
+});
+
+test('only people who manage machines can test a restore, and only in their workspace', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    $backup = finishedBackup($machine, 'snap');
+    $viewer = User::factory()->create();
+    $workspace->members()->attach($viewer, ['role' => 'viewer']);
+    $other = Workspace::factory()->create();
+
+    $this->actingAs($viewer)->postJson($base."/backups/{$backup->id}/drill", ['confirm' => 'athelnos-mc-mc-1'])->assertForbidden();
+    $this->actingAs($other->owner)->postJson($other->url()."/backups/{$backup->id}/drill", ['confirm' => 'athelnos-mc-mc-1'])->assertNotFound();
+    expect(commandsSent())->toBe([]);
+});
+
+test('a test restore needs the service name typed, then sends only the drill job', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    $backup = finishedBackup($machine, '1760000000-manual');
+
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/drill", [])
+        ->assertUnprocessable();
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/drill", ['confirm' => 'nope'])
+        ->assertUnprocessable()->assertJsonPath('errors.confirm.0', 'Type the service’s name to confirm.');
+    expect(commandsSent())->toBe([]);
+
+    $response = $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/drill", ['confirm' => 'athelnos-mc-mc-1'])
+        ->assertAccepted()->assertJsonPath('state', 'queued');
+
+    expect(commandsSent()[0]['command']['job'])->toBe(['type' => 'backup_drill', 'service' => 'docker:mc', 'snapshot' => '1760000000-manual'])
+        ->and($backup->fresh())->drill_state->toBe('queued')
+        ->drill_job_id->toBe($response->json('jobId'))
+        ->drilled_by->toBe($workspace->owner->id)
+        ->and(Activity::query()->where('action', 'backup.drill')->sole()->subject)->toBe('athelnos-mc-mc-1');
+});
+
+test('a test restore uses the service’s current key when its container was recreated', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    $backup = finishedBackup($machine, 'snap');
+    $backup->forceFill(['service' => 'docker:gone'])->save();
+
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/drill", ['confirm' => 'athelnos-mc-mc-1'])->assertAccepted();
+
+    expect(commandsSent()[0]['command']['job'])->toBe(['type' => 'backup_drill', 'service' => 'docker:mc', 'snapshot' => 'snap']);
+});
+
+test('a passed test restore is recorded, counted as verified, and is idempotent', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    $backup = finishedBackup($machine, 'snap');
+
+    expect(collect(app(ReadmeFacts::class)->build($machine->fresh())['risks'])->pluck('id')->all())
+        ->toContain("restore-{$machine->id}-never");
+
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/drill", ['confirm' => 'athelnos-mc-mc-1'])->assertAccepted();
+    $job = DaemonJob::query()->findOrFail($backup->fresh()->drill_job_id);
+
+    ingestJob($machine, $job, ['state' => 'running']);
+    ingestJob($machine, $job, ['state' => 'succeeded', 'result' => ['verified' => true, 'bytes' => 123]]);
+    $drilledAt = $backup->fresh()->drilled_at?->toIso8601String();
+
+    ingestJob($machine, $job, ['state' => 'succeeded', 'result' => ['verified' => true, 'bytes' => 123]]);
+
+    expect($backup->fresh())->drill_state->toBe('succeeded')
+        ->drill_report->toBe(['verified' => true, 'bytes' => 123])
+        ->drilled_at->not->toBeNull()
+        ->drill_error->toBeNull()
+        ->and($backup->fresh()->drilled_at?->toIso8601String())->toBe($drilledAt)
+        ->and(Activity::query()->where('action', 'backup.drill_succeeded')->count())->toBe(1)
+        ->and(collect(app(ReadmeFacts::class)->build($machine->fresh())['risks'])->pluck('id')->all())
+        ->not->toContain("restore-{$machine->id}-never");
+});
+
+test('a failed test restore says the snapshot may be gone, and records it', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    $backup = finishedBackup($machine, 'gone');
+
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/drill", ['confirm' => 'athelnos-mc-mc-1'])->assertAccepted();
+    ingestJob($machine, DaemonJob::query()->findOrFail($backup->fresh()->drill_job_id), [
+        'state' => 'failed', 'error' => ['phase' => 'verify', 'message' => 'snapshot gone is no longer kept on the machine'],
+    ]);
+
+    $activity = Activity::query()->where('action', 'backup.drill_failed')->sole();
+
+    expect($backup->fresh())->drill_state->toBe('failed')
+        ->drilled_at->toBeNull()
+        ->drill_report->toBeNull()
+        ->drill_error->toContain('no longer kept on game-box')
+        ->and($activity->subject)->toBe('athelnos-mc-mc-1')
+        ->and($activity->meta['error'])->toContain('no longer kept on game-box');
+});
+
+test('only a finished backup with a snapshot can be test restored', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    $failed = $machine->backups()->create(['service' => 'docker:mc', 'service_name' => 'athelnos-mc-mc-1', 'trigger' => 'manual', 'state' => 'failed']);
+    $noSnapshot = $machine->backups()->create(['service' => 'docker:mc', 'service_name' => 'athelnos-mc-mc-1', 'trigger' => 'manual', 'state' => 'succeeded']);
+
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$failed->id}/drill", ['confirm' => 'athelnos-mc-mc-1'])
+        ->assertStatus(409)->assertJsonPath('error', 'Only a backup that finished can be tested.');
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$noSnapshot->id}/drill", ['confirm' => 'athelnos-mc-mc-1'])
+        ->assertStatus(409)->assertJsonPath('error', 'Only a backup that finished can be tested.');
+    expect(commandsSent())->toBe([]);
+});
+
+test('a second test restore while one is running is refused', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    $backup = finishedBackup($machine, 'snap');
+
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/drill", ['confirm' => 'athelnos-mc-mc-1'])->assertAccepted();
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/drill", ['confirm' => 'athelnos-mc-mc-1'])
+        ->assertStatus(409)->assertJsonPath('error', 'A test restore is already running. Wait for it to finish.');
+
+    expect(commandsSent())->toHaveCount(1);
 });

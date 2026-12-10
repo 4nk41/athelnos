@@ -95,11 +95,13 @@ class BackupController extends Controller
                     ->limit(100)
                     ->get();
                 $cannot = $runner->cannotRestoreAll($backups);
+                $noDrill = $runner->cannotDrillAll($backups);
 
                 return $backups->map(fn (Backup $backup) => [
                     ...$backup->toPageProps(),
                     'serviceLabel' => $labels[$backup->machine_id.'|'.$backup->service] ?? $backup->service_name,
                     'cannotRestore' => $cannot[$backup->id] ?? null,
+                    'cannotDrill' => $noDrill[$backup->id] ?? null,
                 ]);
             },
         ]);
@@ -251,6 +253,27 @@ class BackupController extends Controller
             'from' => $backup->created_at?->format('j M Y, H:i'),
             'undo' => $backup->trigger === 'pre-restore',
         ]);
+
+        return response()->json(['jobId' => $job->id, 'state' => 'queued'], 202);
+    }
+
+    #[Audited]
+    public function drill(Request $request, Workspace $workspace, Backup $backup, BackupRunner $runner): JsonResponse
+    {
+        abort_unless($backup->machine->workspace_id === $workspace->id, 404);
+        Gate::authorize('manageMachines', $workspace);
+
+        $confirm = (string) $request->validate(['confirm' => ['required', 'string', 'max:255']])['confirm'];
+        if ($confirm !== $backup->service_name) {
+            return response()->json(['errors' => ['confirm' => ['Type the service’s name to confirm.']]], 422);
+        }
+
+        try {
+            $job = $runner->drill($backup, $request->user());
+        } catch (RuntimeException $e) {
+            return response()->json(['error' => $e->getMessage()], 409);
+        }
+        Activity::record($workspace, 'backup.drill', $backup->service_name, $backup->machine);
 
         return response()->json(['jobId' => $job->id, 'state' => 'queued'], 202);
     }
