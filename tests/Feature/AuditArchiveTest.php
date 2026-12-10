@@ -56,7 +56,9 @@ test('it uploads old activity once and advances the cursor', function () {
         ->and($archive->through_id)->toBe($second->id)
         ->and($archive->entries)->toBe(2)
         ->and($archive->disk)->toBe('archive')
-        ->and($archive->bytes)->toBe(strlen(Storage::disk('archive')->get($files[0])));
+        ->and($archive->bytes)->toBe(strlen(Storage::disk('archive')->get($files[0])))
+        ->and($archive->sha256)->toBe(hash('sha256', (string) Storage::disk('archive')->get($files[0])))
+        ->and($archive->format)->toBe('jsonl-v1');
 
     $this->artisan('audit:archive')->assertExitCode(0);
     expect(Storage::disk('archive')->allFiles())->toHaveCount(2)

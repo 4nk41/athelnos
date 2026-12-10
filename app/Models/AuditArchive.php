@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $through_id
  * @property string $disk
  * @property string $path
+ * @property string|null $sha256
+ * @property string $format
  * @property int $entries
  * @property int $bytes
  * @property CarbonImmutable $created_at

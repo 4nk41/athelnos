@@ -117,6 +117,8 @@ class ArchiveActivity extends Command
             'through_id' => $through,
             'disk' => $disk,
             'path' => $path,
+            'sha256' => hash('sha256', $payload),
+            'format' => 'jsonl-v1',
             'entries' => $entries->count(),
             'bytes' => strlen($payload),
         ]);

@@ -96,6 +96,17 @@ to the configured `ATHELNOS_AUDIT_ARCHIVE_DISK` as private, gzipped JSONL. The
 disk is configured. Tests use `Storage::fake`, never a real bucket.
 `league/flysystem-aws-s3-v3` supplies the S3 driver; keep the bucket private.
 
+## Delegated worker isolation
+
+`unshare -n` is unavailable in this zero-capability container, so delegated
+workers use directory/worktree isolation. Create a `git worktree` under
+`/opt/data/profiles/coder/usb/worktrees/panel-<job>`, set its per-worktree
+`remote.origin.pushurl` to `no-push://disabled`, and confirm it with
+`git remote get-url --push origin`. Worktrees contain no `.env`, credentials or
+`vendor/` and `node_modules/`; run tests in the main tree after the parent
+applies the diff. One `opencode run` per worktree, never two in one directory.
+The parent inspects the diff and reruns every check.
+
 ## Conventions
 
 - **Copy is plain and short.** Apps, sites, databases; no hype. No em dashes
