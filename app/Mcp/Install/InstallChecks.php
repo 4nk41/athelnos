@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\IpUtils;
 use Throwable;
 
 /**
- * The install MCP's checks, run from serveros.com: what a server reported
+ * The install MCP's checks, run from this service: what a server reported
  * about itself (install.sh --check), its DNS, whether the internet can
  * reach its ports, and whether the finished panel answers.
  *
@@ -222,7 +222,7 @@ class InstallChecks
     }
 
     /**
-     * Whether the internet can reach the server's ports, from serveros.com.
+     * Whether the internet can reach the server's ports, from this service.
      * Before the install nothing listens on them, so "closed" (refused) is
      * good news: the firewall lets it through. "blocked" means no answer.
      *

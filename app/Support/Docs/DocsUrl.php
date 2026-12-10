@@ -6,17 +6,26 @@ use Illuminate\Support\Facades\Route;
 
 final class DocsUrl
 {
-    public const string PUBLIC = 'https://docs.serveros.com';
-
     public static function home(): string
     {
-        return Route::has('docs.index') ? rtrim(route('docs.index'), '/') : self::PUBLIC;
+        return Route::has('docs.index') ? rtrim(route('docs.index'), '/') : self::base();
     }
 
     public static function page(string $section, string $page): string
     {
         return Route::has('docs.show')
             ? route('docs.show', [$section, $page])
-            : self::PUBLIC.'/'.rawurlencode($section).'/'.rawurlencode($page);
+            : self::base().'/'.rawurlencode($section).'/'.rawurlencode($page);
+    }
+
+    private static function base(): string
+    {
+        $configured = config('athelnos.docs_url');
+
+        if (is_string($configured) && $configured !== '') {
+            return rtrim($configured, '/');
+        }
+
+        return rtrim(url('/docs'), '/');
     }
 }

@@ -13,20 +13,20 @@ use Throwable;
 
 final class InstallPing
 {
-    public const string DEFAULT_URL = 'https://serveros.com/api/installs/ping';
-
     public const array FIELDS = ['install_id', 'version', 'edition', 'licensed', 'workspaces', 'users', 'machines', 'active_machines'];
 
     public const array PACKAGE_FIELDS = ['licensed'];
 
     public static function enabled(): bool
     {
-        return Edition::selfHosted() && (bool) config('athelnos.telemetry.enabled', true);
+        return Edition::selfHosted()
+            && (bool) config('athelnos.telemetry.enabled', false)
+            && self::url() !== '';
     }
 
     public static function url(): string
     {
-        return (string) (config('athelnos.telemetry.url') ?: self::DEFAULT_URL);
+        return (string) config('athelnos.telemetry.url', '');
     }
 
     public static function installId(): string
@@ -76,6 +76,10 @@ final class InstallPing
 
     public static function send(): ?string
     {
+        if (! self::enabled()) {
+            return 'The install ping is off.';
+        }
+
         try {
             $response = Http::timeout(5)
                 ->connectTimeout(3)

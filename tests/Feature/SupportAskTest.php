@@ -10,6 +10,9 @@ use Inertia\Testing\AssertableInertia as Assert;
 beforeEach(function () {
     config()->set('athelnos.coming_soon', false);
     config()->set('athelnos.edition', 'self-hosted');
+    config()->set('athelnos.support_ask.enabled', true);
+    config()->set('athelnos.support_ask.donate_url', 'https://donate.example.test');
+    config()->set('athelnos.support_ask.license_url', 'https://license.example.test');
     app()->forgetInstance(Entitlements::class);
 });
 
@@ -27,8 +30,8 @@ test('a self-hosted workspace’s admins are asked to donate or get a license af
 
     $this->actingAs($workspace->owner)->get($workspace->url().'/')
         ->assertInertia(fn (Assert $page) => $page->where('supportAsk', [
-            'donateUrl' => 'https://serveros.com/donate',
-            'licenseUrl' => 'https://serveros.com/pricing',
+            'donateUrl' => 'https://donate.example.test',
+            'licenseUrl' => 'https://license.example.test',
         ]));
 
     expect(SupportAsk::for($workspace, $workspace->owner, 0))->toBeNull()

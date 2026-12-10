@@ -10,7 +10,7 @@ use RuntimeException;
 
 /**
  * Somewhere agents can run that isn't one of the workspace's own machines:
- * a package's machines, run for the workspace (serveros.com's agent
+ * a package's machines, run for the workspace (the hosted service's agent
  * machines). The panel offers it on the Agents page and asks it before
  * agents start; everything else about a task works as on any machine.
  */

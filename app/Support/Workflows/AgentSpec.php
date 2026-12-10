@@ -480,7 +480,7 @@ final class AgentSpec
             "<details><summary>Run details</summary>\n\n<table>".implode('', array_map(fn (array $r) => "<tr><td><b>{$r[0]}</b></td><td>{$r[1]}</td></tr>", $rows))."</table>\n\n"
                 .($ask !== '' ? "<b>What it was asked</b>\n\n~~~text\n".str_replace('~~~', '~ ~ ~', $ask)."\n~~~\n" : '')."\n</details>",
             '',
-            '<sub>Made on your own machine by <a href="https://serveros.com">AthelnOS</a>. Nothing is merged without you. · <a href="'.$esc($url).'">Open the run</a></sub>',
+            '<sub>Made on your own machine by AthelnOS. Nothing is merged without you. · <a href="'.$esc($url).'">Open the run</a></sub>',
         ]);
     }
 
@@ -844,7 +844,7 @@ const body = [
   "<details><summary>Run details</summary>\n\n<table>" + rows.map(([k, v]) => `<tr><td><b>${k}</b></td><td>${v}</td></tr>`).join("") + "</table>\n\n"
     + (ask ? "<b>What it was asked</b>\n\n~~~text\n" + ask.replace(/~~~/g, "~ ~ ~") + "\n~~~\n" : "") + "\n</details>",
   "",
-  `<sub>Made on your own machine by <a href="https://serveros.com">AthelnOS</a>. Nothing is merged without you.` + (url ? ` · <a href="${esc(url)}">Open the run</a>` : "") + "</sub>",
+  `<sub>Made on your own machine by AthelnOS. Nothing is merged without you.` + (url ? ` · <a href="${esc(url)}">Open the run</a>` : "") + "</sub>",
 ].join("\n");
 fetch((process.env.ATHELNOS_GITHUB_API || "https://api.github.com") + "/repos/" + repo + "/pulls", {
   method: "POST",

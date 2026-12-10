@@ -60,6 +60,17 @@ Verified on upstream `304608f` (2026-12-09):
 Not available here: PostgreSQL (CI migrates on it) and Docker. SQLite migrations
 pass; record PostgreSQL as unrun, never as passed.
 
+## Privacy defaults
+
+This fork is default-deny for upstream callbacks. `ATHELNOS_TELEMETRY` and
+`ATHELNOS_SUPPORT_ASK` default to false, `ATHELNOS_TELEMETRY_URL` and both
+release feed URLs default to empty, and `install:ping` has no schedule. The
+release commands are only scheduled when an operator sets
+`DAEMON_RELEASE_FEED_URL` or `ATHELNOS_UPDATE_FEED_URL`. Do not add an upstream
+domain as a fallback, and do not test egress by calling a real endpoint; use a
+local fake. `ATHELNOS_SUPPORT_EMAIL` is the only reply-to address for
+vulnerability mail.
+
 ## Conventions
 
 - **Copy is plain and short.** Apps, sites, databases; no hype. No em dashes

@@ -3,6 +3,10 @@
 return [
     'status_page' => env('ATHELNOS_STATUS_PAGE'),
 
+    'support_email' => env('ATHELNOS_SUPPORT_EMAIL'),
+
+    'docs_url' => env('ATHELNOS_DOCS_URL'),
+
     'egress_ip' => env('ATHELNOS_EGRESS_IP'),
 
     // The panel and the daemon are both public under the AGPL-3.0.
@@ -46,20 +50,21 @@ return [
 
     'updates' => [
         'version_file' => base_path('VERSION'),
-        'feed_url' => env('ATHELNOS_UPDATE_FEED_URL', 'https://api.github.com/repos/serveroshq/panel/releases/latest'),
+        // Empty: self-hosted installs do not call an upstream release feed.
+        'feed_url' => env('ATHELNOS_UPDATE_FEED_URL'),
     ],
 
     // The card on a self-hosted install's home page asking its admins to
-    // donate or get a Business license. ATHELNOS_SUPPORT_ASK=false hides it.
+    // donate or get a Business license. Off unless the operator opts in.
     'support_ask' => [
-        'enabled' => (bool) env('ATHELNOS_SUPPORT_ASK', true),
-        'donate_url' => env('ATHELNOS_DONATE_URL', 'https://serveros.com/donate'),
-        'license_url' => env('ATHELNOS_LICENSE_URL', 'https://serveros.com/pricing'),
+        'enabled' => (bool) env('ATHELNOS_SUPPORT_ASK', false),
+        'donate_url' => env('ATHELNOS_DONATE_URL'),
+        'license_url' => env('ATHELNOS_LICENSE_URL'),
     ],
 
     'telemetry' => [
-        'enabled' => (bool) env('ATHELNOS_TELEMETRY', true),
-        'url' => env('ATHELNOS_TELEMETRY_URL', 'https://serveros.com/api/installs/ping'),
+        'enabled' => (bool) env('ATHELNOS_TELEMETRY', false),
+        'url' => env('ATHELNOS_TELEMETRY_URL'),
     ],
 
     'self_hosted' => [

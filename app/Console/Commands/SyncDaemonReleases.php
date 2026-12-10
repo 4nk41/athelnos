@@ -13,7 +13,7 @@ class SyncDaemonReleases extends Command
 {
     protected $signature = 'daemon:sync-releases';
 
-    protected $description = 'Copy the daemon releases serveros.com offers, so a self-hosted panel\'s machines update too';
+    protected $description = 'Copy daemon releases from the feed this panel is configured to trust';
 
     public function handle(DaemonUpdates $updates): int
     {

@@ -3,7 +3,7 @@
 use App\Support\Docs\DocsUrl;
 use Illuminate\Routing\RouteCollection;
 
-test('docs links go to the docs site when the install has one, and to serveros.com’s docs when it doesn’t', function () {
+test('docs links use the local docs route, the configured docs base, or a local path', function () {
     $router = app('router');
     $routes = $router->getRoutes();
 
@@ -13,7 +13,11 @@ test('docs links go to the docs site when the install has one, and to serveros.c
 
     $router->setRoutes(new RouteCollection);
     try {
-        expect(DocsUrl::page('guides', 'api'))->toBe('https://docs.serveros.com/guides/api');
+        config(['athelnos.docs_url' => null]);
+        expect(DocsUrl::page('guides', 'api'))->toBe(url('/docs/guides/api'));
+
+        config(['athelnos.docs_url' => 'https://docs.example.test/']);
+        expect(DocsUrl::page('guides', 'api'))->toBe('https://docs.example.test/guides/api');
     } finally {
         $router->setRoutes($routes);
     }

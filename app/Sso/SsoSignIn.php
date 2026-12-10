@@ -34,7 +34,7 @@ final class SsoSignIn
             throw new SsoException('That sign-in expired. Start again.', 'The account’s email changed while linking.');
         }
         if ($user->suspended_at !== null) {
-            throw new SsoException('This account has been suspended. If you think that’s a mistake, email support@serveros.com.');
+            throw new SsoException('This account has been suspended. Contact your workspace administrator.');
         }
 
         DB::transaction(function () use ($connection, $profile, $user): void {
@@ -93,7 +93,7 @@ final class SsoSignIn
     private function admit(WorkspaceSsoConnection $connection, User $user, SsoProfile $profile): User
     {
         if ($user->suspended_at !== null) {
-            throw new SsoException('This account has been suspended. If you think that’s a mistake, email support@serveros.com.');
+            throw new SsoException('This account has been suspended. Contact your workspace administrator.');
         }
 
         $this->membership($connection, $user, $profile);

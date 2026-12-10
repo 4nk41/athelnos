@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-const PANEL_RELEASES = 'https://api.github.com/repos/serveroshq/panel/releases/latest';
+const PANEL_RELEASES = 'https://panel.example.test/api/releases/panel/latest';
 
 beforeEach(function () {
     $this->versionFile = tempnam(sys_get_temp_dir(), 'athelnos-version');
@@ -31,7 +31,8 @@ beforeEach(function () {
     config()->set('athelnos.install.docker', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
-    config()->set('daemon.release_feed_url', 'https://serveros.com/api/daemon/releases/latest');
+    config()->set('athelnos.updates.feed_url', PANEL_RELEASES);
+    config()->set('daemon.release_feed_url', 'https://panel.example.test/api/releases/daemon/latest');
     panelReleases('v1.4.0');
 });
 
@@ -52,10 +53,10 @@ function panelReleases(string $tag, bool $reachable = true): void
     Http::swap(new Factory);
     Http::fake([
         PANEL_RELEASES => $reachable
-            ? Http::response(['tag_name' => $tag, 'html_url' => "https://github.com/serveroshq/panel/releases/tag/{$tag}", 'published_at' => '2026-11-13T09:00:00Z', 'draft' => false, 'prerelease' => false])
+            ? Http::response(['tag_name' => $tag, 'html_url' => "https://panel.example.test/releases/tag/{$tag}", 'published_at' => '2026-11-13T09:00:00Z', 'draft' => false, 'prerelease' => false])
             : fn () => throw new ConnectionException('unreachable'),
         '127.0.0.1:8090/*' => Http::response(['ok' => true]),
-        'serveros.com/api/daemon/*' => Http::response(['message' => 'Not found'], 404),
+        'panel.example.test/api/releases/daemon/*' => Http::response(['message' => 'Not found'], 404),
     ]);
 }
 
@@ -135,7 +136,7 @@ test('checking finds a newer release on GitHub, and an unreachable GitHub keeps 
     $this->actingAs($workspace->owner)->post(panelSettingsUrl($workspace, 'panel-update/check'))->assertRedirect();
     $this->actingAs($workspace->owner)->get(panelSettingsUrl($workspace, 'general'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('panelUpdate.latest', ['version' => '1.4.0', 'url' => 'https://github.com/serveroshq/panel/releases/tag/v1.4.0', 'publishedAt' => '2026-11-13T09:00:00Z'])
+            ->where('panelUpdate.latest', ['version' => '1.4.0', 'url' => 'https://panel.example.test/releases/tag/v1.4.0', 'publishedAt' => '2026-11-13T09:00:00Z'])
             ->where('panelUpdate.available', true)
             ->where('panelUpdate.reached', true));
 

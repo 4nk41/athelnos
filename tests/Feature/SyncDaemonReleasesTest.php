@@ -6,13 +6,18 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
-const RELEASE_FEED = 'https://serveros.com/api/daemon/releases/latest';
+const RELEASE_FEED = 'https://panel.example.test/api/releases/daemon/latest';
+
+beforeEach(function () {
+    config()->set('daemon.release_feed_url', RELEASE_FEED);
+    config()->set('daemon.releases_url', 'https://panel.example.test/releases');
+});
 
 function feedRelease(string $version, string $channel = 'stable'): array
 {
     return [
         'version' => $version,
-        'url' => "https://releases.serveros.com/{$version}/athelnosd-{$version}-linux-amd64",
+        'url' => "https://panel.example.test/releases/{$version}/athelnosd-{$version}-linux-amd64",
         'sha256' => hash('sha256', $version),
         'signature' => base64_encode(str_repeat('s', 64)),
         'channel' => $channel,
@@ -21,7 +26,7 @@ function feedRelease(string $version, string $channel = 'stable'): array
     ];
 }
 
-test('a self-hosted panel copies serveros.com’s daemon releases, so its machines update', function () {
+test('a self-hosted panel copies the release feed its operator configures', function () {
     Http::fake(function ($request) {
         parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
 
@@ -38,7 +43,7 @@ test('a self-hosted panel copies serveros.com’s daemon releases, so its machin
     expect(DaemonRelease::query()->count())->toBe(2)
         ->and(DaemonRelease::latest('stable', 'amd64')?->toCandidate())->toMatchArray([
             'version' => 'v0.1.1-pre.36',
-            'url' => 'https://releases.serveros.com/v0.1.1-pre.36/athelnosd-v0.1.1-pre.36-linux-amd64',
+            'url' => 'https://panel.example.test/releases/v0.1.1-pre.36/athelnosd-v0.1.1-pre.36-linux-amd64',
             'sha256' => hash('sha256', 'v0.1.1-pre.36'),
             'channel' => 'stable',
         ])

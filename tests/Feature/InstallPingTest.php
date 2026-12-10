@@ -33,27 +33,13 @@ function installPingShown(): array
     return [$output, json_decode($json, true, flags: JSON_THROW_ON_ERROR)];
 }
 
-test('serveros.com never schedules the install ping', function () {
+test('the install ping is never scheduled', function () {
     expect(collect(app(Schedule::class)->events())
         ->contains(fn (Event $event) => str_contains((string) $event->command, 'install:ping')))->toBeFalse();
 
     expect(installPingEvent())->toBeNull();
-});
 
-test('a self-hosted install sends it once a day at its own minute, unless telemetry is off', function () {
-    config(['athelnos.edition' => 'self-hosted']);
-
-    $event = installPingEvent();
-    [$hour, $minute] = array_map('intval', explode(':', InstallPing::dailyAt()));
-
-    expect($event)->not->toBeNull()
-        ->and($event->expression)->toBe("{$minute} {$hour} * * *")
-        ->and($event->withoutOverlapping)->toBeTrue();
-});
-
-test('ATHELNOS_TELEMETRY=false keeps it off the schedule', function () {
-    config(['athelnos.edition' => 'self-hosted', 'athelnos.telemetry.enabled' => false]);
-
+    config(['athelnos.edition' => 'self-hosted', 'athelnos.telemetry.enabled' => true, 'athelnos.telemetry.url' => 'https://telemetry.example.test/ping']);
     expect(installPingEvent())->toBeNull();
 });
 
@@ -116,34 +102,34 @@ test('it sends only the allowed fields, as plain counts', function () {
 });
 
 test('--show prints exactly what would be sent, and sends nothing', function () {
-    config(['athelnos.edition' => 'self-hosted']);
+    config(['athelnos.edition' => 'self-hosted', 'athelnos.telemetry.enabled' => true, 'athelnos.telemetry.url' => 'https://telemetry.example.test/ping']);
     Http::fake();
     Workspace::factory()->create();
 
     [$output, $shown] = installPingShown();
 
     expect($shown)->toBe(InstallPing::payload())
-        ->and($output)->toContain('https://serveros.com/api/installs/ping')
-        ->toContain('Sent once a day at '.InstallPing::dailyAt());
+        ->and($output)->toContain('https://telemetry.example.test/ping')
+        ->toContain('No schedule is registered');
 
     Http::assertNothingSent();
 });
 
-test('install:ping sends the payload as JSON to serveros.com', function () {
-    config(['athelnos.edition' => 'self-hosted']);
-    Http::fake(['serveros.com/*' => Http::response(null, 204)]);
+test('install:ping sends the payload as JSON only when explicitly configured', function () {
+    config(['athelnos.edition' => 'self-hosted', 'athelnos.telemetry.enabled' => true, 'athelnos.telemetry.url' => 'https://telemetry.example.test/ping']);
+    Http::fake(['telemetry.example.test/*' => Http::response(null, 204)]);
 
     $this->artisan('install:ping')->expectsOutput('Sent.')->assertSuccessful();
 
     Http::assertSentCount(1);
     Http::assertSent(fn (Request $request) => $request->method() === 'POST'
-        && $request->url() === InstallPing::DEFAULT_URL
+        && $request->url() === 'https://telemetry.example.test/ping'
         && $request->data() === InstallPing::payload()
         && $request->header('User-Agent') === ['AthelnOS install ping']);
 });
 
 test('the address can be changed', function () {
-    config(['athelnos.edition' => 'self-hosted', 'athelnos.telemetry.url' => 'https://telemetry.example.test/ping']);
+    config(['athelnos.edition' => 'self-hosted', 'athelnos.telemetry.enabled' => true, 'athelnos.telemetry.url' => 'https://telemetry.example.test/ping']);
     Http::fake();
 
     $this->artisan('install:ping')->assertSuccessful();
@@ -151,19 +137,19 @@ test('the address can be changed', function () {
     Http::assertSent(fn (Request $request) => $request->url() === 'https://telemetry.example.test/ping');
 });
 
-test('serveros.com, or an install with telemetry off, sends nothing even when asked', function () {
+test('an install without an explicit endpoint sends nothing even when asked', function () {
     Http::fake();
 
     $this->artisan('install:ping')->expectsOutputToContain('Only self-hosted installs')->assertSuccessful();
 
     config(['athelnos.edition' => 'self-hosted', 'athelnos.telemetry.enabled' => false]);
-    $this->artisan('install:ping')->expectsOutputToContain('ATHELNOS_TELEMETRY=false')->assertSuccessful();
+    $this->artisan('install:ping')->expectsOutputToContain('to opt in')->assertSuccessful();
 
     Http::assertNothingSent();
 });
 
 test('a ping that fails is logged and never fails anything', function (Closure $answer, string $error) {
-    config(['athelnos.edition' => 'self-hosted']);
+    config(['athelnos.edition' => 'self-hosted', 'athelnos.telemetry.enabled' => true, 'athelnos.telemetry.url' => 'https://telemetry.example.test/ping']);
     Log::spy();
     Http::fake($answer);
 

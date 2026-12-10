@@ -78,9 +78,10 @@ return [
     'deploy_secrets_since' => env('DAEMON_DEPLOY_SECRETS_SINCE'),
     'install_url' => env('DAEMON_INSTALL_URL', rtrim((string) env('APP_URL', ''), '/').'/install.sh'),
     'install_script' => null,
-    'releases_url' => env('DAEMON_RELEASES_URL', 'https://releases.serveros.com'),
+    'releases_url' => env('DAEMON_RELEASES_URL', rtrim((string) env('APP_URL', ''), '/').'/releases/daemon'),
+    // Empty: this panel does not copy releases from an upstream feed.
+    'release_feed_url' => env('DAEMON_RELEASE_FEED_URL'),
     'release_pubkey' => env('DAEMON_RELEASE_PUBKEY'),
-    'release_feed_url' => env('DAEMON_RELEASE_FEED_URL', 'https://serveros.com/api/daemon/releases/latest'),
     'releases_path' => env('DAEMON_RELEASES_PATH', public_path('releases/daemon')),
     'deploy_token' => env('ATHELNOS_DEPLOY_TOKEN'),
     'local_node_port' => env('DAEMON_LOCAL_NODE_PORT'),

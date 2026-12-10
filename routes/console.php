@@ -2,7 +2,6 @@
 
 use App\Models\ChatPost;
 use App\Support\Edition;
-use App\Support\InstallPing;
 use App\Support\SchedulerHeartbeat;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -49,11 +48,11 @@ Schedule::command('apps:autoscale')->everyMinute()->withoutOverlapping(5)->onOne
 Schedule::command('ssh-access:end')->everyMinute()->withoutOverlapping(5);
 
 if (Edition::selfHosted()) {
-    Schedule::command('daemon:sync-releases')->hourlyAt(29)->withoutOverlapping();
-    Schedule::command('panel:check-updates')->hourlyAt(41)->withoutOverlapping();
+    if (config('daemon.release_feed_url')) {
+        Schedule::command('daemon:sync-releases')->hourlyAt(29)->withoutOverlapping();
+    }
+    if (config('athelnos.updates.feed_url')) {
+        Schedule::command('panel:check-updates')->hourlyAt(41)->withoutOverlapping();
+    }
     Schedule::command('panel:check-health')->hourlyAt(47)->withoutOverlapping();
-}
-
-if (InstallPing::enabled()) {
-    Schedule::command('install:ping')->dailyAt(InstallPing::dailyAt())->withoutOverlapping(30);
 }

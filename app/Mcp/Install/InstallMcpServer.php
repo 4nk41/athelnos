@@ -6,7 +6,7 @@ use App\Mcp\McpServer;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
- * serveros.com/mcp: installs AthelnOS on someone's own server (or their
+ * AthelnOS install MCP: installs AthelnOS on someone's own server (or their
  * computer, to try it) through their AI app, with no account. It never runs
  * anything itself: it asks the questions, writes the exact commands for the
  * AI app to run, and checks the results from the internet.
@@ -96,7 +96,7 @@ final class InstallMcpServer
             [
                 'name' => 'check_dns',
                 'title' => 'Check DNS',
-                'description' => 'Looks up the panel’s domain and a subdomain of it from serveros.com: whether they point at the server, whether Cloudflare’s proxy is in the way, and exactly which records to add.',
+                'description' => 'Looks up the panel’s domain and a subdomain of it from this service: whether they point at the server, whether Cloudflare’s proxy is in the way, and exactly which records to add.',
                 'inputSchema' => [
                     'type' => 'object',
                     'properties' => [
@@ -111,7 +111,7 @@ final class InstallMcpServer
             [
                 'name' => 'check_ports',
                 'title' => 'Check the firewall',
-                'description' => 'Tries the server’s ports 80, 443 and 8443 from serveros.com, to see whether the internet can reach them. Before the install, "gets through the firewall" is what you want; "no answer" means a firewall blocks it.',
+                'description' => 'Tries the server’s ports 80, 443 and 8443 from this service, to see whether the internet can reach them. Before the install, "gets through the firewall" is what you want; "no answer" means a firewall blocks it.',
                 'inputSchema' => [
                     'type' => 'object',
                     'properties' => [
@@ -125,7 +125,7 @@ final class InstallMcpServer
             [
                 'name' => 'check_panel',
                 'title' => 'Check the panel',
-                'description' => 'After the install: opens the panel over HTTPS from serveros.com and tries the gateway machines connect to, and says what’s wrong if either doesn’t answer.',
+                'description' => 'After the install: opens the panel over HTTPS from this service and tries the gateway machines connect to, and says what’s wrong if either doesn’t answer.',
                 'inputSchema' => [
                     'type' => 'object',
                     'properties' => [
