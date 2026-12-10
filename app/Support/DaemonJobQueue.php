@@ -39,6 +39,10 @@ class DaemonJobQueue
 
     private const array READS = ['database_query', 'service_logs', 'service_inspect', 'discover', 'file_list', 'file_read', 'package_updates', 'disk_usage', 'docker_resources', 'image_packages', 'repo_inspect'];
 
+    private const array BACKUP_GROUP = ['backup_to', 'backup_drill', 'restore'];
+
+    private const array SERVICE_GROUP = ['service_action', 'service_remove'];
+
     /** @var list<callable(): void>|null jobs recorded in afterCommit(), sent once it commits */
     private static ?array $deferred = null;
 
@@ -217,22 +221,67 @@ class DaemonJobQueue
             'job' => $job,
         ];
 
-        $record = DaemonJob::query()->create([
-            'id' => (string) Str::uuid(),
-            'machine_id' => $machine->id,
-            'user_id' => $user->id,
-            'impersonation_session_id' => $session,
-            'kind' => $kind,
-            'command' => $command,
-            'service' => $service,
-            'state' => 'queued',
-            'phase' => $hold ? 'waiting' : null,
-            'log' => $hold ? ['Waiting for the deploy before it to finish.'] : [],
-            'mcp_call_id' => self::callId(),
-            'then' => $then,
-            'trigger' => $trigger,
-            'held' => $hold,
-        ]);
+        $group = $hold ? null : self::guardGroup($kind);
+
+        $record = DB::transaction(function () use ($machine, $user, $session, $kind, $command, $service, $hold, $then, $trigger, $job, $group): DaemonJob {
+            if ($group !== null) {
+                Machine::query()->whereKey($machine->id)->lockForUpdate()->first();
+                $active = DaemonJob::query()
+                    ->where('machine_id', $machine->id)
+                    ->where('service', $service)
+                    ->whereIn('kind', $group['kinds'])
+                    ->whereIn('state', ['queued', 'running'])
+                    ->latest('created_at')
+                    ->first();
+                if ($active !== null) {
+                    $sent = (array) ($active->command['job'] ?? []);
+                    $same = match ($kind) {
+                        'service_action' => ($sent['action'] ?? null) === ($job['action'] ?? null),
+                        'service_remove' => (bool) ($sent['delete_data'] ?? false) === (bool) ($job['delete_data'] ?? false)
+                            && (bool) ($sent['delete_adopted_volumes'] ?? false) === (bool) ($job['delete_adopted_volumes'] ?? false),
+                        'restore', 'backup_drill' => ($sent['snapshot'] ?? null) === ($job['snapshot'] ?? null),
+                        default => true,
+                    };
+                    if ($active->kind === $kind && $same) {
+                        AuditContext::nothingChanged();
+
+                        return $active;
+                    }
+
+                    // Stop and start are a state change someone asked for, not
+                    // a duplicate click: the newer one goes on to the machine.
+                    $toggle = $kind === 'service_action'
+                        && in_array($sent['action'] ?? null, ['start', 'stop'], true)
+                        && in_array($job['action'] ?? null, ['start', 'stop'], true);
+                    if (! $toggle) {
+                        throw new RuntimeException($group['message']);
+                    }
+                }
+            }
+
+            return DaemonJob::query()->create([
+                'id' => (string) Str::uuid(),
+                'machine_id' => $machine->id,
+                'user_id' => $user->id,
+                'impersonation_session_id' => $session,
+                'kind' => $kind,
+                'command' => $command,
+                'service' => $service,
+                'state' => 'queued',
+                'phase' => $hold ? 'waiting' : null,
+                'log' => $hold ? ['Waiting for the deploy before it to finish.'] : [],
+                'mcp_call_id' => self::callId(),
+                'then' => $then,
+                'trigger' => $trigger,
+                'held' => $hold,
+            ]);
+        });
+
+        // An idempotent return is the job already on its way: no second row,
+        // send or activity entry for the same request.
+        if (! $record->wasRecentlyCreated) {
+            return $record;
+        }
 
         if (! $hold) {
             $this->send($machine, $record, $command, $secretEnv);
@@ -243,6 +292,22 @@ class DaemonJobQueue
         }
 
         return $record;
+    }
+
+    /** @return array{kinds: list<string>, message: string}|null */
+    private static function guardGroup(string $kind): ?array
+    {
+        return match ($kind) {
+            'backup_to', 'backup_drill', 'restore' => [
+                'kinds' => self::BACKUP_GROUP,
+                'message' => 'A backup or restore is already running for this service. Wait for it to finish.',
+            ],
+            'service_action', 'service_remove' => [
+                'kinds' => self::SERVICE_GROUP,
+                'message' => 'Another service action is already running for this service. Wait for it to finish.',
+            ],
+            default => null,
+        };
     }
 
     public function followUp(DaemonJob $job): ?DaemonJob

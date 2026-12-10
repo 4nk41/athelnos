@@ -209,21 +209,23 @@ class BackupRunner
             throw new RuntimeException($reason);
         }
 
+        $busy = DaemonJob::query()
+            ->where('machine_id', $machine->id)
+            ->whereIn('kind', ['backup_to', 'backup_drill', 'restore'])
+            ->whereIn('state', ['queued', 'running'])
+            ->exists();
+        if ($busy) {
+            throw new RuntimeException("A backup or restore is already running on {$machine->name}. Wait for it to finish.");
+        }
+
         /** @var BackupDestination $destination */
         $destination = $machine->backupDestination;
         $prefix = trim(($destination->settings['prefix'] ?? '').'/'.$machine->workspace->slug.'/'.MachineName::clean($machine->name), '/');
         $started = 0;
+        /** @var list<RuntimeException> $errors */
+        $errors = [];
 
         foreach ($machine->backupableServices() as $service) {
-            $backup = $machine->backups()->create([
-                'backup_destination_id' => $destination->id,
-                'service' => $service['key'],
-                'service_name' => $service['name'] ?? $service['key'],
-                'trigger' => $trigger,
-                'keep' => self::keepFor($machine)['keep'] ?? null,
-                'state' => 'queued',
-            ]);
-
             try {
                 $job = $this->queue->queue($machine, $user, 'backup_to', [
                     'type' => 'backup_to',
@@ -233,12 +235,40 @@ class BackupRunner
                     ...self::keepFor($machine),
                     'destination' => $destination->forDaemon(),
                 ], $service['key'], self::TIMEOUT_SECS);
-                $backup->forceFill(['daemon_job_id' => $job->id])->save();
-                $started++;
             } catch (RuntimeException $e) {
+                $errors[] = $e;
+                $backup = $machine->backups()->create([
+                    'backup_destination_id' => $destination->id,
+                    'service' => $service['key'],
+                    'service_name' => $service['name'] ?? $service['key'],
+                    'trigger' => $trigger,
+                    'keep' => self::keepFor($machine)['keep'] ?? null,
+                    'state' => 'queued',
+                ]);
                 $backup->forceFill(['state' => 'failed', 'error' => $e->getMessage(), 'finished_at' => now()])->save();
                 app(JobAlerts::class)->backupFinished($backup);
+
+                continue;
             }
+
+            // A guarded queue can hand back the job already running for this
+            // service: keep its one row instead of adding a failed duplicate.
+            if (! Backup::query()->where('daemon_job_id', $job->id)->exists()) {
+                $machine->backups()->create([
+                    'daemon_job_id' => $job->id,
+                    'backup_destination_id' => $destination->id,
+                    'service' => $service['key'],
+                    'service_name' => $service['name'] ?? $service['key'],
+                    'trigger' => $trigger,
+                    'keep' => self::keepFor($machine)['keep'] ?? null,
+                    'state' => 'queued',
+                ]);
+            }
+            $started++;
+        }
+
+        if ($started === 0 && $errors !== []) {
+            throw $errors[0];
         }
 
         return $started;

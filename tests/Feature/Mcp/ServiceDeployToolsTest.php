@@ -119,6 +119,9 @@ test('removing an adopted container keeps its data unless both delete flags are 
     expect($kept['error'])->toBeFalse()->and($kept['text'])->toContain('keeping its data')
         ->and($sent())->toMatchArray(['delete_data' => false, 'delete_adopted_volumes' => false]);
 
+    DaemonJob::query()->where('kind', 'service_remove')->whereIn('state', ['queued', 'running'])
+        ->update(['state' => 'succeeded', 'finished_at' => now()]);
+
     expect($remove(['delete_data' => true])['text'])->toContain('delete_adopted_volumes')
         ->and(DaemonJob::query()->count())->toBe(1);
 

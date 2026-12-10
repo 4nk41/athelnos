@@ -133,6 +133,9 @@ test('an adopted container can be removed, and deleting its volumes needs a seco
     expect(lastSentJob())->toBe(['type' => 'service_remove', 'service' => 'docker:9f8e7d6c5b4a', 'delete_data' => false, 'delete_adopted_volumes' => false]);
     expect(Activity::query()->latest('id')->first()->meta)->toMatchArray(['adopted' => true]);
 
+    $remove = DaemonJob::query()->where('kind', 'service_remove')->sole();
+    DaemonJob::query()->whereKey($remove->id)->update(['state' => 'succeeded', 'finished_at' => now()]);
+
     $this->actingAs($workspace->owner)->postJson($actions, ['action' => 'remove', 'confirm' => '8f2c1d0e-wings', 'delete_data' => true])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('delete_adopted_volumes');
@@ -459,4 +462,22 @@ test('console commands and their output reach only people who manage machines', 
                 ->where('jobs.0.command', 'cat .env')
                 ->where('jobs.0.result.stdout', 'SECRET=hunter2'));
     }
+});
+
+test('the same service action is idempotent while it runs, and another action is refused', function () {
+    [$workspace, , $url] = serviceMachine();
+    $actions = $url.'docker:abc123def456/actions';
+
+    $first = $this->actingAs($workspace->owner)->postJson($actions, ['action' => 'restart'])->assertAccepted()->json('jobId');
+    $second = $this->actingAs($workspace->owner)->postJson($actions, ['action' => 'restart'])->assertAccepted()->json('jobId');
+
+    expect($second)->toBe($first)
+        ->and(DaemonJob::query()->where('kind', 'service_action')->count())->toBe(1)
+        ->and(lastSentJob())->toBe(['type' => 'service_action', 'service' => 'docker:abc123def456', 'action' => 'restart']);
+
+    $this->actingAs($workspace->owner)->postJson($actions, ['action' => 'stop'])
+        ->assertStatus(503)
+        ->assertJson(['error' => 'Another service action is already running for this service. Wait for it to finish.']);
+
+    expect(DaemonJob::query()->where('kind', 'service_action')->count())->toBe(1);
 });

@@ -394,6 +394,9 @@ test('scheduled backups run when due and not again until the next one', function
     $this->artisan('backups:run-due')->assertSuccessful();
     $this->artisan('backups:run-due')->assertSuccessful();
 
+    $first = Backup::query()->where('machine_id', $machine->id)->where('trigger', 'scheduled')->sole();
+    ingestJob($machine, DaemonJob::query()->findOrFail($first->daemon_job_id), ['state' => 'succeeded', 'result' => ['snapshot' => 'scheduled-1']]);
+
     expect(Backup::query()->where('machine_id', $machine->id)->where('trigger', 'scheduled')->count())->toBe(1)
         ->and(Backup::query()->where('machine_id', $off->id)->count())->toBe(0);
 
@@ -868,6 +871,8 @@ test('a daemon that can keeps the number chosen, which decides what can still be
 
     $this->actingAs($workspace->owner)->postJson($base."/machines/{$machine->id}/backups/run")->assertAccepted();
     expect(commandsSent()[0]['command']['job'])->toMatchArray(['type' => 'backup_to', 'service' => 'docker:mc', 'keep' => 3]);
+    $running = Backup::query()->where('state', 'queued')->latest('id')->firstOrFail();
+    ingestJob($machine, DaemonJob::query()->findOrFail($running->daemon_job_id), ['state' => 'succeeded', 'result' => ['snapshot' => 'scheduled-1']]);
 
     Backup::query()->delete();
     $old = finishedBackup($machine, 'old');
@@ -1105,4 +1110,74 @@ test('a second test restore while one is running is refused', function () {
         ->assertStatus(409)->assertJsonPath('error', 'A test restore is already running. Wait for it to finish.');
 
     expect(commandsSent())->toHaveCount(1);
+});
+
+test('a second backup run while one is active is refused and creates no second job or row', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    $machine->forceFill(['backup_destination_id' => s3Destination($workspace)->id])->save();
+
+    $this->actingAs($workspace->owner)->postJson($base."/machines/{$machine->id}/backups/run")
+        ->assertAccepted()->assertJson(['started' => 1]);
+
+    $this->actingAs($workspace->owner)->postJson($base."/machines/{$machine->id}/backups/run")
+        ->assertStatus(409)
+        ->assertJson(['error' => 'A backup or restore is already running on game-box. Wait for it to finish.']);
+
+    expect(DaemonJob::query()->where('kind', 'backup_to')->whereIn('state', ['queued', 'running'])->count())->toBe(1)
+        ->and(Backup::query()->where('machine_id', $machine->id)->count())->toBe(1)
+        ->and(commandsSent())->toHaveCount(1);
+});
+
+test('a restore or test restore is refused while another backup job is active', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    $backup = finishedBackup($machine, 'snap');
+    $machine->forceFill(['backup_destination_id' => s3Destination($workspace)->id])->save();
+
+    $this->actingAs($workspace->owner)->postJson($base."/machines/{$machine->id}/backups/run")->assertAccepted();
+
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])
+        ->assertStatus(409)
+        ->assertJsonPath('error', 'A backup or restore is already running for this service. Wait for it to finish.');
+    expect(DaemonJob::query()->where('kind', 'restore')->count())->toBe(0);
+
+    ingestJob($machine, DaemonJob::query()->where('kind', 'backup_to')->sole(), ['state' => 'succeeded', 'result' => ['snapshot' => 'snap']]);
+
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/drill", ['confirm' => 'athelnos-mc-mc-1'])->assertAccepted();
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/drill", ['confirm' => 'athelnos-mc-mc-1'])
+        ->assertStatus(409)
+        ->assertJsonPath('error', 'A test restore is already running. Wait for it to finish.');
+
+    expect(DaemonJob::query()->where('kind', 'backup_drill')->count())->toBe(1);
+});
+
+test('a gateway address with spaces and a trailing slash is cleaned before it is called', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    config()->set('daemon.gateway_internal_url', '  http://127.0.0.1:8090/  ');
+    $machine->forceFill(['backup_destination_id' => s3Destination($workspace)->id])->save();
+
+    $this->actingAs($workspace->owner)->postJson($base."/machines/{$machine->id}/backups/run")->assertAccepted();
+
+    $expected = 'http://127.0.0.1:8090/machines/'.$machine->uid.'/commands';
+    Http::assertSent(fn (GatewayRequest $r) => $r->url() === $expected);
+    Http::assertNotSent(fn (GatewayRequest $r) => str_contains($r->url(), ' ') || str_contains($r->url(), '//machines'));
+});
+
+test('a gateway that cannot be reached gives a clear error instead of a 500', function () {
+    config()->set('daemon.commands_enabled', true);
+    config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
+    config()->set('daemon.gateway_secret', 'test-gateway-secret');
+    Http::fake(['127.0.0.1:8090/*' => Http::failedConnection()]);
+
+    $workspace = Workspace::factory()->create();
+    $machine = onlineMachine($workspace, 'game-box', [
+        ['key' => 'docker:mc', 'name' => 'athelnos-mc-mc-1', 'kind' => 'game_server', 'ports' => [25565], 'details' => ['managed' => 'true']],
+    ]);
+    $machine->forceFill(['backup_destination_id' => s3Destination($workspace)->id])->save();
+
+    $this->actingAs($workspace->owner)->postJson($workspace->url()."/machines/{$machine->id}/backups/run")
+        ->assertStatus(409)
+        ->assertJson(['error' => 'The daemon gateway is unreachable.']);
+
+    expect(DaemonJob::query()->where('state', 'refused')->count())->toBe(1)
+        ->and(Backup::query()->where('machine_id', $machine->id)->where('state', 'failed')->count())->toBe(1);
 });

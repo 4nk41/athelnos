@@ -12,15 +12,15 @@ class DaemonGatewayClient
     /** @param  array<string, mixed>  $control */
     public function control(Machine $machine, array $control): void
     {
-        $base = config('daemon.gateway_internal_url');
+        $base = self::baseUrl();
         $secret = config('daemon.gateway_secret');
-        if (! is_string($base) || $base === '' || ! is_string($secret) || $secret === '' || $machine->uid === null) {
+        if (! is_string($secret) || $secret === '' || $machine->uid === null) {
             throw new RuntimeException('Daemon controls are not configured on this panel.');
         }
 
         try {
             $response = Http::timeout(5)->acceptJson()->withHeaders(['X-Gateway-Secret' => $secret])
-                ->post(rtrim($base, '/').'/machines/'.$machine->uid.'/control', ['control' => $control]);
+                ->post($base.'/machines/'.$machine->uid.'/control', ['control' => $control]);
         } catch (ConnectionException $e) {
             throw new RuntimeException('The daemon gateway is unreachable.', previous: $e);
         }
@@ -32,9 +32,12 @@ class DaemonGatewayClient
     /** @param array<string, mixed> $command */
     public function dispatch(Machine $machine, string $id, array $command): void
     {
-        $base = config('daemon.gateway_internal_url');
+        $base = self::baseUrl();
+        if (! config('daemon.commands_enabled')) {
+            throw new RuntimeException('Daemon commands are not configured on this panel.');
+        }
         $secret = config('daemon.gateway_secret');
-        if (! config('daemon.commands_enabled') || ! is_string($base) || $base === '' || ! is_string($secret) || $secret === '') {
+        if (! is_string($secret) || $secret === '') {
             throw new RuntimeException('Daemon commands are not configured on this panel.');
         }
         if ($machine->uid === null) {
@@ -43,7 +46,7 @@ class DaemonGatewayClient
 
         try {
             $client = Http::timeout(5)->acceptJson()->withHeaders(['X-Gateway-Secret' => $secret]);
-            $url = rtrim($base, '/').'/machines/'.$machine->uid;
+            $url = $base.'/machines/'.$machine->uid;
             $mode = $client->post($url.'/control', [
                 'control' => ['type' => 'reconfigure', 'mode' => 'managed'],
             ]);
@@ -58,5 +61,17 @@ class DaemonGatewayClient
         } catch (ConnectionException $e) {
             throw new RuntimeException('The daemon gateway is unreachable.', previous: $e);
         }
+    }
+
+    private static function baseUrl(): string
+    {
+        $url = config('daemon.gateway_internal_url');
+        $url = is_string($url) ? rtrim(trim($url), '/') : '';
+
+        if ($url === '') {
+            throw new RuntimeException('The daemon gateway URL is not configured.');
+        }
+
+        return $url;
     }
 }

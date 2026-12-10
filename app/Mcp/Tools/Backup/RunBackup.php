@@ -71,7 +71,12 @@ final class RunBackup extends Tool
         try {
             $started = $this->runner->run($machine, $context->user, 'manual');
         } catch (RuntimeException $e) {
-            throw new ToolError("Couldn’t back up {$machine->name}: {$e->getMessage()}");
+            $failed = Backup::query()->where('machine_id', $machine->id)->where('id', '>', $from)->get();
+            if ($failed->isNotEmpty() && $failed->every(fn (Backup $backup) => $backup->state === 'failed')) {
+                $started = 0;
+            } else {
+                throw new ToolError("Couldn’t back up {$machine->name}: {$e->getMessage()}");
+            }
         }
         $context->record('backup.run', $machine->name, $machine, ['services' => $started]);
 
