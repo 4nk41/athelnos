@@ -1,0 +1,87 @@
+/*
+ * name: AthelnOS Dark
+ * description: Near-black surfaces, soft grey text and a single green accent. Always dark.
+ * credit: AthelnOS
+ */
+
+/*
+ * Force the mode: everyone who picks this theme sees it dark, whatever their
+ * own appearance setting says.
+ */
+html:root {
+    --theme-appearance: dark;
+    color-scheme: dark;
+
+    --ds-panel: #111214;
+    --ds-sidebar: #0b0c0e;
+    --ds-frame: #0b0c0e;
+    --ds-card: #141618;
+    --ds-field: #181a1d;
+    --ds-subtle: #101113;
+    --ds-hover: #1c1e21;
+    --ds-row-hover: #17191c;
+    --ds-active: #23262a;
+    --ds-avatar: #2a2d31;
+    --ds-segment-track: #101113;
+    --ds-segment-thumb: #2a2d31;
+
+    --ds-divider: #202326;
+    --ds-border: #282b2f;
+    --ds-border-strong: #34383d;
+    --ds-border-stronger: #474c52;
+    --ds-border-hover: #5a6067;
+    --ds-border-focus: #5ce6a0;
+    --ds-panel-ring: #282b2f;
+
+    --ds-text: #e6e8ea;
+    --ds-text-strong: #f7f8f9;
+    --ds-text-secondary: #c3c7cb;
+    --ds-text-muted: #92979d;
+    --ds-text-faint: #6e7379;
+    --ds-text-subtle: #6e7379;
+    --ds-inverse: #f7f8f9;
+    --ds-inverse-text: #0b0c0e;
+    --ds-code: #101113;
+
+    --ds-ring: #5ce6a0;
+    --ds-accent: #5ce6a0;
+    --ds-accent-strong: #7aedb4;
+    --ds-accent-soft: #3fbf82;
+    --ds-accent-bg: color-mix(in srgb, #5ce6a0 12%, #0b0c0e);
+    --ds-accent-border: color-mix(in srgb, #5ce6a0 36%, #0b0c0e);
+    --ds-accent-glow: color-mix(in srgb, #5ce6a0 30%, transparent);
+
+    --ds-green: #5ce6a0;
+    --ds-green-strong: #7aedb4;
+    --ds-green-bg: color-mix(in srgb, #5ce6a0 12%, #0b0c0e);
+    --ds-green-border: color-mix(in srgb, #5ce6a0 34%, #0b0c0e);
+    --ds-amber: #e6c15c;
+    --ds-amber-strong: #f0d27e;
+    --ds-amber-bg: color-mix(in srgb, #e6c15c 12%, #0b0c0e);
+    --ds-amber-border: color-mix(in srgb, #e6c15c 34%, #0b0c0e);
+    --ds-red: #e66a6a;
+    --ds-red-strong: #ef8a8a;
+    --ds-red-bg: color-mix(in srgb, #e66a6a 12%, #0b0c0e);
+    --ds-red-border: color-mix(in srgb, #e66a6a 34%, #0b0c0e);
+
+    --ds-primary-bg: #5ce6a0;
+    --ds-primary-bg-hover: #7aedb4;
+    --ds-primary-border: #7aedb4;
+    --ds-primary-text: #07110c;
+    --ds-button-bg: #181a1d;
+    --ds-button-text: #e6e8ea;
+
+    --ds-menu: #141618;
+    --ds-menu-hover: #1c1e21;
+    --ds-menu-rule: #282b2f;
+    --ds-menu-icon: #92979d;
+    --ds-modal-bg: #141618;
+    --ds-choice-bg: #181a1d;
+    --ds-nav-active-bg: #23262a;
+    --ds-scrollbar: #34383d;
+
+    --ds-chart: #5ce6a0;
+    --ds-chart-warn: #e6c15c;
+    --ds-chart-hot: #e66a6a;
+    --ds-chart-empty: #282b2f;
+}

@@ -9,7 +9,6 @@ use App\Support\Extensions\SettingsItem;
 use App\Support\Licensing\CommunityLicense;
 use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\Route;
-use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     config()->set('athelnos.coming_soon', false);
@@ -56,28 +55,21 @@ function communityLicenseSettingsKeys(Workspace $workspace, User $user): array
     return array_column(app(Extensions::class)->settingsFor($workspace, $user), 'key');
 }
 
-test('a self-hosted install built from source has its own License page, saying how to get the paid features', function () {
+test('a self-hosted install built from source includes every feature and has no license page', function () {
     communityLicenseInstall('self-hosted');
     config(['athelnos.install.docker' => true]);
     $workspace = Workspace::factory()->create();
 
-    expect(communityLicenseSettingsKeys($workspace, $workspace->owner))->toBe(['community-license']);
+    expect(communityLicenseSettingsKeys($workspace, $workspace->owner))->toBe([])
+        ->and(CommunityLicense::paidFeatures())->toBe([])
+        ->and(Route::has('workspace.settings.license'))->toBeFalse();
 
     $this->actingAs($workspace->owner)
         ->get(communityLicenseUrl($workspace))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('workspace/settings/CommunityLicense')
-            ->where('image', 'ghcr.io/serveroshq/panel:latest')
-            ->where('docker', true)
-            ->where('paidFeatures', ['custom_domains', 'own_log_storage', 'fleet_status_page']));
+        ->assertNotFound();
 
-    $this->get(communityLicenseUrl($workspace, '/settings/members'))
-        ->assertInertia(fn (Assert $page) => $page->where('extensions.settings.0.key', 'community-license')
-            ->where('extensions.settings.0.path', '/settings/license'));
-
-    foreach (CommunityLicense::paidFeatures() as $feature) {
-        expect($workspace->hasFeature(Feature::from($feature)))->toBeFalse();
+    foreach (Feature::cases() as $feature) {
+        expect($workspace->hasFeature($feature))->toBeTrue();
     }
 
     $member = User::factory()->create();

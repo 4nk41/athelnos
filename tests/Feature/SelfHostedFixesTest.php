@@ -102,21 +102,23 @@ test('a self-hosted install without billing has no billing permission or billing
     expect(json_encode($roles))->not->toContain('manage-billing')->not->toContain('leaves Scale');
 });
 
-test('locked paid features on a self-hosted install say they need a license, not a plan', function () {
+test('self-hosted installs include the former paid features without license wording', function () {
     fixesSelfHosted();
     $workspace = Workspace::factory()->create();
 
-    expect($workspace->hasFeature(Feature::CustomDomains))->toBeFalse();
-    $this->actingAs($workspace->owner)->post(fixesUrl($workspace, '/settings/domains'), ['purpose' => 'dashboard', 'hostname' => 'ops.acme.test'])
-        ->assertSessionHasErrors(['hostname' => 'Your own domains need a AthelnOS license.']);
-    $this->actingAs($workspace->owner)->put(fixesUrl($workspace, '/settings/status-page'), ['enabled' => true, 'public' => true, 'slug' => 'acme-fleet', 'title' => 'Acme', 'description' => null, 'notice' => null, 'notice_kind' => null, 'show_uptime' => true, 'machines' => null])
-        ->assertSessionHasErrors(['enabled' => 'One status page for every machine needs a AthelnOS license.']);
+    expect($workspace->hasFeature(Feature::CustomDomains))->toBeTrue()
+        ->and($workspace->hasFeature(Feature::OwnLogStorage))->toBeTrue()
+        ->and($workspace->hasFeature(Feature::FleetStatusPage))->toBeTrue();
+
+    $this->actingAs($workspace->owner)->get(fixesUrl($workspace, '/settings/status-page'))
+        ->assertInertia(fn (Assert $page) => $page->where('planAllows', true));
+
     $this->actingAs($workspace->owner)->post(fixesUrl($workspace, '/settings/roles'), ['name' => 'Ops', 'permissions' => ['manage-machines']])
         ->assertSessionHasNoErrors();
     expect($workspace->customRoles()->count())->toBe(1);
 
     $text = json_encode(mcpCall($workspace, mcpKey($workspace), 'get_fleet_status_page')['data']);
-    expect($text)->toContain('needs a AthelnOS license')->not->toContain('Scale');
+    expect($text)->not->toContain('license')->not->toContain('Scale');
 });
 
 test('the machine and monitor limits on a self-hosted install say what applies there', function () {

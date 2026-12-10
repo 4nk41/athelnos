@@ -55,4 +55,7 @@ if (Edition::selfHosted()) {
         Schedule::command('panel:check-updates')->hourlyAt(41)->withoutOverlapping();
     }
     Schedule::command('panel:check-health')->hourlyAt(47)->withoutOverlapping();
+    if (config('athelnos.audit_archive.disk')) {
+        Schedule::command('audit:archive')->dailyAt('03:31')->withoutOverlapping();
+    }
 }

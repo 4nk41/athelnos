@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\File;
 /** Ready-made themes in resources/themes, each a CSS file with a name, description and credit in its first comment. */
 final class ThemeTemplates
 {
-    private const ORDER = ['starter', 'catppuccin', 'nord', 'rose-pine', 'gruvbox', 'solarized', 'dracula', 'high-contrast'];
+    private const ORDER = ['starter', 'athelnos', 'catppuccin', 'nord', 'rose-pine', 'gruvbox', 'solarized', 'dracula', 'high-contrast'];
 
     /** @var list<array{key: string, name: string, description: string, credit: string, preview: array{light: array<string, string>, dark: array<string, string>}, css: string}>|null */
     private ?array $all = null;

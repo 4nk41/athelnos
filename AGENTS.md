@@ -62,14 +62,39 @@ pass; record PostgreSQL as unrun, never as passed.
 
 ## Privacy defaults
 
-This fork is default-deny for upstream callbacks. `ATHELNOS_TELEMETRY` and
-`ATHELNOS_SUPPORT_ASK` default to false, `ATHELNOS_TELEMETRY_URL` and both
-release feed URLs default to empty, and `install:ping` has no schedule. The
-release commands are only scheduled when an operator sets
+This fork is default-deny for upstream callbacks. `ATHELNOS_TELEMETRY` defaults to
+false, `ATHELNOS_TELEMETRY_URL` and both release feed URLs default to empty, and
+`install:ping` has no schedule. There is no support-ask or license-upsell card.
+The release commands are only scheduled when an operator sets
 `DAEMON_RELEASE_FEED_URL` or `ATHELNOS_UPDATE_FEED_URL`. Do not add an upstream
 domain as a fallback, and do not test egress by calling a real endpoint; use a
 local fake. `ATHELNOS_SUPPORT_EMAIL` is the only reply-to address for
 vulnerability mail.
+
+## Self-hosted MSP features
+
+`SelfHostedEntitlements::FREE_FEATURES` includes every `Feature` case, so a
+self-hosted workspace has custom client domains, its own log storage and the
+fleet status page without a license. `CommunityLicense::shown()` is false while
+there are no paid features, so no upgrade page or license route is registered.
+Do not reintroduce a feature paywall in self-hosted code. Cloud plans still
+resolve through `App\Support\Extensions`; keep using
+`$workspace->hasFeature(...)` rather than naming a plan.
+
+Client organizations are workspaces, with members and roles managed per
+workspace. Multi-location grouping uses tags (`location:berlin`) and regions;
+status pages can include whole tags, which gives one fleet page across sites.
+Private mesh access is the existing Tailscale, NetBird and Cloudflare Tunnel
+integrations, and backups are the existing per-machine schedule.
+
+## Audit archive
+
+`audit:archive` copies `activities` older than `ATHELNOS_AUDIT_ARCHIVE_AFTER_DAYS`
+to the configured `ATHELNOS_AUDIT_ARCHIVE_DISK` as private, gzipped JSONL. The
+`audit_archives` cursor means each entry uploads once. It never deletes rows;
+`logs:prune` still owns local retention. The schedule is registered only when a
+disk is configured. Tests use `Storage::fake`, never a real bucket.
+`league/flysystem-aws-s3-v3` supplies the S3 driver; keep the bucket private.
 
 ## Conventions
 

@@ -2,11 +2,8 @@
 
 namespace App\Support\Licensing;
 
-use App\Enums\Feature;
 use App\Models\User;
 use App\Models\Workspace;
-use App\Support\Edition;
-use App\Support\Entitlements\SelfHostedEntitlements;
 use App\Support\Extensions\Extensions;
 use App\Support\Extensions\SettingsItem;
 
@@ -30,15 +27,14 @@ final class CommunityLicense
 
     public static function shown(): bool
     {
-        return Edition::selfHosted() && ! app(Extensions::class)->hasSettingsItem('license');
+        // Self-hosted includes every Feature, so there is no paid tier to sell.
+        // Restore the Edition/paidFeatures checks here if paid features return.
+        return false;
     }
 
     /** @return list<string> */
     public static function paidFeatures(): array
     {
-        return array_values(array_map(
-            fn (Feature $feature) => $feature->value,
-            array_filter(Feature::cases(), fn (Feature $feature) => ! in_array($feature, SelfHostedEntitlements::FREE_FEATURES, true)),
-        ));
+        return [];
     }
 }

@@ -54,17 +54,20 @@ return [
         'feed_url' => env('ATHELNOS_UPDATE_FEED_URL'),
     ],
 
-    // The card on a self-hosted install's home page asking its admins to
-    // donate or get a Business license. Off unless the operator opts in.
-    'support_ask' => [
-        'enabled' => (bool) env('ATHELNOS_SUPPORT_ASK', false),
-        'donate_url' => env('ATHELNOS_DONATE_URL'),
-        'license_url' => env('ATHELNOS_LICENSE_URL'),
-    ],
-
     'telemetry' => [
         'enabled' => (bool) env('ATHELNOS_TELEMETRY', false),
         'url' => env('ATHELNOS_TELEMETRY_URL'),
+    ],
+
+    // Audit entries older than after_days are copied to this disk once each.
+    // Empty means no archive: set a filesystems.php disk backed by an
+    // S3-compatible bucket or a local volume. logs:prune still owns local
+    // retention; archiving never deletes anything.
+    'audit_archive' => [
+        'disk' => env('ATHELNOS_AUDIT_ARCHIVE_DISK'),
+        'prefix' => env('ATHELNOS_AUDIT_ARCHIVE_PREFIX', 'audit'),
+        'after_days' => (int) env('ATHELNOS_AUDIT_ARCHIVE_AFTER_DAYS', 1),
+        'batch' => (int) env('ATHELNOS_AUDIT_ARCHIVE_BATCH', 5_000),
     ],
 
     'self_hosted' => [

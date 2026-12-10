@@ -90,7 +90,7 @@ test('on serveros.com deals set from admin still replace the plan', function () 
         ->and($workspace->mcpCallLimit())->toBe(42);
 });
 
-test('a self-hosted workspace is active without a plan, with the free features and no paid ones', function () {
+test('a self-hosted workspace is active without a plan, with every feature available', function () {
     useEdition('self-hosted');
 
     $workspace = Workspace::factory()->create(['plan' => null, 'trial_ends_at' => now()->subYear()]);
@@ -102,8 +102,9 @@ test('a self-hosted workspace is active without a plan, with the free features a
         ->and($workspace->hasSso())->toBeTrue()
         ->and($workspace->hasScim())->toBeTrue()
         ->and($workspace->hasCustomRoles())->toBeTrue()
-        ->and($workspace->hasCustomDomains())->toBeFalse()
-        ->and($workspace->hasFleetStatusPage())->toBeFalse()
+        ->and($workspace->hasCustomDomains())->toBeTrue()
+        ->and($workspace->hasOwnLogStorage())->toBeTrue()
+        ->and($workspace->hasFleetStatusPage())->toBeTrue()
         ->and($workspace->canAddMachine())->toBeTrue()
         ->and($workspace->machineLimit())->toBeNull()
         ->and($workspace->mcpCallLimit())->toBeNull()

@@ -262,6 +262,18 @@ test('a theme shared as a link shows publicly and others add it, images and all,
     $this->get('/themes/'.$share->token)->assertNotFound();
 });
 
+test('the built-in AthelnOS theme is a dark monochrome palette with one green accent', function () {
+    $theme = app(ThemeTemplates::class)->find('athelnos');
+
+    expect($theme)->not->toBeNull()
+        ->and($theme['name'])->toBe('AthelnOS Dark')
+        ->and($theme['preview']['light']['panel'])->toBe('#111214')
+        ->and($theme['preview']['light']['sidebar'])->toBe('#0b0c0e')
+        ->and($theme['preview']['light']['text'])->toBe('#e6e8ea')
+        ->and($theme['preview']['light']['accent'])->toBe('#5ce6a0')
+        ->and($theme['css'])->toContain('--theme-appearance: dark');
+});
+
 test('a theme comes in from a pasted link or a .css file, and bad ones are refused', function () {
     $from = Workspace::factory()->create();
     $share = app(ThemeSharing::class)->share($from, $from->owner, 'Shared', 'html:root { --ds-accent: #00cc88; }');

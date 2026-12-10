@@ -23,7 +23,6 @@ import type {
 } from '@/components/home/home';
 import MachineConnector from '@/components/home/MachineConnector.vue';
 import NewProjectDialog from '@/components/home/NewProjectDialog.vue';
-import SupportAsk from '@/components/workspace/SupportAsk.vue';
 import { useWhenVisible } from '@/composables/useWhenVisible';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import settingsRoutes from '@/routes/workspace/settings';
@@ -37,7 +36,6 @@ type Props = {
     security: Security;
     backups: Backups;
     panelUpdate: { version: string; current: string } | null;
-    supportAsk: { donateUrl: string; licenseUrl: string } | null;
     licenseMachines?: {
         allowed: number;
         connected: number;
@@ -105,10 +103,7 @@ const updateHref = computed(
 );
 
 const hasNotices = computed(
-    () =>
-        props.panelUpdate !== null ||
-        props.supportAsk !== null ||
-        props.issues.length > 0,
+    () => props.panelUpdate !== null || props.issues.length > 0,
 );
 
 const POLL_MS = 30_000;
@@ -186,11 +181,6 @@ onBeforeUnmount(() => {
                 "
                 :action="$t('Update')"
             />
-            <SupportAsk
-                v-if="supportAsk"
-                :ask="supportAsk"
-                :workspace-id="workspace.id"
-            />
             <HomeIssues
                 v-if="issues.length"
                 :issues="issues"
@@ -235,11 +225,6 @@ onBeforeUnmount(() => {
                     })
                 "
                 :action="$t('Update')"
-            />
-            <SupportAsk
-                v-if="supportAsk"
-                :ask="supportAsk"
-                :workspace-id="workspace.id"
             />
             <HomeOverview
                 :overview="overview"

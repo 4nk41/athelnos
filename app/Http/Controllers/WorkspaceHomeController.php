@@ -20,7 +20,6 @@ use App\Support\Deploys\ServiceLabels;
 use App\Support\Edition;
 use App\Support\Extensions\Extensions;
 use App\Support\Health\WorkspaceHealth;
-use App\Support\Licensing\SupportAsk;
 use App\Support\Updates\PanelUpdates;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -74,7 +73,6 @@ class WorkspaceHomeController extends Controller
             'security' => $securityOf,
             'backups' => fn () => $this->backups($machines),
             'panelUpdate' => Edition::installAdmin($request->user(), $workspace) ? PanelUpdates::notice() : null,
-            'supportAsk' => SupportAsk::for($workspace, $request->user(), $machines->count()),
             ...app(Extensions::class)->pagePropsFor('workspace/Home', $request, $workspace),
         ]);
     }
