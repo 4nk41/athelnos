@@ -102,8 +102,11 @@ disk is configured. Tests use `Storage::fake`, never a real bucket.
 workers use directory/worktree isolation. Create a `git worktree` under
 `/opt/data/profiles/coder/usb/worktrees/panel-<job>`, set its per-worktree
 `remote.origin.pushurl` to `no-push://disabled`, and confirm it with
-`git remote get-url --push origin`. Worktrees contain no `.env`, credentials or
-`vendor/` and `node_modules/`; run tests in the main tree after the parent
+`git remote get-url --push origin`. Every `opencode run` must pass
+`--model opencode-go/deepseek-v4.1-flash`; never use `opencode/big-pickle`.
+Worktrees contain no `.env` or credentials. Symlink `vendor/` and
+`node_modules/` from the main panel tree for dependency resolution; workers
+must not edit those targets. Run final tests in the main tree after the parent
 applies the diff. One `opencode run` per worktree, never two in one directory.
 The parent inspects the diff and reruns every check.
 
