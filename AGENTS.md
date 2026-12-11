@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Read [CONTRIBUTING.md](.github/CONTRIBUTING.md) and [AI_POLICY.md](.github/AI_POLICY.md)
-first. This is a single-operator private fork: `coder` commits approved work
+first. This is a single-operator private repository: `coder` commits approved work
 straight to `main`, with no pull-request requirement and no branch protection on
 the repository. Keep changes small and say if AI wrote a large part of it.
 
@@ -46,8 +46,7 @@ The env file exports `COMPOSER_CACHE_DIR`, `NPM_CONFIG_CACHE` and
 `CARGO_TARGET_DIR` under `usb/`. On this 4-core, 10 GiB host run Pest with
 `--processes=3`; do not raise it while PHPStan or a Vite build is running.
 
-PHP 8.4.28 (intl, sodium, gd, pdo_sqlite, zip), Composer 2.11.4, Node 26.12.1.
-Verified on upstream `304608f` (2026-12-09):
+Baseline local verification (PHP 8.4.28, Composer 2.11.4, Node 26.12.1):
 
 - `composer install`, `npm ci`, `npm run build` pass.
 - `composer lint:check` passes (Pint).
@@ -63,11 +62,11 @@ pass; record PostgreSQL as unrun, never as passed.
 
 ## Privacy defaults
 
-This fork is default-deny for upstream callbacks. `ATHELNOS_TELEMETRY` defaults to
+This repository is default-deny for external callbacks. `ATHELNOS_TELEMETRY` defaults to
 false, `ATHELNOS_TELEMETRY_URL` and both release feed URLs default to empty, and
 `install:ping` has no schedule. There is no support-ask or license-upsell card.
 The release commands are only scheduled when an operator sets
-`DAEMON_RELEASE_FEED_URL` or `ATHELNOS_UPDATE_FEED_URL`. Do not add an upstream
+`DAEMON_RELEASE_FEED_URL` or `ATHELNOS_UPDATE_FEED_URL`. Do not add an external
 domain as a fallback, and do not test egress by calling a real endpoint; use a
 local fake. `ATHELNOS_SUPPORT_EMAIL` is the only reply-to address for
 vulnerability mail.
