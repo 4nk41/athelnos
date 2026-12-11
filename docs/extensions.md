@@ -1,14 +1,12 @@
 # Extending the panel from a package
 
-The panel can be extended by Laravel packages installed under `vendor/athelnos/`, without the panel knowing about them. The paid features work this way upstream: the commercial edition is a package that stays off until a workspace adds a license key. The upstream hosted service adds what only it needs, like billing and its website, with a package of its own. This fork's image (`ghcr.io/4nk41/athelnos-panel`) is built from this repository and does not include the upstream commercial package.
-
-The panel never refers to a package. Each one registers itself from its service provider through `App\Support\Extensions\Extensions`, and everything below works the same for yours.
+Extend the panel with Laravel packages installed under `vendor/athelnos/`. Each package registers its extensions through `App\Support\Extensions\Extensions` from its service provider.
 
 ## What a workspace may use
 
-Ask the workspace, never the plan: `$workspace->hasFeature(Feature::CustomDomains)`, `$workspace->limitOf(Limit::Machines)`, `$workspace->isActive()`. `App\Support\Entitlements` answers from the plan on the cloud edition (`ATHELNOS_EDITION=cloud`) and from the edition on a self-hosted install (`ATHELNOS_EDITION=self-hosted`).
+Use the workspace methods to check feature access, limits and active status: `$workspace->hasFeature(Feature::CustomDomains)`, `$workspace->limitOf(Limit::Machines)`, and `$workspace->isActive()`.
 
-On a self-hosted install with panel-ee, a workspace's AthelnOS Business license adds to the free edition: panel-ee puts its `LicenseEntitlements` in front of `SelfHostedEntitlements` (with `$app->extend`), adding the key's features and machine allowance. Keys are signed by the vendor's license server and checked offline.
+`SelfHostedEntitlements` provides feature access without a license key and reads limits from the `self_hosted` section of `config/athelnos.php`.
 
 ## Routes
 

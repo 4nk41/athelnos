@@ -8,11 +8,9 @@ Thanks for wanting to help. This page explains how changes get into the panel, s
 - **Anything bigger** (a new feature, a change in behaviour, a refactor, a new dependency): open an [issue](https://github.com/4nk41/athelnos-panel/issues/new/choose) or a [discussion](https://github.com/4nk41/athelnos-panel/discussions) first and wait for a maintainer to agree on the approach. Pull requests for big changes nobody agreed to are likely to be closed.
 - **Security problems**: never in public. Follow [SECURITY.md](SECURITY.md).
 
-Some features belong in our paid editions, which aren't in this repo. If we think that's where an idea fits, we'll say so in the issue.
-
 ## Contributions
 
-This is a private fork maintained for personal use. External pull requests are not accepted.
+This repository is private. External pull requests are not accepted.
 
 ## Pull requests
 

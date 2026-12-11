@@ -1,6 +1,6 @@
 # Governance
 
-This is a private fork of the AthelnOS panel. Its maintainers make the final calls, and contributors are welcome to send small, focused changes.
+The repository owner makes the final calls, and changes are reviewed internally.
 
 ## Maintainers
 
@@ -13,8 +13,8 @@ People whose work the maintainers know well are listed in [TRUSTED](TRUSTED). Th
 ## How decisions get made
 
 - Day-to-day changes: a maintainer reviews and merges.
-- Bigger changes (new features, breaking changes, new dependencies, anything about security or licensing): discussed in an issue or discussion first. The maintainers decide, and say why.
-- What the fork carries is decided by its maintainers.
+- Bigger changes (new features, breaking changes, new dependencies, anything about security or licensing): reviewed internally first. The owner decides, and says why.
+- Changes to the repository are decided by the owner.
 
 ## Releases
 
@@ -26,4 +26,4 @@ People who make steady, high-quality contributions and help others in issues and
 
 ## Changing these rules
 
-Changes to this file, the license, the CLA or the policies go through a pull request that a maintainer approves.
+Changes to this file, the license or the policies are reviewed internally and approved by the owner.

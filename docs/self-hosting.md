@@ -1,17 +1,15 @@
 # Self-hosting AthelnOS
 
-You can run the AthelnOS panel on your own server, with Docker. It's the self-hosted build of the panel, without billing: every workspace on your install is active, with no plan, trial or card. You pay for the server; AthelnOS costs nothing. This is a private fork of the AthelnOS panel.
+Run the AthelnOS control plane on your own server with Docker. Every workspace is active without a subscription or trial.
 
-## Editions
+## Installation options
 
-|                                            | What's in it                         | License     |
-| ------------------------------------------ | ------------------------------------ | ----------- |
-| The image (`ghcr.io/4nk41/athelnos-panel`) | The panel built from this repository | Proprietary |
-| Built from source (`4nk41/athelnos-panel`) | The same panel, built by you         | Proprietary |
+- **Private image**: run `ghcr.io/4nk41/athelnos-panel`.
+- **Local build**: build the same panel from this repository.
 
-This fork builds the panel only. It does not include the upstream commercial edition package. Single sign-on, SCIM and custom roles are free.
+Single sign-on, SCIM and custom roles are included.
 
-The install script runs the fork image by default. To switch an existing install, set `ATHELNOS_IMAGE=ghcr.io/4nk41/athelnos-panel:latest` in `/opt/athelnos/.env` (or run the install script again with `--image=ghcr.io/4nk41/athelnos-panel`), then `athelnos-panel upgrade` (it backs up first; `docker compose pull && docker compose up -d` in `/opt/athelnos` does the same without the backup). Your data stays.
+The install script runs the private image by default. To switch an existing install, set `ATHELNOS_IMAGE=ghcr.io/4nk41/athelnos-panel:latest` in `/opt/athelnos/.env` (or run the install script again with `--image=ghcr.io/4nk41/athelnos-panel`), then `athelnos-panel upgrade` (it backs up first; `docker compose pull && docker compose up -d` in `/opt/athelnos` does the same without the backup). Your data stays.
 
 ## What you need
 

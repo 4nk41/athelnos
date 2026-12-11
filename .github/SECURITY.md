@@ -28,7 +28,7 @@ Please include:
 
 - The panel code in this repo.
 - The daemon has its own repo: report daemon issues at [4nk41/athelnos-daemon](https://github.com/4nk41/athelnos-daemon/security/advisories/new).
-- No hosted service or other external system is in scope for this private fork.
+- No hosted service or other external system is in scope.
 
 ## Supported versions
 

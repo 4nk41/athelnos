@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="https://github.com/4nk41/athelnos-panel/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/4nk41/athelnos-panel/ci.yml?branch=main&style=flat-square&label=CI"></a>
-  <a href=".github/CODE_OF_CONDUCT.md"><img alt="Contributor Covenant v2.1 adopted" src="https://img.shields.io/badge/Contributor%20Covenant-v2.1%20adopted-ff69b4?style=flat-square"></a>
+  <a href=".github/CODE_OF_CONDUCT.md">Code of Conduct</a>
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 
 AthelnOS runs the Linux servers you already own from one place. Connect a VPS from any provider with one command, then deploy apps, sites and databases, watch them, back them up and fix them, without living in a terminal. Your servers stay with your provider, on your account.
 
-This repo is the panel, the web app you and your team work in. Each server runs [athelnosd](https://github.com/4nk41/athelnos-daemon), a small daemon the panel talks to. This is a private fork of the AthelnOS panel.
+AthelnOS is a private, self-hosted control plane for Linux servers. This repository contains the panel, the web app your team uses. Each managed server runs [athelnosd](https://github.com/4nk41/athelnos-daemon), which connects to your panel.
 
 ## What's in it
 
@@ -55,7 +55,7 @@ Then connect your servers from Machines › Connect machine. Each one runs [athe
 
 AthelnOS is proprietary. See [LICENSE](LICENSE).
 
-This fork builds the panel only. It does not include the upstream commercial edition package. Single sign-on, SCIM and custom roles are free.
+Single sign-on, SCIM and custom roles are included.
 
 ## Development
 
@@ -84,4 +84,4 @@ SESSION_DOMAIN=.athelnos.localhost
 
 Found a security problem? Please don't open an issue; follow [SECURITY.md](.github/SECURITY.md).
 
-Before you open a pull request, read [CONTRIBUTING.md](.github/CONTRIBUTING.md). This is a private fork; external pull requests are not accepted.
+Read [CONTRIBUTING.md](.github/CONTRIBUTING.md). External pull requests are not accepted.
