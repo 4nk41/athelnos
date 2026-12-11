@@ -56,7 +56,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     && cp target/release/athelnos-gateway /usr/local/bin/athelnos-gateway
 
 # PHP with the extensions the panel uses.
-FROM dunglas/frankenphp:1-php8.4-bookworm@sha256:2721ad9a89b1e34da343f584c063b397012c8c48f0d5727cad657fe2cdf8763f AS php
+FROM dunglas/frankenphp:1-php8.4-bookworm@sha256:c5f78847952eddfc79cb9bad26068f0a8c10fa2064e87e3fd301c07689b8c22e AS php
 RUN install-php-extensions bcmath exif gd intl opcache pcntl pdo_pgsql redis sockets zip \
     && apt-get update \
     && apt-get install -y --no-install-recommends git openssh-client ca-certificates curl libcap2-bin \
