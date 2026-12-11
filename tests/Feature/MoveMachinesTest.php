@@ -81,7 +81,7 @@ test('moving machines out needs the workspace’s two-factor requirement met', f
 
 test('a co-owner has to sign in with Google to move machines out of a workspace that requires it', function () {
     $from = Workspace::factory()->create(['require_google_sign_in' => true]);
-    $from->emailDomains()->create(['domain' => 'acme.com']);
+    $from->emailDomains()->create(['domain' => 'acme.com'])->forceFill(['verified_at' => now()])->save();
     $machine = Machine::factory()->for($from)->create();
     $coOwner = User::factory()->create(['email' => 'sam@acme.com']);
     $from->members()->attach($coOwner, ['role' => WorkspaceRole::Owner->value]);

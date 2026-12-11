@@ -7,6 +7,8 @@ use App\Models\Monitor;
 use App\Models\StatusIncident;
 use App\Models\StatusPage;
 use App\Models\WorkspaceStatusPage;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * @phpstan-import-type Report from StatusReport
@@ -14,7 +16,55 @@ use App\Models\WorkspaceStatusPage;
  */
 final class FleetStatusReport
 {
+    public const PUBLIC_TTL_SECONDS = 30;
+
     public function __construct(private readonly WorkspaceStatusPage $page) {}
+
+    /**
+     * Build a fleet report for an anonymous visitor to a public page, reusing a short-lived cache.
+     *
+     * Callers must have run the usual live, public and domain authorization checks first.
+     *
+     * @return Report
+     */
+    public static function forPublicRequest(WorkspaceStatusPage $page, Request $request): array
+    {
+        if (! $page->public || $request->user() !== null) {
+            return (new self($page))->toArray();
+        }
+
+        $custom = $request->attributes->get('custom_domain');
+        $host = is_string($custom) && $custom !== '' ? $custom : $request->getHost();
+
+        return self::cached($page, $host, app()->getLocale());
+    }
+
+    /** @return Report */
+    public static function cached(WorkspaceStatusPage $page, string $host, string $locale): array
+    {
+        /** @var Report $report */
+        $report = Cache::remember(
+            self::cacheKey($page, $host, $locale),
+            now()->addSeconds(self::PUBLIC_TTL_SECONDS),
+            fn (): array => (new self($page))->toArray(),
+        );
+
+        return $report;
+    }
+
+    public static function cacheKey(WorkspaceStatusPage $page, string $host, string $locale): string
+    {
+        $fingerprint = substr(md5((string) json_encode($page->getAttributes())), 0, 12);
+
+        return implode(':', [
+            'status-fleet-report',
+            'v1',
+            (string) $page->getKey(),
+            $fingerprint,
+            strtolower($host),
+            strtolower($locale),
+        ]);
+    }
 
     /** @return Report */
     public function toArray(): array

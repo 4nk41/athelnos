@@ -8,7 +8,9 @@ use App\Support\Install\AddressCheck;
 use App\Support\Install\EnvFile;
 use App\Support\Install\Installer;
 use App\Support\Install\SetupCode;
+use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Support\Env;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -170,6 +172,34 @@ test('the whole install, on SQLite: code, server, database, address, email skipp
     } finally {
         config(['database.default' => 'sqlite']);
     }
+});
+
+test('finishing the installer rechecks setup while holding the first owner lock', function () {
+    freshSelfHostedInstall();
+    enterSetupCode();
+    $this->post('/install/check');
+    $this->post('/install/address', ['url' => 'https://panel.example.test']);
+    $this->post('/install/mail/skip');
+    $this->post('/install/owner', [
+        'name' => 'Ada Lovelace',
+        'email' => 'ada@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+        'workspace' => 'Acme',
+    ]);
+
+    $lock = Mockery::mock(Lock::class);
+    $lock->shouldReceive('block')->once()->andReturnUsing(function (int $seconds, Closure $callback) {
+        User::factory()->create(['email' => 'first@example.com']);
+
+        return $callback();
+    });
+    Cache::partialMock()->shouldReceive('lock')->once()->with(CreateNewUser::FIRST_OWNER_LOCK, 30)->andReturn($lock);
+
+    $this->post('/install/finish')->assertRedirect(rtrim((string) config('app.url'), '/').'/login');
+
+    expect(User::query()->count())->toBe(1)
+        ->and(User::query()->where('email', 'ada@example.com')->exists())->toBeFalse();
 });
 
 test('wrong setup codes are limited, five every ten minutes from one address', function () {

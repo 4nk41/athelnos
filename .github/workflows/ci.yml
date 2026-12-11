@@ -57,12 +57,10 @@ jobs:
         with:
           fail-on-severity: moderate
 
-  # The panel's own checks. No secrets: the public panel needs no private
-  # package, so a pull request from a fork runs it exactly as main does.
+  # The panel's own checks require no private packages or secrets.
   # Each check runs once setup worked, even if an earlier one failed, so a
   # red run lists every problem. The job still fails if any does.
-  # Tests run on 8.4, which self-hosted panels use, and on 8.6, which
-  # serveros.com runs. Style and type checks don't depend on the version, so
+  # Tests run on 8.4 and 8.6. Style and type checks don't depend on the version, so
   # they run once, on 8.4.
   tests:
     name: tests (PHP ${{ matrix.php }})
@@ -82,9 +80,9 @@ jobs:
           POSTGRES_PASSWORD: athelnos
           POSTGRES_DB: athelnos
         ports:
-          - 5432:5432
+          - 5432/tcp
         options: >-
-          --health-cmd "pg_isready -U athelnos -d athelnos"
+          --health-cmd "pg_isready -h 127.0.0.1 -U athelnos -d athelnos"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -140,16 +138,16 @@ jobs:
           php artisan route:cache
           php artisan route:clear
 
-      - name: Migrations on PostgreSQL
+      - name: Migrate, roll back and re-migrate on PostgreSQL 16
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         env:
           DB_CONNECTION: pgsql
           DB_HOST: 127.0.0.1
-          DB_PORT: '5432'
+          DB_PORT: ${{ job.services.postgres.ports[5432] }}
           DB_DATABASE: athelnos
           DB_USERNAME: athelnos
           DB_PASSWORD: athelnos
-        run: php artisan migrate --force
+        run: bash .github/scripts/ci-migrations.sh
 
       - name: Tests (Pest)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -157,23 +155,187 @@ jobs:
           php artisan config:clear --ansi
           php artisan test --parallel
 
+  # The same migration gate on the other database engine the panel supports.
+  migrations-mysql:
+    name: migrations (MySQL 8)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: athelnos
+          MYSQL_USER: athelnos
+          MYSQL_PASSWORD: athelnos
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          extensions: bcmath, intl, pdo_mysql, pdo_sqlite, zip
+          tools: composer:v2
+          coverage: none
+
+      - name: Install
+        run: |
+          composer install --no-interaction --no-progress --prefer-dist
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Migrate, roll back and re-migrate on MySQL 8
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: ${{ job.services.mysql.ports[3306] }}
+          DB_DATABASE: athelnos
+          DB_USERNAME: athelnos
+          DB_PASSWORD: athelnos
+        run: bash .github/scripts/ci-migrations.sh
+
+  # Archive and verify real audit objects against a disposable private MinIO.
+  audit-minio:
+    name: audit archive (MinIO)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          extensions: bcmath, intl, pdo_sqlite, zip
+          tools: composer:v2
+          coverage: none
+
+      - name: Install
+        run: |
+          composer install --no-interaction --no-progress --prefer-dist
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Archive audit entries to a private MinIO bucket
+        run: bash .github/scripts/ci-audit-minio.sh
+
+  restore-drills:
+    name: live restore drill (${{ matrix.engine }})
+    # Never make the private sibling token available to pull request code.
+    if: github.event.repository.private && github.event.repository.name == 'athelnos-panel' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: postgres
+            image: postgres:16-alpine
+          - engine: mysql
+            image: mysql:8
+          - engine: redis
+            image: redis:7-alpine
+    steps:
+      - name: Require authorized sibling and exact commit
+        env:
+          DAEMON_REPOSITORY: ${{ vars.DAEMON_REPOSITORY }}
+          DAEMON_REF: ${{ vars.DAEMON_REF }}
+          DAEMON_REPO_TOKEN: ${{ secrets.DAEMON_REPO_TOKEN }}
+        run: |
+          [[ "${DAEMON_REPOSITORY,,}" = "${GITHUB_REPOSITORY_OWNER,,}/athelnos-daemon" ]]
+          [[ "$DAEMON_REF" =~ ^[0-9a-f]{40}$ ]]
+          test -n "$DAEMON_REPO_TOKEN"
+      - name: Checkout the pinned daemon
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ vars.DAEMON_REPOSITORY }}
+          ref: ${{ vars.DAEMON_REF }}
+          token: ${{ secrets.DAEMON_REPO_TOKEN }}
+          persist-credentials: false
+          path: daemon
+      - name: Verify daemon pin and pair
+        env:
+          DAEMON_REF: ${{ vars.DAEMON_REF }}
+        run: |
+          test "$(git -C daemon rev-parse HEAD)" = "$DAEMON_REF"
+          printf 'Panel: `%s`\n\nDaemon restore harness: `%s`\n' "$GITHUB_SHA" "$DAEMON_REF" >> "$GITHUB_STEP_SUMMARY"
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - name: Preload the image before the isolated drill
+        env:
+          DRILL_IMAGE: ${{ matrix.image }}
+        run: docker pull "$DRILL_IMAGE"
+      - name: Replay a real snapshot without network or image pulls
+        shell: bash
+        working-directory: daemon
+        env:
+          ATHELNOS_DRILL_ENGINE: ${{ matrix.engine }}
+        run: |
+          cargo test --locked -p athelnosd live_docker_restore_drill -- --ignored --nocapture | tee "$RUNNER_TEMP/drill.log"
+          for mode in success failure cancel; do
+            grep -Fxq "$ATHELNOS_DRILL_ENGINE $mode: isolated target observed and cleaned; source unchanged" "$RUNNER_TEMP/drill.log"
+          done
+
   # The one check the main branch ruleset requires. Add new jobs to `needs`
   # instead of adding them to the ruleset.
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [actionlint, zizmor, dependency-review, tests]
+    needs: [actionlint, zizmor, dependency-review, tests, migrations-mysql, audit-minio, restore-drills]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     steps:
-      - name: Check every job passed
+      - name: Check every required job passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          ACTIONLINT: ${{ needs.actionlint.result }}
+          ZIZMOR: ${{ needs.zizmor.result }}
+          DEPENDENCY_REVIEW: ${{ needs['dependency-review'].result }}
+          TESTS: ${{ needs.tests.result }}
+          MIGRATIONS_MYSQL: ${{ needs['migrations-mysql'].result }}
+          AUDIT_MINIO: ${{ needs['audit-minio'].result }}
+          RESTORE_DRILLS: ${{ needs['restore-drills'].result }}
         run: |
-          for result in $RESULTS; do
-            case "$result" in
-              success|skipped) ;;
-              *) echo "A job ended with: $result"; exit 1 ;;
-            esac
-          done
+          failed=0
+          check() {
+            name="$1"
+            result="$2"
+            if [ "$result" = "success" ]; then
+              return 0
+            fi
+            if [ "$result" = "skipped" ]; then
+              case "$name" in
+                dependency-review) [ "$GITHUB_EVENT_NAME" = pull_request ] || return 0 ;;
+                restore-drills)
+                  case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+                    push:refs/heads/main|workflow_dispatch:refs/heads/main) ;;
+                    *) return 0 ;;
+                  esac ;;
+              esac
+            fi
+            echo "::error::$name ended with: $result"
+            failed=1
+          }
+          check actionlint "$ACTIONLINT"
+          check zizmor "$ZIZMOR"
+          check dependency-review "$DEPENDENCY_REVIEW"
+          check tests "$TESTS"
+          check migrations-mysql "$MIGRATIONS_MYSQL"
+          check audit-minio "$AUDIT_MINIO"
+          check restore-drills "$RESTORE_DRILLS"
+          exit "$failed"

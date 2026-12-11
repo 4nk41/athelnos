@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\AccountEvent;
 use App\Models\Activity;
 use App\Models\AdminAction;
+use App\Models\AuditArchive;
 use App\Models\ImpersonationSession;
 use App\Models\LogEntry;
 use App\Models\Machine;
@@ -26,9 +27,10 @@ use PDOException;
 
 class PruneLogs extends Command
 {
-    protected $signature = 'logs:prune';
+    protected $signature = 'logs:prune
+        {--force : Delete activity past retention even when no completed archive covers it}';
 
-    protected $description = 'Delete service log lines older than each workspace\'s plan keeps them, activity past the plan\'s 90 to 365 days, account events past a year (failed sign-ins past 90 days), staff actions and View as history past two years, machine usage history older than 30 days, service usage readings past a day (thinned to one a minute after an hour), site traffic minutes past two days and hours past 90 days, and spent MCP access';
+    protected $description = 'Delete service log lines older than each workspace\'s plan keeps them, archived activity past the plan\'s 90 to 365 days (or any old activity with --force), account events past a year (failed sign-ins past 90 days), staff actions and View as history past two years, machine usage history older than 30 days, service usage readings past a day (thinned to one a minute after an hour), site traffic minutes past two days and hours past 90 days, and spent MCP access';
 
     public function handle(): int
     {
@@ -69,14 +71,28 @@ class PruneLogs extends Command
         $this->info("Deleted {$deleted} log lines.");
 
         $activity = 0;
-        Workspace::query()->select(['id', 'plan'])->chunkById(200, function ($workspaces) use (&$activity): void {
-            foreach ($workspaces->groupBy(fn (Workspace $w) => $w->activityRetentionDays()) as $days => $group) {
-                $activity += Activity::query()
-                    ->whereIn('workspace_id', $group->modelKeys())
-                    ->where('created_at', '<', now()->subDays((int) $days))
-                    ->delete();
-            }
-        });
+        $force = (bool) $this->option('force');
+        $archived = $force ? [] : $this->archivedActivityRanges();
+
+        if ($force || $archived !== []) {
+            Workspace::query()->select(['id', 'plan'])->chunkById(200, function ($workspaces) use (&$activity, $force, $archived): void {
+                foreach ($workspaces->groupBy(fn (Workspace $w) => $w->activityRetentionDays()) as $days => $group) {
+                    $query = Activity::query()
+                        ->whereIn('workspace_id', $group->modelKeys())
+                        ->where('created_at', '<', now()->subDays((int) $days));
+
+                    if (! $force) {
+                        $query->where(function ($query) use ($archived): void {
+                            foreach ($archived as [$from, $through]) {
+                                $query->orWhereBetween('id', [$from, $through]);
+                            }
+                        });
+                    }
+
+                    $activity += $query->delete();
+                }
+            });
+        }
         $this->info("Deleted {$activity} activity entries.");
 
         $account = AccountEvent::prune();
@@ -107,5 +123,39 @@ class PruneLogs extends Command
         $this->info("Deleted {$calls} MCP calls and {$tokens} ended MCP connections.");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Activity IDs that a completed archive actually covers. A record is only
+     * trusted when its entry count fills its whole id span, so gaps and
+     * ambiguous or incomplete ranges are left alone.
+     *
+     * @return list<array{0: int, 1: int}>
+     */
+    private function archivedActivityRanges(): array
+    {
+        /** @var list<array{0: int, 1: int}> $ranges */
+        $ranges = [];
+
+        foreach (AuditArchive::query()->orderBy('from_id')->orderBy('id')->get() as $archive) {
+            $from = (int) $archive->from_id;
+            $through = (int) $archive->through_id;
+            $span = $through - $from + 1;
+
+            if ($from < 1 || $span < 1 || (int) $archive->entries !== $span) {
+                continue;
+            }
+
+            $last = array_key_last($ranges);
+            if ($last !== null && $from <= $ranges[$last][1] + 1) {
+                $ranges[$last] = [$ranges[$last][0], max($ranges[$last][1], $through)];
+
+                continue;
+            }
+
+            $ranges[] = [$from, $through];
+        }
+
+        return $ranges;
     }
 }

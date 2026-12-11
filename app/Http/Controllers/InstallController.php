@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Workspaces\CreateWorkspace;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
@@ -352,13 +353,24 @@ class InstallController extends Controller
             return redirect('/install?step=owner')->withErrors(['email' => 'There’s an account with that email already.']);
         }
 
-        $user = DB::transaction(function () use ($owner, $createWorkspace): User {
-            $user = User::create(['name' => $owner['name'], 'email' => $owner['email'], 'password' => $owner['password']]);
-            $user->forceFill(['email_verified_at' => now(), 'password_set_at' => now()])->save();
-            $createWorkspace->create($user, $owner['slug'], $owner['workspace']);
+        /** @var User|null $user */
+        $user = Cache::lock(CreateNewUser::FIRST_OWNER_LOCK, 30)->block(15, function () use ($owner, $createWorkspace): ?User {
+            if ($this->installer->isSetUp()) {
+                return null;
+            }
 
-            return $user;
+            return DB::transaction(function () use ($owner, $createWorkspace): User {
+                $user = User::create(['name' => $owner['name'], 'email' => $owner['email'], 'password' => $owner['password']]);
+                $user->forceFill(['email_verified_at' => now(), 'password_set_at' => now()])->save();
+                $createWorkspace->create($user, $owner['slug'], $owner['workspace']);
+
+                return $user;
+            });
         });
+        if ($user === null) {
+            return redirect(rtrim((string) config('app.url'), '/').'/login');
+        }
+
         $this->installer->markSetUp();
 
         $request->session()->forget(['install', EnsureInstalling::SESSION_KEY]);

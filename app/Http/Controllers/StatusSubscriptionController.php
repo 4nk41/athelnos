@@ -61,7 +61,7 @@ class StatusSubscriptionController extends Controller
     {
         $page = $this->page($slug);
         $report = $page instanceof WorkspaceStatusPage
-            ? (new FleetStatusReport($page))->toArray()
+            ? FleetStatusReport::forPublicRequest($page, request())
             : (new StatusReport($page))->toArray();
         $pageUrl = route('status.show', $slug);
 

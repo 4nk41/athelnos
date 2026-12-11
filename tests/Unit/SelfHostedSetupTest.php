@@ -23,9 +23,14 @@ test('Redis asks for the password the install sets, and the panel sends it', fun
         ->and(selfHostedFile('docker/self-hosted/athelnos-panel'))->toContain('set_env REDIS_PASSWORD');
 });
 
-test('the gateway is built from the daemon commit the panel is tested with', function () {
-    expect(selfHostedFile('docker/self-hosted/Dockerfile'))->toMatch('/ARG DAEMON_COMMIT=[0-9a-f]{40}\n/')
-        ->toContain('rev-parse HEAD)" = "${DAEMON_COMMIT}"');
+test('the gateway is built only from the supplied local daemon context', function () {
+    $compose = Yaml::parse(selfHostedFile('docker/self-hosted/compose.yaml'));
+
+    expect(selfHostedFile('docker/self-hosted/Dockerfile'))->toContain('FROM scratch AS daemon')
+        ->toContain('COPY --from=daemon Cargo.toml Cargo.lock ./', 'COPY --from=daemon crates ./crates')
+        ->toContain('cargo build --release --locked -p athelnos-gateway')
+        ->not->toContain('git clone https://github.com/serveroshq/daemon', 'ARG APP_URL=https://serveros.com')
+        ->and($compose['x-panel']['environment']['DAEMON_INSTALL_READY'])->toBe('${DAEMON_INSTALL_READY:-false}');
 });
 
 test('the plain-server steps keep the code out of the web server user’s hands', function () {

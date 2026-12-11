@@ -103,6 +103,6 @@ class WorkspaceInvitation extends Model
 
     public function isFor(User $user): bool
     {
-        return strcasecmp($this->email, $user->email) === 0;
+        return $user->hasVerifiedEmail() && strcasecmp($this->email, $user->email) === 0;
     }
 }

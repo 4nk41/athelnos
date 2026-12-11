@@ -188,10 +188,11 @@ class DaemonJobQueue
      * @param  array{kind: string, job: array<string, mixed>, service: string|null}|null  $then
      * @param  array<string, mixed>  $meta  what the activity log keeps instead of the job itself
      * @param  array<string, string>  $secretEnv  settings added to the job's env as it's sent, never stored (a one-off key)
+     * @param  (callable(DaemonJob): void)|null  $beforeSend  saves the row that points at the job before it can report back
      *
      * @throws RuntimeException
      */
-    public function queue(Machine $machine, User $user, string $kind, array $job, ?string $service, int $timeoutSecs = 300, ?array $then = null, array $meta = [], bool $hold = false, ?string $trigger = null, bool $audit = true, array $secretEnv = []): DaemonJob
+    public function queue(Machine $machine, User $user, string $kind, array $job, ?string $service, int $timeoutSecs = 300, ?array $then = null, array $meta = [], bool $hold = false, ?string $trigger = null, bool $audit = true, array $secretEnv = [], ?callable $beforeSend = null): DaemonJob
     {
         if (($reason = self::needsPlan($machine, $kind, $job)) !== null) {
             throw new RuntimeException($reason);
@@ -223,7 +224,7 @@ class DaemonJobQueue
 
         $group = $hold ? null : self::guardGroup($kind);
 
-        $record = DB::transaction(function () use ($machine, $user, $session, $kind, $command, $service, $hold, $then, $trigger, $job, $group): DaemonJob {
+        $record = DB::transaction(function () use ($machine, $user, $session, $kind, $command, $service, $hold, $then, $trigger, $job, $group, $beforeSend): DaemonJob {
             if ($group !== null) {
                 Machine::query()->whereKey($machine->id)->lockForUpdate()->first();
                 $active = DaemonJob::query()
@@ -244,6 +245,9 @@ class DaemonJobQueue
                     };
                     if ($active->kind === $kind && $same) {
                         AuditContext::nothingChanged();
+                        if ($beforeSend !== null) {
+                            $beforeSend($active);
+                        }
 
                         return $active;
                     }
@@ -259,7 +263,7 @@ class DaemonJobQueue
                 }
             }
 
-            return DaemonJob::query()->create([
+            $record = DaemonJob::query()->create([
                 'id' => (string) Str::uuid(),
                 'machine_id' => $machine->id,
                 'user_id' => $user->id,
@@ -275,6 +279,13 @@ class DaemonJobQueue
                 'trigger' => $trigger,
                 'held' => $hold,
             ]);
+
+            // Commit the linkage with the job, before dispatch.
+            if ($beforeSend !== null) {
+                $beforeSend($record);
+            }
+
+            return $record;
         });
 
         // An idempotent return is the job already on its way: no second row,
@@ -448,34 +459,46 @@ class DaemonJobQueue
         return in_array($from['via'] ?? null, ['mcp', 'api'], true) && is_string($from['call'] ?? null) ? $from['call'] : null;
     }
 
+    /** Request cancellation without assuming the daemon has finished. */
+    public function requestCancellation(DaemonJob $job): bool
+    {
+        if ($job->machine->uid === null) {
+            return false;
+        }
+
+        try {
+            $this->gateway->control($job->machine, ['type' => 'cancel_job', 'job_id' => $job->id]);
+
+            return true;
+        } catch (RuntimeException) {
+            return false;
+        }
+    }
+
     /**
-     * Stops waiting on a queued or running job: it's marked cancelled here,
-     * and a job the machine has is cancelled there too (every daemon takes
-     * cancel_job). If the machine finishes it anyway, that's still recorded.
+     * Stops waiting on a queued or running job after the gateway takes the
+     * cancel request. A gateway response is not a daemon completion report.
      */
-    public function stopWaiting(DaemonJob $job): void
+    public function stopWaiting(DaemonJob $job): bool
     {
         $held = $job->held;
-        $sent = false;
-        if (! $held && $job->machine->uid !== null) {
-            try {
-                $this->gateway->control($job->machine, ['type' => 'cancel_job', 'job_id' => $job->id]);
-                $sent = true;
-            } catch (RuntimeException) {
-                // Offline, or no gateway: the panel stops waiting all the same.
-            }
+        $sent = ! $held && $this->requestCancellation($job);
+        if (! $held && ! $sent) {
+            return false;
         }
         $job->forceFill([
             'state' => 'cancelled',
             'held' => false,
             'error' => $held
                 ? ['phase' => 'panel', 'message' => 'Cancelled before it was sent to the machine.']
-                : ['phase' => 'panel', 'message' => $sent ? DaemonJob::STOPPED : DaemonJob::STOPPED_WAITING, 'stopped' => true],
+                : ['phase' => 'panel', 'message' => DaemonJob::STOPPED, 'stopped' => true],
             'finished_at' => now(),
         ])->save();
         if (! $held && in_array($job->kind, DaemonJob::LONG_KINDS, true) && is_string($job->service)) {
             app(DeployOnPush::class)->release($job->machine, $job->service);
         }
+
+        return true;
     }
 
     public function retry(DaemonJob $job, User $user): DaemonJob

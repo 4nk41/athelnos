@@ -399,6 +399,19 @@ test('when Google is required, a password session is sent through Google', funct
         ->assertInertia(fn (Assert $page) => $page->component('workspace/settings/Members'));
 });
 
+test('an unverified domain cannot satisfy required Google sign-in', function () {
+    $workspace = Workspace::factory()->onPlan(Plan::Pro)->create(['name' => 'Acme']);
+    $workspace->forceFill(['require_google_sign_in' => true])->save();
+    $workspace->emailDomains()->create(['domain' => 'acme.com']);
+    $sam = User::factory()->create(['email' => 'sam@acme.com']);
+    $workspace->members()->attach($sam, ['role' => 'admin']);
+
+    $this->actingAs($sam)->withSession([GoogleTeamAccess::VIA => 'google', GoogleTeamAccess::HD => 'acme.com'])
+        ->get(gtaHost($workspace, '/settings/members'))
+        ->assertInertia(fn (Assert $page) => $page->component('auth/GoogleSignInRequired')
+            ->where('workspace', $workspace->name));
+});
+
 test('the owner always gets in, however they signed in', function () {
     $workspace = verifiedDomainFor(join: 'off', attributes: ['require_google_sign_in' => true]);
 

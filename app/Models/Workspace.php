@@ -254,7 +254,7 @@ class Workspace extends Model
         }
 
         return $via === 'google' && $hd !== null
-            && $this->emailDomains()->where('domain', strtolower($hd))->exists();
+            && $this->emailDomains()->where('domain', strtolower($hd))->whereNotNull('verified_at')->exists();
     }
 
     public function hasScim(): bool

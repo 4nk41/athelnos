@@ -131,6 +131,23 @@ test('a machine keeps the name someone gave it when its daemon reconnects, and f
     expect($machine->fresh()->name)->toBe('Shop database');
 });
 
+test('a gateway hello with a non-scalar machine id is turned down by validation, not the rate limiter', function () {
+    config()->set('daemon.gateway_secret', 'test-gateway-secret');
+    $headers = ['X-Gateway-Secret' => 'test-gateway-secret'];
+
+    foreach ([['nested' => true], ['x'], 'not-a-uuid'] as $machineId) {
+        $this->postJson('/api/gateway/hello', [
+            'serial' => 'abc123',
+            'hello' => [
+                'machine_id' => $machineId,
+                'daemon_version' => 'v0.1.0',
+                'supported_majors' => [1],
+                'facts' => [],
+            ],
+        ], $headers)->assertStatus(422)->assertJsonValidationErrors('hello.machine_id');
+    }
+});
+
 test('a machine behind NAT on an overlay network shows the address it connects from, not its overlay address', function () {
     config()->set('daemon.install_ready', true);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();

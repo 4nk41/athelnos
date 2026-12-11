@@ -176,7 +176,7 @@ test('activity is kept as long as the workspace’s plan says', function () {
         }
     }
 
-    $this->artisan('logs:prune')->assertSuccessful();
+    $this->artisan('logs:prune', ['--force' => true])->assertSuccessful();
 
     $kept = fn (Workspace $w) => Activity::query()->where('workspace_id', $w->id)->orderBy('id')->pluck('subject')->all();
     expect($kept($trial))->toBe(['30'])

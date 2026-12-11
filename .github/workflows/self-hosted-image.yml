@@ -3,9 +3,11 @@ name: Self-hosted image
 on:
     workflow_dispatch:
         inputs:
-            version:
-                description: 'Version to publish, like 1.0.0 (no v)'
-                required: true
+            daemon_repository:
+                description: 'Private owner/athelnos-daemon (defaults to DAEMON_REPOSITORY)'
+                type: string
+            daemon_ref:
+                description: 'Full daemon commit SHA (defaults to DAEMON_REF)'
                 type: string
     push:
         tags:
@@ -17,87 +19,59 @@ concurrency:
     group: self-hosted-image-${{ github.ref }}
     cancel-in-progress: false
 
-env:
-    IMAGE: ghcr.io/serveroshq/panel
-
 jobs:
     prepare:
-        name: Version and panel-ee
+        name: Validate repository and source pin
         runs-on: ubuntu-24.04
-        timeout-minutes: 15
-        environment: self-hosted-image
-        permissions:
-            contents: read
+        timeout-minutes: 5
         outputs:
             version: ${{ steps.version.outputs.version }}
-            tags: ${{ steps.version.outputs.tags }}
-            created: ${{ steps.version.outputs.created }}
+            image: ${{ steps.version.outputs.image }}
+            daemon_repository: ${{ steps.version.outputs.daemon_repository }}
+            daemon_ref: ${{ steps.version.outputs.daemon_ref }}
         steps:
-            - name: Work out the version
+            - name: Validate inputs
               id: version
               env:
-                  INPUT_VERSION: ${{ inputs.version }}
+                  REPO: ${{ github.repository }}
+                  OWNER: ${{ github.repository_owner }}
+                  PRIVATE: ${{ github.event.repository.private }}
                   REF_NAME: ${{ github.ref_name }}
+                  REF_TYPE: ${{ github.ref_type }}
                   EVENT_NAME: ${{ github.event_name }}
+                  DAEMON_REPOSITORY: ${{ inputs.daemon_repository || vars.DAEMON_REPOSITORY }}
+                  DAEMON_REF: ${{ inputs.daemon_ref || vars.DAEMON_REF }}
               run: |
-                  if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-                      version="$INPUT_VERSION"
-                  else
+                  if [[ "$PRIVATE" != true || "$REPO" != "$OWNER/athelnos-panel" ]]; then
+                      echo '::error::This workflow is for the private athelnos-panel repository only.'
+                      exit 1
+                  fi
+                  if [[ "${DAEMON_REPOSITORY,,}" != "${OWNER,,}/athelnos-daemon" || ! "$DAEMON_REF" =~ ^[0-9a-f]{40}$ ]]; then
+                      echo '::error::Set the private sibling repository and its full lowercase commit SHA.'
+                      exit 1
+                  fi
+                  if [[ "$EVENT_NAME" = workflow_dispatch && "$REF_TYPE" = branch && "$REF_NAME" = main ]]; then
+                      version=0.0.0-ci
+                  elif [[ "$EVENT_NAME" = push && "$REF_TYPE" = tag && "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
                       version="${REF_NAME#v}"
-                  fi
-                  if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
-                      echo "::error::Not a version like 1.0.0 or 1.0.0-rc.1: $version"
+                  else
+                      echo '::error::Dispatch on main for CI; publishing requires an approved vX.Y.Z tag push.'
                       exit 1
                   fi
-                  tags="$IMAGE:$version"
-                  case "$version" in
-                      *-*) ;;
-                      *) tags="$tags,$IMAGE:latest" ;;
-                  esac
                   {
-                      echo "version=$version"
-                      echo "tags=$tags"
-                      echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+                      printf 'version=%s\nimage=ghcr.io/%s\n' "$version" "${REPO,,}"
+                      printf 'daemon_repository=%s\ndaemon_ref=%s\n' "$DAEMON_REPOSITORY" "$DAEMON_REF"
                   } >> "$GITHUB_OUTPUT"
-
-            - name: Checkout code
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-
-            - name: Add panel-ee to the lock
-              env:
-                  COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
-              run: |
-                  if [ -z "$COMPOSER_AUTH" ]; then
-                      echo "::error::COMPOSER_AUTH isn't set in the self-hosted-image environment, so panel-ee can't be added."
-                      exit 1
-                  fi
-                  composer config repositories.panel-ee vcs https://github.com/serveroshq/panel-ee
-                  composer require --no-update serveroshq/panel-ee:dev-main
-                  composer update serveroshq/panel-ee --no-install --no-scripts --ignore-platform-reqs --no-interaction
-
-            - name: Keep the lock for both builds
-              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              with:
-                  name: composer-files
-                  path: |
-                      composer.json
-                      composer.lock
-                  retention-days: 1
-                  if-no-files-found: error
 
     build:
         name: Build ${{ matrix.arch }}
         needs: prepare
         runs-on: ${{ matrix.runner }}
         timeout-minutes: 90
-        environment: self-hosted-image
         permissions:
             contents: read
-            packages: write # push each architecture's image by digest
         strategy:
-            fail-fast: true
+            fail-fast: false
             matrix:
                 include:
                     - arch: amd64
@@ -105,84 +79,109 @@ jobs:
                     - arch: arm64
                       runner: ubuntu-24.04-arm
         steps:
-            - name: Checkout code
+            - name: Checkout panel
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
+                  path: panel
 
-            - name: Use the lock with panel-ee
-              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+            - name: Require the read-only sibling token
+              env:
+                  DAEMON_REPO_TOKEN: ${{ secrets.DAEMON_REPO_TOKEN }}
+              run: test -n "$DAEMON_REPO_TOKEN" || { echo '::error::DAEMON_REPO_TOKEN is required.'; exit 1; }
+
+            - name: Checkout the pinned daemon sibling
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  name: composer-files
+                  repository: ${{ needs.prepare.outputs.daemon_repository }}
+                  ref: ${{ needs.prepare.outputs.daemon_ref }}
+                  token: ${{ secrets.DAEMON_REPO_TOKEN }}
+                  persist-credentials: false
+                  path: daemon
+
+            - name: Verify and export the daemon context
+              shell: bash
+              env:
+                  DAEMON_REF: ${{ needs.prepare.outputs.daemon_ref }}
+              run: |
+                  test "$(git -C panel rev-parse HEAD)" = "$GITHUB_SHA"
+                  test "$(git -C daemon rev-parse HEAD)" = "$DAEMON_REF"
+                  mkdir "$RUNNER_TEMP/daemon-context"
+                  git -C daemon archive "$DAEMON_REF" | tar -xf - -C "$RUNNER_TEMP/daemon-context"
+                  printf 'Panel: `%s`\n\nDaemon context: `%s`\n' "$GITHUB_SHA" "$DAEMON_REF" >> "$GITHUB_STEP_SUMMARY"
 
             - name: Set up Buildx
               uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-            - name: Log in to ghcr.io
-              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-              with:
-                  registry: ghcr.io
-                  username: ${{ github.actor }}
-                  password: ${{ secrets.GITHUB_TOKEN }}
-
-            - name: Build and push by digest
-              id: build
+            - name: Build the panel image locally
               uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-              env:
-                  COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
               with:
-                  context: .
-                  file: docker/self-hosted/Dockerfile
+                  context: panel
+                  file: panel/docker/self-hosted/Dockerfile
+                  build-contexts: daemon=${{ runner.temp }}/daemon-context
                   platforms: linux/${{ matrix.arch }}
-                  secret-envs: composer_auth=COMPOSER_AUTH
-                  build-args: ATHELNOS_VERSION=${{ needs.prepare.outputs.version }}
-                  outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
-                  cache-from: type=gha,scope=self-hosted-${{ matrix.arch }}
-                  cache-to: type=gha,mode=max,scope=self-hosted-${{ matrix.arch }}
+                  build-args: |
+                      ATHELNOS_VERSION=${{ needs.prepare.outputs.version }}
+                      DAEMON_VERSION=${{ needs.prepare.outputs.daemon_ref }}
+                  load: true
+                  tags: athelnos-panel-ci:${{ matrix.arch }}
                   provenance: false
                   labels: |
                       org.opencontainers.image.title=AthelnOS panel
-                      org.opencontainers.image.description=The AthelnOS panel for your own server. Contains the commercial serveroshq/panel-ee package, off until a license key is added.
-                      org.opencontainers.image.url=https://serveros.com
-                      org.opencontainers.image.source=https://github.com/serveroshq/panel
-                      org.opencontainers.image.documentation=https://github.com/serveroshq/panel/blob/main/docs/self-hosting.md
-                      org.opencontainers.image.vendor=AthelnOS Cloud Ltd
+                      org.opencontainers.image.description=The self-hosted AthelnOS panel
+                      org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
                       org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
-                      org.opencontainers.image.created=${{ needs.prepare.outputs.created }}
                       org.opencontainers.image.revision=${{ github.sha }}
-                      org.opencontainers.image.licenses=AGPL-3.0-only AND LicenseRef-AthelnOS-Commercial
-                      com.athelnos.edition=official
-                      com.athelnos.license-note=The panel is AGPL-3.0-only (source at github.com/serveroshq/panel). This image also contains serveroshq/panel-ee under the AthelnOS Commercial License (vendor/serveroshq/panel-ee/LICENSE).
+                      org.opencontainers.image.licenses=AGPL-3.0-only
+                      com.athelnos.gateway.revision=${{ needs.prepare.outputs.daemon_ref }}
 
-            - name: Note the digest
+            - name: Verify bundled gateway and Compose configuration
               env:
-                  DIGEST: ${{ steps.build.outputs.digest }}
+                  ATHELNOS_IMAGE: athelnos-panel-ci:${{ matrix.arch }}
+                  ATHELNOS_DOMAIN: athelnos.invalid
+                  APP_KEY: ci-config-only
+                  DB_PASSWORD: ci-config-only
+                  DAEMON_GATEWAY_SECRET: ci-config-only
+                  DAEMON_REF: ${{ needs.prepare.outputs.daemon_ref }}
               run: |
-                  mkdir -p "$RUNNER_TEMP/digests"
-                  touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+                  test "$(docker image inspect --format '{{ index .Config.Labels "com.athelnos.gateway.revision" }}' "$ATHELNOS_IMAGE")" = "$DAEMON_REF"
+                  test "$(docker image inspect --format '{{ index .Config.Labels "com.athelnos.gateway.version" }}' "$ATHELNOS_IMAGE")" = "$DAEMON_REF"
+                  docker run --rm --network none --pull=never --entrypoint /bin/sh "$ATHELNOS_IMAGE" \
+                      -ec 'test -f /app/LICENSE; exec /usr/local/bin/athelnos-gateway --version'
+                  docker compose -f panel/docker/self-hosted/compose.yaml config --quiet
 
-            - name: Keep the digest
+            - name: Keep a release image for the protected publish job
+              if: github.event_name == 'push' && github.ref_type == 'tag'
+              env:
+                  ARCH: ${{ matrix.arch }}
+              run: docker image save -o "$RUNNER_TEMP/image-$ARCH.tar" "athelnos-panel-ci:$ARCH"
+
+            - name: Upload the release image
+              if: github.event_name == 'push' && github.ref_type == 'tag'
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: digest-${{ matrix.arch }}
-                  path: ${{ runner.temp }}/digests/*
+                  name: image-${{ matrix.arch }}
+                  path: ${{ runner.temp }}/image-${{ matrix.arch }}.tar
+                  compression-level: 0
                   retention-days: 1
                   if-no-files-found: error
 
     publish:
-        name: Publish ghcr.io/serveroshq/panel
+        name: Publish the private multi-architecture image
         needs: [prepare, build]
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         runs-on: ubuntu-24.04
-        timeout-minutes: 15
+        timeout-minutes: 30
+        environment: self-hosted-image
         permissions:
-            packages: write # tag the two digests as one image
+            packages: write
         steps:
-            - name: Collect the digests
+            - name: Fetch both verified images
               uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
-                  pattern: digest-*
+                  pattern: image-*
                   merge-multiple: true
-                  path: ${{ runner.temp }}/digests
+                  path: ${{ runner.temp }}/images
 
             - name: Set up Buildx
               uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -192,28 +191,33 @@ jobs:
               with:
                   registry: ghcr.io
                   username: ${{ github.actor }}
-                  password: ${{ secrets.GITHUB_TOKEN }}
+                  password: ${{ github.token }}
 
-            - name: Tag both architectures as one image
-              working-directory: ${{ runner.temp }}/digests
+            - name: Publish both architectures by digest in one image index
+              shell: bash
               env:
-                  TAGS: ${{ needs.prepare.outputs.tags }}
+                  IMAGE: ${{ needs.prepare.outputs.image }}
                   VERSION: ${{ needs.prepare.outputs.version }}
+                  DAEMON_REF: ${{ needs.prepare.outputs.daemon_ref }}
               run: |
-                  args=()
-                  IFS=',' read -ra tags <<< "$TAGS"
-                  for tag in "${tags[@]}"; do
-                      args+=(--tag "$tag")
-                  done
+                  args=(--tag "$IMAGE:$VERSION")
+                  [[ "$VERSION" == *-* ]] || args+=(--tag "$IMAGE:latest")
                   digests=()
-                  for digest in *; do
-                      digests+=("$IMAGE@sha256:$digest")
+                  for arch in amd64 arm64; do
+                      docker image load -i "$RUNNER_TEMP/images/image-$arch.tar"
+                      local_tag="athelnos-panel-ci:$arch"
+                      test "$(docker image inspect --format '{{.Architecture}}' "$local_tag")" = "$arch"
+                      test "$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$local_tag")" = "$GITHUB_SHA"
+                      test "$(docker image inspect --format '{{ index .Config.Labels "com.athelnos.gateway.revision" }}' "$local_tag")" = "$DAEMON_REF"
+                      staging="$IMAGE:build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$arch"
+                      docker image tag "$local_tag" "$staging"
+                      docker image push "$staging" | tee "$RUNNER_TEMP/push-$arch.log"
+                      digest=$(awk '$2 == "digest:" {print $3}' "$RUNNER_TEMP/push-$arch.log")
+                      [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+                      digests+=("$IMAGE@$digest")
                   done
-                  [ "${#digests[@]}" -eq 2 ] || { echo "::error::Expected 2 digests, got ${#digests[@]}"; exit 1; }
-                  docker buildx imagetools create "${args[@]}" \
-                      --annotation "index:org.opencontainers.image.description=The AthelnOS panel for your own server. Contains the commercial serveroshq/panel-ee package, off until a license key is added." \
-                      --annotation "index:org.opencontainers.image.source=https://github.com/serveroshq/panel" \
-                      --annotation "index:org.opencontainers.image.licenses=AGPL-3.0-only AND LicenseRef-AthelnOS-Commercial" \
-                      --annotation "index:org.opencontainers.image.version=$VERSION" \
-                      "${digests[@]}"
-                  docker buildx imagetools inspect "$IMAGE:$VERSION"
+                  docker buildx imagetools create "${args[@]}" "${digests[@]}"
+                  docker buildx imagetools inspect "$IMAGE:$VERSION" --raw | jq -e \
+                      --arg amd64 "${digests[0]#*@}" --arg arm64 "${digests[1]#*@}" '
+                      ([.manifests[] | [.platform.os, .platform.architecture, .digest]] | sort)
+                      == [["linux", "amd64", $amd64], ["linux", "arm64", $arm64]]'

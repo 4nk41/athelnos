@@ -23,12 +23,13 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /** @return array{0: Workspace, 1: Machine, 2: string} */
-function backupWorkspace(?object $storage = null): array
+function backupWorkspace(?object $storage = null, int $controlStatus = 202): array
 {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     Http::fake([
+        '127.0.0.1:8090/machines/*/control' => Http::response(['queued' => true], $controlStatus),
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
         '*' => $storage ?? Http::response('', 200),
     ]);
@@ -1148,6 +1149,147 @@ test('a restore or test restore is refused while another backup job is active', 
         ->assertJsonPath('error', 'A test restore is already running. Wait for it to finish.');
 
     expect(DaemonJob::query()->where('kind', 'backup_drill')->count())->toBe(1);
+});
+
+test('a backup that reports back while its job is being sent still lands in history', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    $machine->forceFill(['backup_destination_id' => s3Destination($workspace)->id])->save();
+
+    Http::fake(function (GatewayRequest $request) {
+        if (str_ends_with($request->url(), '/commands')) {
+            $job = DaemonJob::query()->findOrFail($request->data()['id']);
+            $job->forceFill(['state' => 'succeeded', 'result' => ['snapshot' => 'fast', 'bytes' => 7], 'finished_at' => now()])->save();
+            BackupRunner::record($job);
+        }
+
+        return Http::response(['queued' => true], 202);
+    });
+
+    $this->actingAs($workspace->owner)->postJson($base."/machines/{$machine->id}/backups/run")
+        ->assertAccepted()->assertJson(['started' => 1]);
+
+    $backup = Backup::query()->sole();
+    expect($backup->state)->toBe('succeeded')
+        ->and($backup->daemon_job_id)->not->toBeNull()
+        ->and($backup->snapshot)->toBe('fast')
+        ->and($backup->bytes)->toBe(7);
+});
+
+test('a drill that fails while its job is being sent records the failure, not a stuck queue', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    $backup = finishedBackup($machine, 'gone');
+
+    Http::fake(function (GatewayRequest $request) {
+        if (str_ends_with($request->url(), '/commands')) {
+            $job = DaemonJob::query()->findOrFail($request->data()['id']);
+            $job->forceFill([
+                'state' => 'failed',
+                'error' => ['phase' => 'verify', 'message' => 'snapshot gone is no longer kept on the machine'],
+                'finished_at' => now(),
+            ])->save();
+            BackupRunner::recordDrill($job);
+        }
+
+        return Http::response(['queued' => true], 202);
+    });
+
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/drill", ['confirm' => 'athelnos-mc-mc-1'])
+        ->assertAccepted();
+
+    expect($backup->fresh())->drill_state->toBe('failed')
+        ->drill_error->toContain('no longer kept on game-box')
+        ->and($backup->fresh()->drill_job_id)->not->toBeNull()
+        ->and(Activity::query()->where('action', 'backup.drill_failed')->count())->toBe(1);
+});
+
+test('a drill that raced another request links to its job instead of sending a second', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    $backup = finishedBackup($machine, 'snap');
+
+    $running = DaemonJob::query()->create([
+        'id' => (string) Str::uuid(),
+        'machine_id' => $machine->id,
+        'kind' => 'backup_drill',
+        'service' => 'docker:mc',
+        'state' => 'queued',
+        'log' => [],
+        'command' => ['timeout_secs' => 21600, 'job' => ['type' => 'backup_drill', 'service' => 'docker:mc', 'snapshot' => 'snap']],
+    ]);
+
+    $response = $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/drill", ['confirm' => 'athelnos-mc-mc-1'])
+        ->assertAccepted();
+
+    expect($response->json('jobId'))->toBe($running->id)
+        ->and($backup->fresh()->drill_job_id)->toBe($running->id)
+        ->and($backup->fresh()->drill_state)->toBe('queued')
+        ->and(DaemonJob::query()->where('kind', 'backup_drill')->count())->toBe(1)
+        ->and(commandsSent())->toBe([]);
+});
+
+test('a stale drill is cancelled and replaced, and its late result cannot overwrite the new attempt', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    $backup = finishedBackup($machine, 'snap');
+
+    $stale = DaemonJob::query()->create([
+        'id' => (string) Str::uuid(),
+        'machine_id' => $machine->id,
+        'kind' => 'backup_drill',
+        'service' => 'docker:mc',
+        'state' => 'running',
+        'log' => [],
+        'command' => ['timeout_secs' => 21600, 'job' => ['type' => 'backup_drill', 'service' => 'docker:mc', 'snapshot' => 'snap']],
+    ]);
+    DB::table('daemon_jobs')->where('id', $stale->id)->update(['updated_at' => now()->subMinutes(20)]);
+    $backup->forceFill(['drill_job_id' => $stale->id, 'drill_state' => 'running'])->save();
+
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/drill", ['confirm' => 'athelnos-mc-mc-1'])
+        ->assertConflict();
+    expect($stale->fresh()->state)->toBe('running')->and(commandsSent())->toBe([]);
+
+    $stale->forceFill(['state' => 'cancelled', 'finished_at' => now()])->save();
+    $this->postJson($base."/backups/{$backup->id}/drill", ['confirm' => 'athelnos-mc-mc-1'])->assertAccepted();
+
+    $replacement = $backup->fresh();
+    expect($stale->fresh()->state)->toBe('cancelled')
+        ->and($replacement->drill_job_id)->not->toBe($stale->id)
+        ->and($replacement->drill_state)->toBe('queued')
+        ->and(DaemonJob::query()->where('kind', 'backup_drill')->count())->toBe(2)
+        ->and(commandsSent())->toHaveCount(1);
+
+    // The cancelled job's last word arrives after a newer drill started: it
+    // is answered for its own row only, never the current attempt.
+    $stale->forceFill(['state' => 'succeeded', 'result' => ['verified' => true], 'finished_at' => now()])->save();
+    BackupRunner::recordDrill($stale);
+
+    expect($backup->fresh())->drill_state->toBe('queued')
+        ->drill_report->toBeNull()
+        ->drill_job_id->toBe($replacement->drill_job_id);
+});
+
+test('a stale drill the gateway cannot cancel stays running and no second drill is sent', function () {
+    [$workspace, $machine, $base] = backupWorkspace(controlStatus: 500);
+    $backup = finishedBackup($machine, 'snap');
+
+    $stale = DaemonJob::query()->create([
+        'id' => (string) Str::uuid(),
+        'machine_id' => $machine->id,
+        'kind' => 'backup_drill',
+        'service' => 'docker:mc',
+        'state' => 'running',
+        'log' => [],
+        'command' => ['timeout_secs' => 21600, 'job' => ['type' => 'backup_drill', 'service' => 'docker:mc', 'snapshot' => 'snap']],
+    ]);
+    DB::table('daemon_jobs')->where('id', $stale->id)->update(['updated_at' => now()->subMinutes(20)]);
+    $backup->forceFill(['drill_job_id' => $stale->id, 'drill_state' => 'running'])->save();
+
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/drill", ['confirm' => 'athelnos-mc-mc-1'])
+        ->assertStatus(409)->assertJsonPath('error', 'A test restore is already running. Wait for it to finish.');
+
+    expect($stale->fresh()->state)->toBe('running')
+        ->and($backup->fresh()->drill_job_id)->toBe($stale->id)
+        ->and($backup->fresh()->drill_state)->toBe('running')
+        ->and(DaemonJob::query()->where('kind', 'backup_drill')->count())->toBe(1)
+        ->and(commandsSent())->toBe([]);
 });
 
 test('a gateway address with spaces and a trailing slash is cleaned before it is called', function () {

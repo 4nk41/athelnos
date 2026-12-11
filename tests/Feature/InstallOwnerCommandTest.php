@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Fortify\CreateNewUser;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Console\PasswordInput;
@@ -7,6 +8,8 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Entitlements\SelfHostedEntitlements;
 use App\Support\Install\Installer;
 use App\Support\Install\SetupCode;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
@@ -105,6 +108,25 @@ test('an install with an owner exits 3 and changes nothing', function () {
 
     expect(User::query()->count())->toBe(1)
         ->and($owner->fresh()->password)->toBe($before);
+});
+
+test('it rechecks setup while holding the lock, so a race cannot make a second owner', function () {
+    selfHostedForOwnerCommand();
+    pipeInPassword('Correct-Horse-9-Battery');
+
+    $lock = Mockery::mock(Lock::class);
+    $lock->shouldReceive('block')->once()->andReturnUsing(function (int $seconds, Closure $callback) {
+        User::factory()->create(['email' => 'first@example.com']);
+
+        return $callback();
+    });
+    Cache::partialMock()->shouldReceive('lock')->once()->with(CreateNewUser::FIRST_OWNER_LOCK, 30)->andReturn($lock);
+
+    $this->artisan('install:owner', ['--email' => 'sam@example.com', '--name' => 'Sam Rivers'])
+        ->expectsOutputToContain('set up already')
+        ->assertExitCode(3);
+
+    expect(User::query()->count())->toBe(1);
 });
 
 test('running it a second time exits 3', function () {

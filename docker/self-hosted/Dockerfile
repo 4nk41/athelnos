@@ -7,18 +7,25 @@
 # a container is comes from its command (see entrypoint.sh); compose.yaml
 # runs one of each, with PostgreSQL 16 and Redis.
 #
-# Built from the repository's root:
+# Built with Buildx from the repository's root and a clean export of the
+# daemon repository as the required named build context "daemon":
 #
-#   docker build -f docker/self-hosted/Dockerfile -t athelnos/panel .
+#   daemon_tree="$(mktemp -d)"
+#   git -C /path/to/daemon archive --format=tar HEAD | tar -x -C "$daemon_tree"
+#   docker buildx build \
+#     --build-context daemon="$daemon_tree" \
+#     --build-arg APP_URL=https://panel.example.com \
+#     --build-arg APP_DOMAIN=panel.example.com \
+#     -f docker/self-hosted/Dockerfile \
+#     -t athelnos/panel:dev .
+#   rm -rf "$daemon_tree"
 #
-# From the public repository (serveroshq/panel) this is the community
-# edition: AGPL-3.0 only, no paid code. The official image
-# (ghcr.io/serveroshq/panel) is built by AthelnOS from a checkout that
-# also requires the commercial panel-ee package, which needs a Composer
-# auth JSON that can read it: --secret id=composer_auth,env=COMPOSER_AUTH.
-# The packages named in REMOVE_PACKAGES are left out (serveroshq/serveros.com,
-# the parts only serveros.com runs); any other stays in. See
-# docs/self-hosting.md.
+# The gateway stage has no Git clone and no image fallback: without the
+# daemon context the build fails. docs/self-hosting.md has the long
+# version, including the old invocations that no longer work.
+#
+# Build the checked-in AGPL-3.0 panel from its lockfile without commercial
+# dependencies or upstream Composer credentials.
 #
 # Every image below is pinned to the digest its tag pointed to, so a tag
 # that's moved upstream can't change what gets built. Dependabot raises a
@@ -27,17 +34,24 @@
 FROM composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 AS composer
 FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS node
 
-# The gateway (athelnos-gateway) from the daemon's public repository, at
-# the release tag the panel is tested with, which must still be the commit
-# in DAEMON_COMMIT (a tag can be moved; bump both together).
+# Buildx can replace this stage with the named local build context. Without
+# it, COPY fails against an empty stage instead of looking up a registry image.
+FROM scratch AS daemon
+
+# The gateway (athelnos-gateway), compiled from the daemon source supplied
+# as the required "daemon" build context. The context must be a clean
+# export (see docs/self-hosting.md); only the workspace manifests and
+# source crates are copied, so .git, target/, docs, CI and local files
+# never enter the build.
 FROM rust:1-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS gateway
-ARG DAEMON_REF=v0.1.1-pre.36
-ARG DAEMON_COMMIT=18704df09a536fe1094be7f83f3e75a940eb0109
-RUN git clone --depth 1 --branch "${DAEMON_REF}" https://github.com/serveroshq/daemon.git /src \
-    && { [ -z "${DAEMON_COMMIT}" ] || [ "$(git -C /src rev-parse HEAD)" = "${DAEMON_COMMIT}" ]; }
+ARG DAEMON_VERSION=local
+ARG DAEMON_CHANNEL=dev
 WORKDIR /src
+COPY --from=daemon Cargo.toml Cargo.lock ./
+COPY --from=daemon crates ./crates
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
+    ATHELNOS_VERSION="${DAEMON_VERSION}" ATHELNOS_CHANNEL="${DAEMON_CHANNEL}" \
     cargo build --release --locked -p athelnos-gateway \
     && cp target/release/athelnos-gateway /usr/local/bin/athelnos-gateway
 
@@ -57,20 +71,16 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
 ENV COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1
 WORKDIR /app
 
-# The packages first, so code changes don't install them again. The
-# serveros.com package is removed from the lock (only its entry: every
-# other package stays on its locked version).
-ARG REMOVE_PACKAGES="serveroshq/serveros.com"
+# The address the generated route helpers are built for. Both default to
+# a reserved, non-resolving name; pass the panel's public address for a
+# release you will run on a real domain.
+ARG APP_URL=https://athelnos.invalid
+ARG APP_DOMAIN=athelnos.invalid
+
+# The packages first, so code changes don't install them again.
 COPY composer.json composer.lock ./
-RUN --mount=type=secret,id=composer_auth,env=COMPOSER_AUTH \
-    --mount=type=cache,target=/root/.composer/cache \
-    for package in ${REMOVE_PACKAGES}; do \
-        if grep -q "\"${package}\"" composer.json; then \
-            composer remove "${package}" --no-update --no-scripts; \
-        fi; \
-    done \
-    && composer update ${REMOVE_PACKAGES} --no-dev --no-scripts --no-autoloader --no-install --prefer-dist \
-    && composer install --no-dev --no-scripts --no-autoloader --prefer-dist
+RUN --mount=type=cache,target=/root/.composer/cache \
+    composer install --no-dev --no-scripts --no-autoloader --prefer-dist
 
 COPY package.json package-lock.json .npmrc ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
@@ -81,9 +91,9 @@ COPY . .
 # from vite.config.ts lists them), like serveros.com's install.sh and
 # robots.txt: without them, /install.sh is the panel's own, pointing at
 # this install (DaemonInstallScriptController), and /robots.txt the
-# panel's. The route helpers are written for serveros.com's domain, so
-# links to the docs go to docs.serveros.com; workspace links are paths,
-# whatever the domain.
+# panel's. The route helpers are written for APP_URL/APP_DOMAIN (the
+# reserved defaults above; pass your public address when you build);
+# workspace links are paths, whatever the domain.
 RUN rm -rf .env public/build public/hot bootstrap/cache/*.php \
     && for ignore in $(grep -rlx --include=.gitignore '# From a private package: vite.config.ts copies these in.' public); do \
         [ -f "$ignore" ] || continue; \
@@ -95,12 +105,14 @@ RUN rm -rf .env public/build public/hot bootstrap/cache/*.php \
         storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && composer dump-autoload --no-dev --optimize --no-scripts \
     && php artisan package:discover --ansi \
-    && APP_URL=https://serveros.com APP_DOMAIN=serveros.com npm run build \
+    && APP_URL="${APP_URL}" APP_DOMAIN="${APP_DOMAIN}" npm run build \
     && rm -rf node_modules tests storage/logs/* storage/framework/views/*
 
 # What runs.
 FROM php AS panel
 ARG ATHELNOS_VERSION=dev
+ARG DAEMON_VERSION=local
+LABEL com.athelnos.gateway.version="${DAEMON_VERSION}"
 COPY --from=gateway /usr/local/bin/athelnos-gateway /usr/local/bin/athelnos-gateway
 COPY --from=build /app /app
 COPY docker/self-hosted/Caddyfile /etc/caddy/Caddyfile

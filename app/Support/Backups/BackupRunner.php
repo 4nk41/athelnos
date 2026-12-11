@@ -226,44 +226,61 @@ class BackupRunner
         $errors = [];
 
         foreach ($machine->backupableServices() as $service) {
+            $keep = self::keepFor($machine);
+            /** @var Backup|null $backup */
+            $backup = null;
+
             try {
-                $job = $this->queue->queue($machine, $user, 'backup_to', [
+                $this->queue->queue($machine, $user, 'backup_to', [
                     'type' => 'backup_to',
                     'service' => $service['key'],
                     'reason' => $trigger,
                     'prefix' => $prefix,
-                    ...self::keepFor($machine),
+                    ...$keep,
                     'destination' => $destination->forDaemon(),
-                ], $service['key'], self::TIMEOUT_SECS);
+                ], $service['key'], self::TIMEOUT_SECS, beforeSend: function (DaemonJob $job) use ($machine, $destination, $service, $trigger, $keep, &$backup): void {
+                    // A guarded queue can hand back the job already running for
+                    // this service: keep its one row instead of adding another.
+                    if ($job->kind !== 'backup_to') {
+                        return;
+                    }
+                    $backup = Backup::query()->where('daemon_job_id', $job->id)->first();
+                    if ($backup === null) {
+                        $backup = $machine->backups()->create([
+                            'daemon_job_id' => $job->id,
+                            'backup_destination_id' => $destination->id,
+                            'service' => $service['key'],
+                            'service_name' => $service['name'] ?? $service['key'],
+                            'trigger' => $trigger,
+                            'keep' => $keep['keep'] ?? null,
+                            'state' => 'queued',
+                        ]);
+                    }
+                });
             } catch (RuntimeException $e) {
                 $errors[] = $e;
-                $backup = $machine->backups()->create([
-                    'backup_destination_id' => $destination->id,
-                    'service' => $service['key'],
-                    'service_name' => $service['name'] ?? $service['key'],
-                    'trigger' => $trigger,
-                    'keep' => self::keepFor($machine)['keep'] ?? null,
-                    'state' => 'queued',
-                ]);
-                $backup->forceFill(['state' => 'failed', 'error' => $e->getMessage(), 'finished_at' => now()])->save();
+                if ($backup === null) {
+                    $backup = $machine->backups()->create([
+                        'backup_destination_id' => $destination->id,
+                        'service' => $service['key'],
+                        'service_name' => $service['name'] ?? $service['key'],
+                        'trigger' => $trigger,
+                        'keep' => $keep['keep'] ?? null,
+                        'state' => 'queued',
+                    ]);
+                }
+                // It never reached the machine, so there's nothing to follow.
+                $backup->forceFill([
+                    'daemon_job_id' => null,
+                    'state' => 'failed',
+                    'error' => $e->getMessage(),
+                    'finished_at' => now(),
+                ])->save();
                 app(JobAlerts::class)->backupFinished($backup);
 
                 continue;
             }
 
-            // A guarded queue can hand back the job already running for this
-            // service: keep its one row instead of adding a failed duplicate.
-            if (! Backup::query()->where('daemon_job_id', $job->id)->exists()) {
-                $machine->backups()->create([
-                    'daemon_job_id' => $job->id,
-                    'backup_destination_id' => $destination->id,
-                    'service' => $service['key'],
-                    'service_name' => $service['name'] ?? $service['key'],
-                    'trigger' => $trigger,
-                    'keep' => self::keepFor($machine)['keep'] ?? null,
-                    'state' => 'queued',
-                ]);
-            }
             $started++;
         }
 
@@ -384,6 +401,7 @@ class BackupRunner
         if ($backup->state !== 'succeeded' || $backup->snapshot === null) {
             return 'Only a backup that finished can be tested.';
         }
+        $this->reconcileDrill($backup, false);
         if (in_array($backup->drill_state, ['queued', 'running'], true)) {
             return 'A test restore is already running. Wait for it to finish.';
         }
@@ -406,6 +424,7 @@ class BackupRunner
 
                 continue;
             }
+            $this->reconcileDrill($backup, false);
             if (in_array($backup->drill_state, ['queued', 'running'], true)) {
                 $reasons[$backup->id] = 'A test restore is already running. Wait for it to finish.';
 
@@ -540,48 +559,129 @@ class BackupRunner
         }
 
         $service = self::currentKey($backup);
-        $job = $this->queue->queue($backup->machine, $user, 'restore', [
-            'type' => 'restore',
-            'service' => $service,
-            'snapshot' => $backup->snapshot,
-            ...self::keepFor($backup->machine),
-        ], $service, self::TIMEOUT_SECS);
+        $linked = false;
+        try {
+            return $this->queue->queue($backup->machine, $user, 'restore', [
+                'type' => 'restore',
+                'service' => $service,
+                'snapshot' => $backup->snapshot,
+                ...self::keepFor($backup->machine),
+            ], $service, self::TIMEOUT_SECS, beforeSend: function (DaemonJob $job) use ($backup, &$linked): void {
+                $backup->refresh();
+                if ($backup->restore_job_id === $job->id) {
+                    return;
+                }
+                $linked = $job->wasRecentlyCreated;
+                $backup->forceFill(['restore_job_id' => $job->id, 'restore_state' => 'queued', 'restore_error' => null, 'restored_at' => null])->save();
+            });
+        } catch (RuntimeException $e) {
+            if ($linked) {
+                $backup->forceFill([
+                    'restore_state' => 'failed',
+                    'restore_error' => mb_substr($e->getMessage(), 0, 1000),
+                ])->save();
+            }
 
-        $backup->forceFill(['restore_job_id' => $job->id, 'restore_state' => 'queued', 'restore_error' => null, 'restored_at' => null])->save();
-
-        return $job;
+            throw $e;
+        }
     }
 
     /** @throws RuntimeException */
     public function drill(Backup $backup, User $user): DaemonJob
     {
+        // A drill whose machine stopped reporting can be given up on, but
+        // only once its job can no longer run: otherwise a second one would
+        // double the work on the machine.
+        $this->reconcileDrill($backup, true);
+        $backup->refresh();
+
         if (($reason = $this->cannotDrill($backup)) !== null) {
             throw new RuntimeException($reason);
         }
 
         $service = self::currentKey($backup);
-        $job = $this->queue->queue($backup->machine, $user, 'backup_drill', [
-            'type' => 'backup_drill',
-            'service' => $service,
-            'snapshot' => $backup->snapshot,
-        ], $service, self::TIMEOUT_SECS);
+        $linked = false;
+        try {
+            return $this->queue->queue($backup->machine, $user, 'backup_drill', [
+                'type' => 'backup_drill',
+                'service' => $service,
+                'snapshot' => $backup->snapshot,
+            ], $service, self::TIMEOUT_SECS, beforeSend: function (DaemonJob $job) use ($backup, $user, &$linked): void {
+                $backup->refresh();
+                if ($backup->drill_job_id === $job->id) {
+                    return;
+                }
+                $linked = $job->wasRecentlyCreated;
+                $backup->forceFill([
+                    'drill_job_id' => $job->id,
+                    'drill_state' => 'queued',
+                    'drill_error' => null,
+                    'drill_report' => null,
+                    'drilled_at' => null,
+                    'drilled_by' => $user->id,
+                ])->save();
+            });
+        } catch (RuntimeException $e) {
+            if ($linked) {
+                $backup->forceFill([
+                    'drill_state' => 'failed',
+                    'drill_error' => mb_substr($e->getMessage(), 0, 1000),
+                    'drill_report' => null,
+                ])->save();
+            }
 
-        $backup->forceFill([
-            'drill_job_id' => $job->id,
-            'drill_state' => 'queued',
-            'drill_error' => null,
-            'drill_report' => null,
-            'drilled_at' => null,
-            'drilled_by' => $user->id,
-        ])->save();
+            throw $e;
+        }
+    }
 
-        return $job;
+    /**
+     * Settles a drill the panel is still waiting on when its job is gone: a
+     * missing or finished job no longer blocks another try. A stale job is
+     * only given up on when the machine takes the cancel, since it may still
+     * be working; otherwise the new drill is refused rather than duplicated.
+     */
+    private function reconcileDrill(Backup $backup, bool $cancel): void
+    {
+        if (! in_array($backup->drill_state, ['queued', 'running'], true)) {
+            return;
+        }
+
+        $job = $backup->drill_job_id === null ? null : DaemonJob::query()
+            ->where('machine_id', $backup->machine_id)
+            ->whereKey($backup->drill_job_id)
+            ->first();
+
+        if ($job === null || $job->kind !== 'backup_drill') {
+            $backup->forceFill([
+                'drill_state' => 'failed',
+                'drill_error' => 'The test restore stopped without reporting back. Run it again.',
+                'drill_report' => null,
+            ])->save();
+
+            return;
+        }
+
+        if ($job->isActive()) {
+            if (! $cancel || ! $job->isStale()) {
+                return;
+            }
+            if (! $job->held) {
+                // The gateway only acknowledges forwarding. Wait for the
+                // daemon's terminal report before permitting a replacement.
+                $this->queue->requestCancellation($job);
+
+                return;
+            }
+            $this->queue->stopWaiting($job);
+        }
+
+        self::recordDrill($job);
     }
 
     public static function recordRestore(DaemonJob $job): void
     {
-        $backup = Backup::query()->where('restore_job_id', $job->id)->first();
-        if ($backup === null) {
+        $backup = Backup::query()->where('machine_id', $job->machine_id)->where('restore_job_id', $job->id)->first();
+        if ($backup === null || $backup->restore_job_id !== $job->id) {
             return;
         }
 
@@ -628,8 +728,8 @@ class BackupRunner
 
     public static function recordDrill(DaemonJob $job): void
     {
-        $backup = Backup::query()->where('drill_job_id', $job->id)->first();
-        if ($backup === null) {
+        $backup = Backup::query()->where('machine_id', $job->machine_id)->where('drill_job_id', $job->id)->first();
+        if ($backup === null || $backup->drill_job_id !== $job->id) {
             return;
         }
 

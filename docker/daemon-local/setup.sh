@@ -27,6 +27,11 @@ php -r '
     "DAEMON_PANEL_URL" => "https://athelnos.test",
     "DAEMON_INSTALL_URL" => "https://athelnos.test/install.sh",
     "DAEMON_RELEASES_URL" => "https://athelnos.test/releases/daemon",
+    // The local release is unsigned and served from this checkout: no
+    // release key, feed or registry is used or enabled for it.
+    "DAEMON_RELEASE_FEED_URL" => "",
+    "DAEMON_RELEASE_PUBKEY" => "",
+    // Explicit local override: the self-hosted compose file defaults this off.
     "DAEMON_INSTALL_READY" => "true",
     "DAEMON_COMMANDS_ENABLED" => "true",
     "DAEMON_GATEWAY_INTERNAL_URL" => "http://127.0.0.1:8090",

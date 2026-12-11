@@ -87,6 +87,87 @@ test('the cutoff and batch size are respected, and a dry run writes nothing', fu
         ->and(AuditArchive::query()->sole()->through_id)->toBe($old->id);
 });
 
+test('old activity is kept by default until an archive covers it', function () {
+    $workspace = Workspace::factory()->create();
+    $old = archivedActivity($workspace, 'old', 400 * 24 * 60);
+    $fresh = archivedActivity($workspace, 'fresh', 1);
+
+    $this->artisan('logs:prune')->assertSuccessful();
+
+    expect(Activity::query()->orderBy('id')->pluck('id')->all())->toBe([$old->id, $fresh->id])
+        ->and(AuditArchive::query()->count())->toBe(0);
+});
+
+test('old activity covered by a completed archive is pruned', function () {
+    $workspace = Workspace::factory()->create();
+    $old = archivedActivity($workspace, 'old', 400 * 24 * 60);
+    $fresh = archivedActivity($workspace, 'fresh', 1);
+
+    config(['athelnos.audit_archive.after_days' => 1]);
+    $this->artisan('audit:archive')->assertExitCode(0);
+
+    expect(AuditArchive::query()->sole()->from_id)->toBe($old->id);
+
+    $this->artisan('logs:prune')->assertSuccessful();
+
+    expect(Activity::query()->orderBy('id')->pluck('id')->all())->toBe([$fresh->id])
+        ->and(Storage::disk('archive')->allFiles())->toHaveCount(1);
+});
+
+test('activity in an incomplete archive range is left alone', function () {
+    $workspace = Workspace::factory()->create();
+    $first = archivedActivity($workspace, 'first', 400 * 24 * 60);
+    $recent = archivedActivity($workspace, 'recent', 1);
+    $second = archivedActivity($workspace, 'second', 399 * 24 * 60);
+
+    config(['athelnos.audit_archive.after_days' => 1]);
+    $this->artisan('audit:archive')->assertExitCode(0);
+
+    $archive = AuditArchive::query()->sole();
+    expect($archive->from_id)->toBe($first->id)
+        ->and($archive->through_id)->toBe($second->id)
+        ->and($archive->entries)->toBe(2)
+        ->and($archive->through_id - $archive->from_id + 1)->toBe(3);
+
+    $this->artisan('logs:prune')->assertSuccessful();
+
+    expect(Activity::query()->orderBy('id')->pluck('id')->all())->toBe([$first->id, $recent->id, $second->id]);
+});
+
+test('activity in a gap between completed archives is kept', function () {
+    $workspace = Workspace::factory()->create();
+    $first = archivedActivity($workspace, 'first', 400 * 24 * 60);
+    $gap = Activity::query()->create([
+        'workspace_id' => $workspace->id,
+        'action' => 'gap',
+        'created_at' => now()->addDay(),
+    ]);
+    $last = archivedActivity($workspace, 'last', 400 * 24 * 60);
+
+    config(['athelnos.audit_archive.after_days' => 1, 'athelnos.audit_archive.batch' => 1]);
+    $this->artisan('audit:archive')->assertExitCode(0);
+    $this->artisan('audit:archive')->assertExitCode(0);
+
+    expect(AuditArchive::query()->orderBy('id')->pluck('through_id')->all())->toBe([$first->id, $last->id]);
+
+    $gap->getConnection()->table('activities')->where('id', $gap->id)->update(['created_at' => now()->subDays(400)]);
+
+    $this->artisan('logs:prune')->assertSuccessful();
+
+    expect(Activity::query()->orderBy('id')->pluck('id')->all())->toBe([$gap->id]);
+});
+
+test('old activity is pruned on explicit force without an archive', function () {
+    $workspace = Workspace::factory()->create();
+    $old = archivedActivity($workspace, 'old', 400 * 24 * 60);
+    $fresh = archivedActivity($workspace, 'fresh', 1);
+
+    $this->artisan('logs:prune', ['--force' => true])->assertSuccessful();
+
+    expect(Activity::query()->orderBy('id')->pluck('id')->all())->toBe([$fresh->id])
+        ->and(AuditArchive::query()->count())->toBe(0);
+});
+
 test('it refuses to run without a disk', function () {
     config(['athelnos.audit_archive.disk' => null]);
 

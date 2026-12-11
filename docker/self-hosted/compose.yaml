@@ -49,7 +49,9 @@ x-panel: &panel
         # The marketing pages' server rendering isn't needed here.
         INERTIA_SSR_ENABLED: 'false'
         # Machines: the install command, and the gateway they connect to.
-        DAEMON_INSTALL_READY: 'true'
+        # Off by default; set DAEMON_INSTALL_READY=true in .env to offer
+        # the install command once the release source is configured.
+        DAEMON_INSTALL_READY: '${DAEMON_INSTALL_READY:-false}'
         DAEMON_COMMANDS_ENABLED: 'true'
         # Behind a Cloudflare Tunnel machines can't connect on the panel's
         # name, so the gateway gets its own, pointing straight here.

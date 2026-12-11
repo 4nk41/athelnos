@@ -55,11 +55,17 @@ curl -fsSL https://serveros.com/panel.sh | sudo bash
 
 That runs the official image. It asks for the panel's domain and your email; to give them up front, end the command with `sudo bash -s -- --domain=panel.example.com --email=you@example.com`. To read the script first, it's [docker/self-hosted/install.sh](../docker/self-hosted/install.sh); it does the same from a checkout (`sudo bash docker/self-hosted/install.sh --domain=… --email=…`).
 
-To run the community edition instead, build it on the server (see [Building the community edition yourself](#building-the-community-edition-yourself)) and point the script at it with `--image` and `--version` (any name and tag you built it as):
+To run the community edition instead, build it on the server (see [Building the community edition yourself](#building-the-community-edition-yourself)) and point the script at it with `--image` and `--version` (any name and tag you built it as). The build needs a clean export of the daemon repository as the named `daemon` build context; the full recipe is below. In short:
 
 ```sh
-git clone https://github.com/serveroshq/panel.git && cd panel
-docker build -f docker/self-hosted/Dockerfile -t athelnos/panel:dev .
+# Run from the fork's panel checkout, with ../daemon at the intended release.
+daemon_tree="$(mktemp -d)"
+git -C ../daemon archive --format=tar HEAD | tar -x -C "$daemon_tree"
+docker buildx build --build-context daemon="$daemon_tree" \
+  --build-arg APP_URL=https://panel.example.com \
+  --build-arg APP_DOMAIN=panel.example.com \
+  -f docker/self-hosted/Dockerfile -t athelnos/panel:dev .
+rm -rf "$daemon_tree"
 sudo bash docker/self-hosted/install.sh --domain=panel.example.com --email=you@example.com --image=athelnos/panel --version=dev
 ```
 
@@ -291,6 +297,8 @@ The data is in Docker volumes: `athelnos_database` (PostgreSQL), `athelnos_stora
 
 The panel and the daemon go together. Each server you manage runs `athelnosd`, the open source AthelnOS daemon ([serveroshq/daemon](https://github.com/serveroshq/daemon), AGPL-3.0), and your install runs the gateway those daemons connect to: the `gateway` container on port 8443, built from the same repository.
 
+`compose.yaml` leaves `DAEMON_INSTALL_READY=false`, so a new install does not offer the install command until you opt in. Set `DAEMON_INSTALL_READY=true` in `/opt/athelnos/.env` with the release source you want, then run `cd /opt/athelnos && docker compose up -d`. The local release-candidate build below compiles the gateway from the exported daemon tree; it does not create a signed daemon release or a local registry.
+
 To connect a server, open Machines › Connect machine and run the command it gives you on that server. The command downloads the daemon from releases.serveros.com, checks it against the release's checksum and AthelnOS's signature before installing it, and connects it to your panel at `panel.example.com:8443`. Each machine needs to reach that port, and your panel's domain on 443. Nothing has to be open on the machine itself: the daemon connects out.
 
 The key the signature is checked with is `DAEMON_RELEASE_PUBKEY`, which the install script sets for you. If you build and publish your own daemon releases, set `DAEMON_RELEASES_URL` and `DAEMON_RELEASE_PUBKEY` to your own. Every hour your panel fetches the newest daemon releases (see [What your install sends](#what-your-install-sends)) so it can offer your machines updates. The [daemon's repository](https://github.com/serveroshq/daemon) has its source, how to build it and how it updates itself.
@@ -483,16 +491,30 @@ A local panel is for trying AthelnOS: machines on the internet can't connect to 
 
 ## Building the community edition yourself
 
-From a checkout of this repository, `docker/self-hosted/Dockerfile` builds the community edition: the open source panel, AGPL-3.0 only, with no paid code.
+From a checkout of this repository, `docker/self-hosted/Dockerfile` builds the community edition: the open source panel, AGPL-3.0 only, with no paid code. The gateway is compiled from the daemon source you give it as the required named `daemon` build context, so export a clean tree first:
 
 ```sh
-docker build -f docker/self-hosted/Dockerfile \
+# Run from the fork's panel checkout, with ../daemon at the intended release.
+daemon_tree="$(mktemp -d)"
+git -C ../daemon archive --format=tar HEAD | tar -x -C "$daemon_tree"
+docker buildx build \
+  --build-context daemon="$daemon_tree" \
+  --build-arg APP_URL=https://panel.example.com \
+  --build-arg APP_DOMAIN=panel.example.com \
   --build-arg ATHELNOS_VERSION=dev \
+  -f docker/self-hosted/Dockerfile \
   -t athelnos/panel:dev .
+rm -rf "$daemon_tree"
 ```
 
-Run it with `--image` and `--version` on the install script, or `ATHELNOS_IMAGE` in `.env`. The gateway is built from the daemon's repository at the tag in `DAEMON_REF`, and the build checks it's still the commit in `DAEMON_COMMIT`.
+`git archive` exports only committed files, so no `.git`, build output, working `.env` or untracked local notes go with it. Keep secrets out of that tree. The gateway stage reads only `Cargo.toml`, `Cargo.lock` and `crates/` from it. It does not clone the daemon repository and has no image fallback, so the build fails without `--build-context daemon=...`. This local recipe does not create or use a local signed daemon release, a release signature or a local registry.
 
-The official image is built by AthelnOS the same way, from a checkout that also requires the commercial `serveroshq/panel-ee` package, which is why it has the paid features and this one doesn't.
+`APP_URL` and `APP_DOMAIN` set the address compiled into the panel's generated route helpers. They default to the reserved, non-resolving `https://athelnos.invalid` and `athelnos.invalid`; pass the panel's public address for a release you will run on a real domain. `DAEMON_VERSION` (default `local`) is recorded in the image's gateway metadata; set it to the daemon version you exported.
+
+Run it with `--image` and `--version` on the install script, or `ATHELNOS_IMAGE` in `.env`.
+
+Older invocations that only passed the panel checkout, such as `docker build -f docker/self-hosted/Dockerfile -t athelnos/panel:dev .`, no longer work because the required `daemon` context is missing. Use `DAEMON_VERSION` for version metadata; the workflow's `DAEMON_REF` is a full Git commit pin, not a Docker build argument.
+
+AthelnOS builds the same open-source image in `.github/workflows/self-hosted-image.yml`. Manual CI on `main` checks the pinned sibling without publishing; only an approved tag push can publish to the downstream private `ghcr.io/<owner>/athelnos-panel` package. Neither build adds the upstream commercial package. Never put checkout or registry credentials in either build context. Set `ATHELNOS_IMAGE` explicitly to avoid legacy defaults in the installer or Compose.
 
 Every install is the self-hosted edition (`ATHELNOS_EDITION=self-hosted`) unless it says otherwise, and the image sets it too. That's what turns off what only makes sense on serveros.com (`App\Support\Edition`): the trial and the welcome flow's plan step, billing, and certificates for any subdomain (only the install's own names, and the old workspace subdomains that now redirect, get one). serveros.com sets `ATHELNOS_EDITION=cloud`. What each workspace may use is `App\Support\Entitlements` (`SelfHostedEntitlements`), with the limits in `config/athelnos.php` (`self_hosted`): machines and AI tool calls are unlimited, and the rest can be changed with the `ATHELNOS_SELF_HOSTED_*` settings.

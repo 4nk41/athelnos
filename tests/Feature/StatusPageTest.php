@@ -12,6 +12,7 @@ use App\Support\StatusPages\FleetStatusReport;
 use App\Support\StatusPages\StatusDiscordEmbed;
 use App\Support\StatusPages\StatusReport;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -340,6 +341,68 @@ test('the fleet page is Scale only, and shares addresses with machine pages', fu
     $this->get('/status/fleet')->assertNotFound();
 });
 
+test('a public fleet report is cached for anonymous visitors and rebuilt after a short ttl', function () {
+    [$workspace, $machine] = statusMachine(Plan::Business);
+    StatusPage::query()->forceCreate([
+        'machine_id' => $machine->id, 'slug' => 'web-one', 'enabled' => true, 'public' => true,
+        'include_new' => true, 'show_uptime' => false,
+    ]);
+    $fleet = new WorkspaceStatusPage(['slug' => 'acme', 'enabled' => true, 'public' => true, 'show_uptime' => false]);
+    $fleet->workspace_id = $workspace->id;
+    $fleet->save();
+
+    $this->get('/status/acme')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('status.overall.label', 'Partial outage'));
+
+    $inventory = $machine->inventory;
+    foreach ($inventory['services'] as &$service) {
+        $service['status'] = 'running';
+    }
+    unset($service);
+    $machine->forceFill(['inventory' => $inventory])->save();
+
+    $this->getJson('/status/acme/status.json')
+        ->assertJsonPath('status.label', 'Partial outage');
+
+    $this->travel(FleetStatusReport::PUBLIC_TTL_SECONDS + 1)->seconds();
+
+    $this->getJson('/status/acme/status.json')
+        ->assertJsonPath('status.label', 'All systems operational');
+});
+
+test('cached fleet reports are kept apart by page, domain and locale', function () {
+    [$workspace, $machine] = statusMachine(Plan::Business);
+    StatusPage::query()->forceCreate([
+        'machine_id' => $machine->id, 'slug' => 'web-one', 'enabled' => true, 'public' => true,
+        'include_new' => true, 'show_uptime' => false,
+    ]);
+    $fleet = new WorkspaceStatusPage(['slug' => 'acme', 'enabled' => true, 'public' => true, 'show_uptime' => false]);
+    $fleet->workspace_id = $workspace->id;
+    $fleet->save();
+    $other = new WorkspaceStatusPage(['slug' => 'other', 'enabled' => true, 'public' => true, 'show_uptime' => false]);
+    $other->workspace_id = Workspace::factory()->onPlan(Plan::Business)->create()->id;
+    $other->save();
+
+    expect(FleetStatusReport::cached($fleet, 'status.example.test', 'en')['overall']['label'])->toBe('Partial outage')
+        ->and(Cache::has(FleetStatusReport::cacheKey($fleet, 'status.example.test', 'en')))->toBeTrue()
+        ->and(Cache::has(FleetStatusReport::cacheKey($fleet, 'status.example.test', 'de')))->toBeFalse()
+        ->and(Cache::has(FleetStatusReport::cacheKey($fleet, 'other.example.test', 'en')))->toBeFalse()
+        ->and(Cache::has(FleetStatusReport::cacheKey($other, 'status.example.test', 'en')))->toBeFalse();
+
+    $inventory = $machine->inventory;
+    foreach ($inventory['services'] as &$service) {
+        $service['status'] = 'running';
+    }
+    unset($service);
+    $machine->forceFill(['inventory' => $inventory])->save();
+
+    expect(FleetStatusReport::cached($fleet, 'status.example.test', 'en')['overall']['label'])->toBe('Partial outage')
+        ->and(FleetStatusReport::cached($fleet, 'status.example.test', 'de')['overall']['label'])->toBe('All systems operational')
+        ->and(FleetStatusReport::cached($fleet, 'other.example.test', 'en')['overall']['label'])->toBe('All systems operational')
+        ->and(FleetStatusReport::cached($other, 'status.example.test', 'en')['overall']['label'])->toBe('All systems operational');
+});
+
 test('machines on a live fleet page have their uptime counted', function () {
     [$workspace, $machine] = statusMachine(Plan::Business);
     expect(StatusPage::recordingFor($machine))->toBeNull();
@@ -495,6 +558,7 @@ test('a workspace with no machines can show a site hosted elsewhere on its statu
         ->where('status.incidents.0.seconds', 240));
 
     $site->update(['status' => 'down']);
+    $this->travel(FleetStatusReport::PUBLIC_TTL_SECONDS + 1)->seconds();
     $this->getJson('/status/acme/status.json')->assertJsonPath('status.label', 'Major outage');
 });
 

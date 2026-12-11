@@ -76,8 +76,8 @@ class InstallOwner extends Command
         $installer->ensureAppKey();
 
         // The same lock as the first sign-up, so the two can't both make an owner.
-        $user = Cache::lock(CreateNewUser::FIRST_OWNER_LOCK, 30)->block(15, fn (): ?User => DB::transaction(function () use ($owner, $password, $slugs, $createWorkspace): ?User {
-            if (User::query()->exists()) {
+        $user = Cache::lock(CreateNewUser::FIRST_OWNER_LOCK, 30)->block(15, fn (): ?User => DB::transaction(function () use ($installer, $owner, $password, $slugs, $createWorkspace): ?User {
+            if ($installer->isSetUp() || User::query()->exists()) {
                 return null;
             }
 

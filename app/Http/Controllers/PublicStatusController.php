@@ -30,7 +30,7 @@ class PublicStatusController extends Controller
         }
 
         $workspace = self::workspaceOf($page);
-        $report = self::report($page);
+        $report = self::report($page, $request);
 
         $response = Inertia::render('status/Show', [
             'status' => $report,
@@ -60,7 +60,7 @@ class PublicStatusController extends Controller
         $theme = in_array($request->query('theme'), ['dark', 'auto'], true) ? $request->query('theme') : 'light';
 
         $response = Inertia::render('status/Embed', [
-            'status' => self::report($page),
+            'status' => self::report($page, $request),
             'view' => $view,
             'theme' => $theme,
             'pageUrl' => self::link($page),
@@ -79,7 +79,7 @@ class PublicStatusController extends Controller
         abort_if($page === null || ! $page->live() || ! $page->public, 404);
         self::abortUnlessServedHere($request, $page);
 
-        $report = self::report($page);
+        $report = self::report($page, $request);
         $address = preg_replace('#^https?://#', '', self::link($page));
         $png = Cache::remember('status-og:'.$page->slug.':'.self::version($report), now()->addMinutes(10), fn () => StatusOgImage::png($report, (string) $address));
 
@@ -96,7 +96,7 @@ class PublicStatusController extends Controller
             return $page;
         }
 
-        $report = self::report($page);
+        $report = self::report($page, $request);
 
         return response()->json([
             'title' => $report['title'],
@@ -143,7 +143,7 @@ class PublicStatusController extends Controller
         abort_if($page === null || ! $page->live() || ! $page->public, 404);
         self::abortUnlessServedHere($request, $page);
 
-        $overall = self::report($page)['overall'];
+        $overall = self::report($page, $request)['overall'];
         [$label, $color] = match ($overall['status']) {
             StatusReport::OPERATIONAL => ['operational', '#2f9e44'],
             StatusReport::DEGRADED => ['degraded', '#e8a317'],
@@ -183,10 +183,10 @@ class PublicStatusController extends Controller
     }
 
     /** @return Report */
-    private static function report(StatusPage|WorkspaceStatusPage $page): array
+    private static function report(StatusPage|WorkspaceStatusPage $page, Request $request): array
     {
         return $page instanceof WorkspaceStatusPage
-            ? (new FleetStatusReport($page))->toArray()
+            ? FleetStatusReport::forPublicRequest($page, $request)
             : (new StatusReport($page))->toArray();
     }
 

@@ -135,6 +135,31 @@ test('invitations only work for the invited email', function () {
     expect($workspace->hasMember($someoneElse))->toBeFalse();
 });
 
+test('an invitation only works once the account owning the email is verified', function () {
+    $workspace = Workspace::factory()->create();
+    $invitee = User::factory()->unverified()->create(['email' => 'sam@example.com']);
+    WorkspaceInvitation::factory()->for($workspace)->withToken('secret-token')->create(['email' => 'sam@example.com']);
+
+    $this->actingAs($invitee)
+        ->get(route('invitations.show', 'secret-token'))
+        ->assertInertia(fn (Assert $page) => $page->where('status', 'wrong-account'));
+
+    $this->actingAs($invitee)
+        ->post(route('invitations.accept', 'secret-token'))
+        ->assertForbidden();
+
+    expect($workspace->hasMember($invitee))->toBeFalse()
+        ->and($workspace->invitations()->count())->toBe(1);
+
+    $invitee->forceFill(['email_verified_at' => now()])->save();
+
+    $this->actingAs($invitee)
+        ->post(route('invitations.accept', 'secret-token'))
+        ->assertRedirect($workspace->url());
+
+    expect($workspace->hasMember($invitee))->toBeTrue();
+});
+
 test('expired and unknown invitations cannot be accepted', function () {
     $invitee = User::factory()->create(['email' => 'sam@example.com']);
     WorkspaceInvitation::factory()->expired()->withToken('old-token')->create(['email' => 'sam@example.com']);

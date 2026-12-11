@@ -402,6 +402,28 @@ test('a workspace that needs Google sign-in can’t be connected from a password
         ->assertOk()->assertInertia(fn (Assert $page) => $page->missing('problem')->where('workspaces.0.id', $workspace->id));
 });
 
+test('an unverified domain cannot satisfy the MCP Google sign-in gate', function () {
+    $workspace = Workspace::factory()->onPlan(Plan::Pro)->create(['name' => 'Acme']);
+    $workspace->forceFill(['require_google_sign_in' => true])->save();
+    $workspace->emailDomains()->create(['domain' => 'acme.com']);
+    $sam = User::factory()->create(['email' => 'sam@acme.com']);
+    $workspace->members()->attach($sam, ['role' => 'admin']);
+    $client = oauthClient();
+    [, $challenge] = pkce();
+
+    $this->actingAs($sam)->withSession([GoogleTeamAccess::VIA => 'google', GoogleTeamAccess::HD => 'acme.com'])
+        ->get('/oauth/authorize?'.http_build_query([
+            'client_id' => $client->client_id,
+            'response_type' => 'code',
+            'code_challenge' => $challenge,
+            'code_challenge_method' => 'S256',
+            'state' => 'xyz',
+            'resource' => OAuth::resource($workspace),
+        ]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('problem', fn (string $problem) => str_contains($problem, 'sign in with Google')));
+});
+
 test('turning on Google sign-in disconnects members’ AI apps, but not the owner’s', function () {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $workspace->emailDomains()->create(['domain' => 'acme.com'])->forceFill(['verified_at' => now()])->save();

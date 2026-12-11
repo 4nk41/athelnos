@@ -21,6 +21,8 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('backups', function (Blueprint $table) {
+            // SQLite will not drop a column referenced by an index.
+            $table->dropIndex(['drill_job_id']);
             $table->dropConstrainedForeignId('drilled_by');
             $table->dropColumn(['drill_job_id', 'drill_state', 'drill_error', 'drill_report', 'drilled_at']);
         });

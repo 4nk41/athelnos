@@ -83,7 +83,7 @@ class DaemonGatewayController extends Controller
         $data = $request->validate([
             'serial' => ['required', 'string', 'regex:/^[a-f0-9]{1,40}$/'],
             'hello' => ['required', 'array'],
-            'hello.machine_id' => ['required', 'uuid'],
+            'hello.machine_id' => ['required', 'string', 'uuid'],
             'hello.daemon_version' => ['required', 'string', 'max:80'],
             'hello.supported_majors' => ['required', 'array'],
             'hello.supported_majors.*' => ['integer'],

@@ -18,6 +18,9 @@ concurrency:
 jobs:
   update:
     name: Update the count
+    # This inherited badge queries the upstream package and writes a branch.
+    # Do not run it in downstream repositories.
+    if: github.repository == 'serveroshq/panel' && !github.event.repository.private
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
