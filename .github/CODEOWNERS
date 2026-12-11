@@ -1,0 +1,9 @@
+# Every change needs a review from a maintainer.
+* @4nk41
+
+# Workflows, repo settings, policies and the license are listed on their own
+# so they stay maintainer-owned even if the default above gets split up later.
+/.github/            @4nk41
+/LICENSE             @4nk41
+/Cargo.toml          @4nk41
+/crates/daemon-capability/ @4nk41

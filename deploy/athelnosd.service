@@ -1,0 +1,19 @@
+# Installed by `athelnosd enrol`; kept here for reference and packaging.
+[Unit]
+Description=AthelnOS daemon
+Documentation=https://github.com/4nk41/athelnos-daemon
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/athelnosd run
+Restart=always
+RestartSec=5
+TimeoutStopSec=90
+KillMode=mixed
+LimitNOFILE=65536
+Environment=ATHELNOS_LOG=info
+
+[Install]
+WantedBy=multi-user.target
