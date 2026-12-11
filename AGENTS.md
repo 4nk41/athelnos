@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This repository is the AthelnOS daemon (`athelnosd`), forked from the upstream daemon.
+This repository is the AthelnOS daemon (`athelnosd`).
 Read `CONTRIBUTING.md` before changing anything that widens what the daemon may do.
 
 ## The stack
@@ -28,7 +28,7 @@ It exports `CARGO_HOME`, `RUSTUP_HOME`, `CARGO_TARGET_DIR` (USB
 `cargo-target`) and `CARGO_BUILD_JOBS=2`. Keep jobs at 2 on this 4-core,
 10 GiB host; raising it competes for memory and USB bandwidth.
 
-Verified on upstream `4f13536` (2026-12-09), Rust 1.100.1:
+Baseline local verification (Rust 1.100.1):
 
 ```sh
 cargo fmt --all -- --check                                  # pass
@@ -47,13 +47,13 @@ and `make proxy-configs` need Docker (daemon not running) or `cargo-zigbuild` +
 
 ## Privacy defaults
 
-AthelnOS ships no upstream fallbacks. `BUILT_IN_DSN` is `None` and
+AthelnOS ships no hardcoded external fallbacks. `BUILT_IN_DSN` is `None` and
 `[error_reports] enabled` defaults to false, so no report leaves the machine
 unless an operator sets a DSN and enables it. `updates.allowed_hosts` is empty;
 a release URL is only accepted from the configured panel or an explicit host.
 `athelnosd --panel` has no default URL. `links::docs` returns a relative
 `docs/daemon/...` path unless `ATHELNOS_DOCS_URL` is set. Keep it that way and
-verify egress with local fakes, never by calling a real upstream host.
+verify egress with local fakes, never by calling a real external host.
 
 ## Delegated worker isolation
 
@@ -82,7 +82,7 @@ These are tests, not just promises; do not weaken them:
 
 - Keep changes small and scoped to one crate where possible.
 - Add or update tests next to the crate you change; the workspace suite must stay green.
-- Commit `e6195c2` removed the unused dependencies, so `cargo check` and
-  `cargo clippy -- -D warnings` now finish with zero warnings. Keep it that way:
+- Unused dependencies have been pruned, so `cargo check` and
+  `cargo clippy -- -D warnings` finish with zero warnings. Keep it that way:
   do not add a dependency that nothing uses.
 - Do not commit generated `target/` or `dist/` output.
