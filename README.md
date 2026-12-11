@@ -262,6 +262,6 @@ keeps shipping until no supported daemon speaks it. The panel side needs:
 
 ## Contributing
 
-This is a private fork, so external contributions aren't accepted. Read
+The AthelnOS daemon repository is private and does not accept external contributions. Read
 [CONTRIBUTING.md](CONTRIBUTING.md) for the internal review rules. Security
 problems go to the maintainers privately, never a public issue.

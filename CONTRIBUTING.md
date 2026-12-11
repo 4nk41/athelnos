@@ -1,6 +1,6 @@
 # Contributing to the AthelnOS daemon
 
-This is a private fork, so external contributions aren't accepted. `athelnosd` runs as root on servers people care about, so the bar for changes here is high. This page explains how internal changes are reviewed.
+The AthelnOS daemon is the per-server agent for the private, self-hosted AthelnOS control plane. This repository does not accept external contributions. `athelnosd` runs as root on servers people care about, so the bar for changes here is high. This page explains how internal changes are reviewed.
 
 ## Before you write code
 
