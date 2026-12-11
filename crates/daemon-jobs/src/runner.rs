@@ -108,26 +108,14 @@ impl Runner {
         if !fresh {
             match self.state.job(id) {
                 Ok(Some(record)) if record.payload == payload => self.replay(id).await,
+                // The id is already owned by another job. An update carries
+                // only the id on the wire, so emitting one here would be
+                // taken as that job's state; do nothing but warn.
                 Ok(_) => {
-                    warn!(job = %id, "job id was reused with a different command; refusing rather than replaying");
-                    self.refuse(
-                        id,
-                        Failure::new("duplicate", "job id was reused with a different command")
-                            .with_next_step("Send the job with a new job id."),
-                    )
-                    .await;
+                    warn!(job = %id, "job id was reused with a different command; ignoring the delivery");
                 }
                 Err(e) => {
-                    warn!(job = %id, error = %e, "could not read the stored job to tell a replay from a reused id; refusing");
-                    self.refuse(
-                        id,
-                        Failure::new(
-                            "ledger",
-                            "could not read the stored job to tell a replay from a reused job id",
-                        )
-                        .with_next_step("Retry the job with a new job id."),
-                    )
-                    .await;
+                    warn!(job = %id, error = %e, "could not read the stored job to tell a replay from a reused id; ignoring the delivery");
                 }
             }
             return;
@@ -309,24 +297,6 @@ impl Runner {
                 log: vec![],
                 result,
                 error,
-            })
-            .await;
-    }
-
-    /// Answers a redelivery that is not the same job that owns this id with a
-    /// terminal refusal. It does not touch the ledger: the stored job keeps
-    /// its own result, so an exact replay of it is still answered from it.
-    async fn refuse(&self, id: Uuid, failure: Failure) {
-        let _ = self
-            .updates
-            .send(JobUpdate {
-                job_id: id,
-                state: JobState::Refused,
-                phase: None,
-                progress: None,
-                log: vec![],
-                result: None,
-                error: Some(failure.into_protocol()),
             })
             .await;
     }
@@ -621,19 +591,30 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_reused_job_id_with_a_different_command_is_refused_not_run() {
+    async fn a_reused_job_id_with_a_different_command_is_ignored_not_run() {
         use std::sync::atomic::{AtomicUsize, Ordering};
 
-        struct CountingHandler {
+        struct BlockingHandler {
             runs: Arc<AtomicUsize>,
+            started: Arc<tokio::sync::Notify>,
+            release: Arc<tokio::sync::Notify>,
         }
 
-        impl Handler for CountingHandler {
-            fn handle(&self, _ctx: JobContext) -> HandlerFuture {
+        impl Handler for BlockingHandler {
+            fn handle(&self, ctx: JobContext) -> HandlerFuture {
                 let runs = Arc::clone(&self.runs);
+                let started = Arc::clone(&self.started);
+                let release = Arc::clone(&self.release);
                 Box::pin(async move {
                     runs.fetch_add(1, Ordering::SeqCst);
-                    Ok(serde_json::json!({"done": true}))
+                    started.notify_one();
+                    match ctx.command.job {
+                        Job::Discover => {
+                            release.notified().await;
+                            Ok(serde_json::json!({"done": true}))
+                        }
+                        _ => Ok(serde_json::Value::Null),
+                    }
                 })
             }
         }
@@ -641,10 +622,14 @@ mod tests {
         let state = Arc::new(State::in_memory().unwrap());
         let (tx, mut rx) = mpsc::channel(64);
         let runs = Arc::new(AtomicUsize::new(0));
+        let started = Arc::new(tokio::sync::Notify::new());
+        let release = Arc::new(tokio::sync::Notify::new());
         let runner = Runner::new(
             Arc::clone(&state),
-            Arc::new(CountingHandler {
+            Arc::new(BlockingHandler {
                 runs: Arc::clone(&runs),
+                started: Arc::clone(&started),
+                release: Arc::clone(&release),
             }),
             tx,
             Duration::from_secs(5),
@@ -652,25 +637,36 @@ mod tests {
         let id = Uuid::new_v4();
 
         runner.submit(id, command(Job::Discover)).await;
+        assert_eq!(rx.recv().await.unwrap().state, JobState::Accepted);
+        started.notified().await;
+        assert_eq!(state.job(id).unwrap().unwrap().status, JobStatus::Running);
+
+        // Same id, different job, while the original is still active: it
+        // must not run and must send no update, because an update carries
+        // only the id and would be taken as the original job's state.
+        runner.submit(id, command(Job::Facts)).await;
+        assert!(rx.try_recv().is_err());
+        assert_eq!(runs.load(Ordering::SeqCst), 1);
+        assert_eq!(state.job(id).unwrap().unwrap().status, JobStatus::Running);
+
+        // The original still finishes with its own result.
+        release.notify_one();
         let first = collect_until_terminal(&mut rx).await;
         assert_eq!(first.last().unwrap().state, JobState::Succeeded);
-        assert_eq!(runs.load(Ordering::SeqCst), 1);
-
-        // Same id, different job: it must not run, and the old result must
-        // not be replayed as if it were this one.
-        runner.submit(id, command(Job::Facts)).await;
-        let second = collect_until_terminal(&mut rx).await;
-        let last = second.last().unwrap();
-        assert_eq!(last.state, JobState::Refused);
         assert_eq!(
-            last.error.as_ref().unwrap().message,
-            "job id was reused with a different command"
+            first.last().unwrap().result,
+            Some(serde_json::json!({"done": true}))
         );
         assert_eq!(runs.load(Ordering::SeqCst), 1);
 
-        // The recorded job is still the first one, so an exact replay of it
-        // still works and the reuse did not overwrite it.
+        // A conflict with the completed original is ignored too.
+        runner.submit(id, command(Job::Facts)).await;
+        assert!(rx.try_recv().is_err());
+        assert_eq!(runs.load(Ordering::SeqCst), 1);
         assert_eq!(state.job(id).unwrap().unwrap().status, JobStatus::Succeeded);
+
+        // The recorded job is still the first one, so an exact replay of it
+        // still works and neither reuse overwrote it.
         runner.submit(id, command(Job::Discover)).await;
         let replay = rx.recv().await.unwrap();
         assert_eq!(replay.state, JobState::Succeeded);
