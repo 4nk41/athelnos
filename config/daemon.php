@@ -1,0 +1,97 @@
+<?php
+
+$trim = static fn (mixed $value): mixed => is_string($value) ? trim($value) : $value;
+$url = static fn (mixed $value): mixed => is_string($value) ? rtrim(trim($value), '/') : $value;
+
+return [
+    'install_ready' => (bool) env('DAEMON_INSTALL_READY', false),
+    'ca_cert' => env('DAEMON_CA_CERT', storage_path('app/private/daemon-ca.crt')),
+    'ca_key' => env('DAEMON_CA_KEY', storage_path('app/private/daemon-ca.key')),
+    'gateway_host' => $trim(env('DAEMON_GATEWAY_HOST', parse_url((string) env('APP_URL', ''), PHP_URL_HOST))),
+    'gateway_secret' => $trim(env('DAEMON_GATEWAY_SECRET')),
+    'gateway_internal_url' => $url(env('DAEMON_GATEWAY_INTERNAL_URL')),
+    'commands_enabled' => (bool) env('DAEMON_COMMANDS_ENABLED', false),
+    'package_install_since' => env('DAEMON_PACKAGE_INSTALL_SINCE', '0.1.1-pre.1'),
+    'repo_token_since' => env('DAEMON_REPO_TOKEN_SINCE', '0.1.1-pre.10'),
+    'inspect_since' => env('DAEMON_INSPECT_SINCE', '0.1.1-pre.16'),
+    'systemd_remove_since' => env('DAEMON_SYSTEMD_REMOVE_SINCE', '0.1.1-pre.17'),
+    'log_ip_masking_since' => env('DAEMON_LOG_IP_MASKING_SINCE', '0.1.1-pre.21'),
+
+    'project_data_since' => env('DAEMON_PROJECT_DATA_SINCE', '0.1.1-pre.35'),
+    'exec_env_since' => env('DAEMON_EXEC_ENV_SINCE', '0.1.1-pre.34'),
+
+    'log_skip_since' => env('DAEMON_LOG_SKIP_SINCE', '0.1.1-pre.22'),
+    'disk_usage_since' => env('DAEMON_DISK_USAGE_SINCE', '0.1.1-pre.19'),
+    // Lists, cleans up and updates container images, and reads their packages.
+    'images_since' => env('DAEMON_IMAGES_SINCE', '0.1.1-pre.49'),
+    'clone_since' => env('DAEMON_CLONE_SINCE', '0.1.1-pre.23'),
+    'wildcard_domains_since' => env('DAEMON_WILDCARD_DOMAINS_SINCE', '0.1.1-pre.34'),
+    'policy_since' => env('DAEMON_POLICY_SINCE', '0.1.1-pre.24'),
+    'package_versions_since' => env('DAEMON_PACKAGE_VERSIONS_SINCE', '0.1.1-pre.26'),
+
+    'package_add_since' => env('DAEMON_PACKAGE_ADD_SINCE', '0.1.1-pre.35'),
+    'tunnel_since' => env('DAEMON_TUNNEL_SINCE', '0.1.1-pre.37'),
+    'proxy_choice_since' => env('DAEMON_PROXY_CHOICE_SINCE', '0.1.1-pre.40'),
+    // None: deploy an app without installing or starting a reverse proxy.
+    'external_proxy_since' => env('DAEMON_EXTERNAL_PROXY_SINCE', '0.1.1-pre.52'),
+    'https_choice_since' => env('DAEMON_HTTPS_CHOICE_SINCE', '0.1.1-pre.41'),
+    'compose_repo_since' => env('DAEMON_COMPOSE_REPO_SINCE', '0.1.1-pre.38'),
+    'host_database_since' => env('DAEMON_HOST_DATABASE_SINCE', '0.1.1-pre.39'),
+    'base_dir_since' => env('DAEMON_BASE_DIR_SINCE', '0.1.1-pre.45'),
+    'resolve_ref_since' => env('DAEMON_RESOLVE_REF_SINCE', '0.1.1-pre.45'),
+    'site_options_since' => env('DAEMON_SITE_OPTIONS_SINCE', '0.1.1-pre.46'),
+    'traffic_since' => env('DAEMON_TRAFFIC_SINCE', '0.1.1-pre.46'),
+    // Traffic for the sites the machine's own nginx and Apache configs serve,
+    // and response times for one of them on request.
+    'existing_sites_traffic_since' => env('DAEMON_EXISTING_SITES_TRAFFIC_SINCE', '0.1.1-pre.47'),
+    // Traffic for every site the machine serves: Caddy and Traefik, servers
+    // in containers, sites with no access log listed (and their log started
+    // on request), and log files set by hand.
+    'any_site_traffic_since' => env('DAEMON_ANY_SITE_TRAFFIC_SINCE', '0.1.1-pre.48'),
+    // CPU and memory limits per app, and registry logins for private images.
+    'resource_limits_since' => env('DAEMON_RESOURCE_LIMITS_SINCE', '0.1.1-pre.46'),
+    'registry_logins_since' => env('DAEMON_REGISTRY_LOGINS_SINCE', '0.1.1-pre.46'),
+    // Railpack and prebuilt images, build settings, volumes, release and
+    // post-deploy commands, the shared network, health start periods,
+    // installing Docker and reading a repository on any git host.
+    'deploy_build_since' => env('DAEMON_DEPLOY_BUILD_SINCE', '0.1.1-pre.51'),
+    // Running an app as several copies behind its proxy (the scale job, and
+    // replicas on deploys). Unset until a daemon release carries it: no
+    // machine is sent a scale job, and apps have no Scaling tab.
+    'scaling_since' => env('DAEMON_SCALING_SINCE'),
+    // Running an app's copies for another machine's proxy, over a project
+    // network (elsewhere deploys, the upstreams and retire jobs). Unset
+    // until a daemon release carries it.
+    'multi_server_since' => env('DAEMON_MULTI_SERVER_SINCE'),
+    // Keeping a chosen number of backups of each service on the machine
+    // (the backup_to job's keep), instead of always 7. Unset until a daemon
+    // release carries it: machines keep 7 and the number can't be changed.
+    // It must name the first daemon release that has backup keep (counting
+    // only backups the panel can restore), not v0.1.1-pre.55: an older daemon
+    // ignores keep without an error.
+    // Before setting it, check the release on a real machine: with keep 2,
+    // make an upload fail (a wrong bucket) after two good backups, and the
+    // machine should still have both good ones afterwards.
+    'backup_keep_since' => env('DAEMON_BACKUP_KEEP_SINCE'),
+    // The first daemon release that says deploy_secrets in its hello.
+    // Unset until one carries it. A machine at or
+    // past it whose hello still lacks deploy_secrets went through a gateway
+    // that drops it, so a bao:// deploy is refused naming the gateway, not
+    // the machine. Unset, the refusal names both.
+    'deploy_secrets_since' => env('DAEMON_DEPLOY_SECRETS_SINCE'),
+    'install_url' => $url(env('DAEMON_INSTALL_URL', rtrim((string) env('APP_URL', ''), '/').'/install.sh')),
+    'install_script' => null,
+    'releases_url' => $url(env('DAEMON_RELEASES_URL', rtrim((string) env('APP_URL', ''), '/').'/releases/daemon')),
+    // Empty: this panel does not copy releases from an upstream feed.
+    'release_feed_url' => $url(env('DAEMON_RELEASE_FEED_URL')),
+    'release_pubkey' => $trim(env('DAEMON_RELEASE_PUBKEY')),
+    'releases_path' => env('DAEMON_RELEASES_PATH', public_path('releases/daemon')),
+    'deploy_token' => $trim(env('ATHELNOS_DEPLOY_TOKEN')),
+    'local_node_port' => env('DAEMON_LOCAL_NODE_PORT'),
+    'local_node_ports' => env('DAEMON_LOCAL_NODE_PORTS', ''),
+    'panel_url' => $url(env('DAEMON_PANEL_URL', rtrim((string) env('APP_URL', ''), '/'))),
+    // The CA behind the panel's own HTTPS certificate, when machines can't
+    // check it against a public one (a home network, with Caddy's
+    // local_certs): the install command pins it (App\Support\PanelCa).
+    'panel_ca' => env('DAEMON_PANEL_CA'),
+];

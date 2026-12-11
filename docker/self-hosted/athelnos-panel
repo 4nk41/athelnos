@@ -1,0 +1,281 @@
+#!/usr/bin/env bash
+# Day-to-day commands for a self-hosted AthelnOS panel, installed to
+# /usr/local/bin/athelnos-panel by the install script. It works on the
+# install in ATHELNOS_DIR (default /opt/athelnos), where compose.yaml and
+# .env live.
+#
+#   athelnos-panel status               what's running
+#   athelnos-panel logs [service]       follow the logs (web, queue, scheduler, gateway, db, redis)
+#   athelnos-panel upgrade [version]    back up, pull the new image and restart on it
+#   athelnos-panel backup               the database, storage and .env, into backups/
+#   athelnos-panel restore <backup>     put a backup back (replaces what's there now)
+#   athelnos-panel gateway-certificate  renew the gateway's certificate if it runs out within 30 days
+#   athelnos-panel nightly              both of those, as the install's cron runs it (03:17 every night unless changed in Settings › General)
+#   athelnos-panel updater              run an update asked for in Settings › General (cron, every minute)
+#   athelnos-panel schedule             write the cron for nightly and updater, at the time chosen in Settings › General
+#   athelnos-panel setup-code           the code the web installer asks for, until it's set up
+#   athelnos-panel domain <name> [email]  move the panel to another domain (point its A record here first)
+#   athelnos-panel artisan <command>    run an artisan command in the panel
+#   athelnos-panel restart | stop | start
+set -euo pipefail
+
+DIR="${ATHELNOS_DIR:-/opt/athelnos}"
+CRON=/etc/cron.d/athelnos-panel
+
+say() { printf '\033[1m%s\033[0m\n' "$*"; }
+fail() { printf 'athelnos-panel: %s\n' "$*" >&2; exit 1; }
+
+# Help works before anything is installed.
+case "${1:-}" in
+    help|-h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+esac
+
+[ -f "$DIR/compose.yaml" ] || fail "no install in $DIR (set ATHELNOS_DIR if it's elsewhere)."
+cd "$DIR"
+
+compose() { docker compose --project-directory "$DIR" "$@"; }
+
+image() {
+    # The image the install runs, from .env (or compose.yaml's default).
+    local value
+    value="$(grep -E '^ATHELNOS_IMAGE=' .env 2>/dev/null | tail -n1 | cut -d= -f2- || true)"
+    printf '%s' "${value:-ghcr.io/4nk41/athelnos-panel:latest}"
+}
+
+set_env() {
+    # set_env KEY VALUE: replace or add a line in .env.
+    local key="$1" value="$2"
+    if grep -qE "^${key}=" .env; then
+        sed -i "s|^${key}=.*|${key}=${value}|" .env
+    else
+        printf '%s=%s\n' "$key" "$value" >> .env
+    fi
+}
+
+wait_healthy() {
+    local tries=0
+    until compose exec -T web curl -fsS http://127.0.0.1:8081/up >/dev/null 2>&1; do
+        tries=$((tries + 1))
+        [ "$tries" -lt 90 ] || fail "the panel didn't come up in 3 minutes: athelnos-panel logs web"
+        sleep 2
+    done
+}
+
+valid_schedule() {
+    # "minute hour weekday keep", the weekday a cron field.
+    printf '%s' "$1" | grep -qE '^([0-9]|[1-5][0-9]) ([0-9]|1[0-9]|2[0-3]) ([0-6]|\*) ([1-9][0-9]{0,2})$'
+}
+
+backup_schedule() {
+    # When to back up and how many to keep, as chosen in Settings › General.
+    # Nothing when the panel doesn't answer.
+    local line
+    line="$(compose exec -T web php artisan panel:backup-schedule 2>/dev/null | tr -d '\r' | tail -n1)" || return 0
+    if valid_schedule "$line"; then printf '%s' "$line"; fi
+}
+
+backup() {
+    local quiet="${1:-}" stamp target settings keep="${ATHELNOS_BACKUP_KEEP:-}"
+    settings="$(backup_schedule)"
+    [ -z "$settings" ] || keep="${settings##* }"
+    stamp="$(date -u +%Y%m%d-%H%M%S)"
+    target="$DIR/backups/$stamp"
+    mkdir -p "$target"
+    chmod 700 "$DIR/backups" "$target"
+    [ -n "$quiet" ] || say "Backing up to $target"
+    compose exec -T db pg_dump -U athelnos -d athelnos --format=custom > "$target/database.dump"
+    # Storage holds the daemon CA's key: without it, machines can't reconnect.
+    compose exec -T web tar czf - --exclude=storage/framework --exclude=storage/logs -C /app storage > "$target/storage.tar.gz"
+    cp .env "$target/env"
+    chmod 600 "$target"/*
+    # The newest $keep backups stay. Without a number (the panel didn't
+    # answer and the cron didn't say), none are removed.
+    case "$keep" in
+        ''|*[!0-9]*|0) ;;
+        *) ls -1d "$DIR"/backups/*/ 2>/dev/null | sort -r | tail -n +"$((keep + 1))" | while read -r old; do
+            rm -rf "$old"
+        done ;;
+    esac
+    [ -n "$quiet" ] || say "Done: $(du -sh "$target" | cut -f1)"
+}
+
+restore() {
+    local source="${1:-}"
+    [ -n "$source" ] || fail "say which backup: athelnos-panel restore $DIR/backups/<when>"
+    [ -d "$source" ] || source="$DIR/backups/$source"
+    [ -f "$source/database.dump" ] && [ -f "$source/storage.tar.gz" ] || fail "$source isn't a backup (no database.dump and storage.tar.gz)."
+    say "Restoring $source: this replaces the database and storage now in use."
+    if [ -t 0 ]; then
+        read -r -p "Type restore to go on: " answer
+        [ "$answer" = "restore" ] || fail "nothing changed."
+    fi
+    compose stop queue scheduler gateway web
+    compose up -d db redis
+    compose exec -T db pg_restore -U athelnos -d athelnos --clean --if-exists --no-owner < "$source/database.dump"
+    compose run --rm --no-deps -T --entrypoint sh web -c 'tar xzf - -C /app' < "$source/storage.tar.gz"
+    compose up -d
+    wait_healthy
+    say "Restored. The .env from then is at $source/env if you need its keys (APP_KEY must match the backup)."
+}
+
+gateway_certificate() {
+    # The web container makes it (and only it can write /gateway); the
+    # gateway reads its certificate as it starts, so it restarts onto a new one.
+    local answer
+    answer="$(compose exec -T web athelnos-entrypoint gateway-certificate | tail -n1)" || true
+    if [ "$answer" = "issued" ]; then
+        say "The gateway has a new certificate: restarting it"
+        compose restart gateway
+    elif [ "$answer" != "current" ]; then
+        fail "couldn't check the gateway's certificate: athelnos-panel logs web"
+    fi
+}
+
+nightly() {
+    # Each step on its own, so one failing doesn't skip the other; the
+    # cron log says which failed, and so does the exit code.
+    local failed=0
+    schedule || failed=1
+    "$0" gateway-certificate || failed=1
+    "$0" backup --quiet || failed=1
+    return "$failed"
+}
+
+schedule() {
+    [ -d /etc/cron.d ] && [ -w /etc/cron.d ] || return 0
+    local settings minute hour weekday keep
+    settings="$(backup_schedule)"
+    if [ -z "$settings" ] && [ -f "$CRON" ]; then
+        # The panel didn't answer: keep the time and number the cron has now.
+        settings="$(awk '/athelnos-panel nightly/ && $3 == "*" && $4 == "*" { m = $1; h = $2; d = $5 }
+            /^ATHELNOS_BACKUP_KEEP=/ { k = substr($0, 22) }
+            END { if (m != "") print m, h, d, (k != "" ? k : 14) }' "$CRON")"
+        valid_schedule "$settings" || settings=""
+    fi
+    [ -n "$settings" ] || settings="17 3 * 14"
+    read -r minute hour weekday keep <<< "$settings"
+    cat > "$CRON.new" <<EOF
+# AthelnOS: the gateway's certificate checked, then a backup into $DIR/backups (athelnos-panel nightly),
+# and updates asked for in Settings › General (athelnos-panel updater). The backup's time and how many
+# are kept are chosen in Settings › General; the updater writes this file again when they change.
+ATHELNOS_DIR=$DIR
+ATHELNOS_BACKUP_KEEP=$keep
+$minute $hour * * $weekday root /usr/local/bin/athelnos-panel nightly >> /var/log/athelnos-panel-nightly.log 2>&1
+* * * * * root /usr/local/bin/athelnos-panel updater >> /var/log/athelnos-panel-update.log 2>&1
+EOF
+    if cmp -s "$CRON.new" "$CRON"; then
+        rm -f "$CRON.new"
+    else
+        mv "$CRON.new" "$CRON"
+    fi
+}
+
+finish_update() {
+    compose exec -T web php artisan panel:update-finished "$@" || true
+}
+
+updater() {
+    local claim id version current tag=""
+    exec 9>"$DIR/.updater.lock"
+    flock -n 9 || return 0
+    claim="$(compose exec -T web php artisan panel:update-claim 2>/dev/null | tr -d '\r' | tail -n1)" || return 0
+    if [ -z "$claim" ]; then
+        # Nothing to update: bring the backup's time up to date instead.
+        schedule
+        return 0
+    fi
+    id="${claim%% *}"
+    version="${claim#* }"
+    case "$id$version" in
+        *[!0-9A-Za-z.-]*) return 0 ;;
+    esac
+    current="$(image)"
+    say "$(date -u '+%F %T') Updating to $version, as asked for in the panel"
+    case "${current##*/}" in
+        *:*) tag="${current##*:}" ;;
+    esac
+    if [ -n "$tag" ] && [ "$tag" != latest ]; then
+        set -- upgrade "$version"
+    else
+        set -- upgrade
+    fi
+    if "$0" "$@"; then
+        finish_update "$id"
+        return 0
+    fi
+    if [ "$#" -eq 2 ] && ! docker image inspect "${current%:*}:${version#v}" >/dev/null 2>&1; then
+        set_env ATHELNOS_IMAGE "$current"
+    fi
+    finish_update "$id" --failed="The update stopped partway. See /var/log/athelnos-panel-update.log on the server."
+}
+
+upgrade() {
+    local version="${1:-}" current
+    if [ -n "$version" ]; then
+        current="$(image)"
+        set_env ATHELNOS_IMAGE "${current%:*}:${version#v}"
+    fi
+    say "Backing up first"
+    backup quiet
+    say "Pulling $(image)"
+    compose pull
+    # The compose file and this script come with the image, so they match it.
+    docker run --rm --entrypoint cat "$(image)" /app/docker/self-hosted/compose.yaml > compose.yaml.new && mv compose.yaml.new compose.yaml
+    docker run --rm --entrypoint cat "$(image)" /app/docker/self-hosted/athelnos-panel > /usr/local/bin/athelnos-panel.new \
+        && chmod +x /usr/local/bin/athelnos-panel.new && mv /usr/local/bin/athelnos-panel.new /usr/local/bin/athelnos-panel
+    if grep -q requirepass compose.yaml && ! grep -q '^REDIS_PASSWORD=.' .env; then
+        set_env REDIS_PASSWORD "$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+    fi
+    # Migrations run as the web container starts.
+    compose up -d --remove-orphans
+    wait_healthy
+    schedule
+    say "Upgraded to $(compose exec -T web cat /app/VERSION 2>/dev/null || image)."
+}
+
+domain() {
+    # Moves the panel to another name: the new one in .env, then a restart,
+    # which makes the gateway a certificate for it. The panel's own comes
+    # from Let's Encrypt the first time someone visits.
+    local name email="${2:-}" old found
+    name="$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]' | sed -E -e 's#^https?://##' -e 's#/.*$##' -e 's#:[0-9]*$##')"
+    printf '%s' "$name" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' \
+        || fail "give the new domain, like: athelnos-panel domain panel.example.com"
+    [ -z "$email" ] || printf '%s' "$email" | grep -q '@' || fail "\"$email\" isn't an email address."
+    old="$(grep -E '^ATHELNOS_DOMAIN=' .env | tail -n1 | cut -d= -f2- || true)"
+    [ "$name" != "$old" ] || [ -n "$email" ] || fail "the panel is already on $name."
+    if command -v getent >/dev/null 2>&1; then
+        found="$(getent ahosts "$name" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
+        [ -n "$found" ] || fail "$name doesn't point anywhere yet. Add an A record for it with this server's address, then run this again."
+    fi
+    set_env ATHELNOS_DOMAIN "$name"
+    [ -z "$email" ] || set_env ACME_EMAIL "$email"
+    say "Restarting on $name"
+    compose up -d --remove-orphans
+    wait_healthy
+    say "The panel is at https://$name now${old:+, not $old}."
+    printf '%s\n' "Everyone signs in again there. Machines connected before this used the old name: if one shows offline, connect it again from Machines > Connect machine."
+}
+
+command="${1:-status}"
+shift || true
+case "$command" in
+    status) compose ps ;;
+    logs) compose logs -f --tail=200 "$@" ;;
+    upgrade) upgrade "$@" ;;
+    backup) backup "${1:+quiet}" ;;
+    restore) restore "$@" ;;
+    gateway-certificate) gateway_certificate ;;
+    nightly) nightly ;;
+    updater) updater ;;
+    schedule) schedule ;;
+    setup-code) compose exec -T web php artisan install:code "$@" ;;
+    domain) domain "$@" ;;
+    artisan)
+        # With something piped in (a password, say) there's no terminal to give it.
+        if [ -t 0 ] && [ -t 1 ]; then compose exec web php artisan "$@"; else compose exec -T web php artisan "$@"; fi ;;
+    restart) compose restart ;;
+    stop) compose stop ;;
+    start) compose up -d ;;
+    *) fail "unknown command $command (athelnos-panel help)" ;;
+esac

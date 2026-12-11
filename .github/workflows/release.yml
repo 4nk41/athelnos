@@ -1,0 +1,42 @@
+name: Release plan (read-only)
+
+# No workflow creates tags. Admin approves the exact pre-tag CI pair and
+# pushes the annotated tags separately; the image workflow handles a tag push.
+
+on:
+    workflow_dispatch:
+        inputs:
+            bump:
+                description: 'Which part of the version goes up'
+                type: choice
+                options: [minor, patch, major]
+                default: minor
+
+permissions: {}
+
+concurrency:
+    group: release
+    cancel-in-progress: false
+
+jobs:
+    plan:
+        name: Decide
+        runs-on: ubuntu-24.04
+        timeout-minutes: 10
+        permissions:
+            contents: read
+            checks: read # main's CI must have passed
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+
+            - name: Work out the version and the notes
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  REPO: ${{ github.repository }}
+                  BUMP: ${{ inputs.bump || 'minor' }}
+                  REF_NAME: ${{ github.ref_name }}
+              run: .github/scripts/release-plan.sh

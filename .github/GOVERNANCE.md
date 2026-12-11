@@ -1,0 +1,29 @@
+# Governance
+
+This is a private fork of the AthelnOS panel. Its maintainers make the final calls, and contributors are welcome to send small, focused changes.
+
+## Maintainers
+
+Maintainers are listed in [CODEOWNERS](CODEOWNERS) through the `@4nk41` user, and one of them reviews every change.
+
+## Trusted contributors
+
+People whose work the maintainers know well are listed in [TRUSTED](TRUSTED). Their pull requests, and the ones they approve, go to a maintainer ready to merge, except for the paths in [MAINTAINER_PATHS](MAINTAINER_PATHS), which a maintainer always reads. Being listed gives no access to the repository: only maintainers merge. The maintainers add and remove people, and a pull request that changes either file needs a maintainer's approval like any other change under `.github/`.
+
+## How decisions get made
+
+- Day-to-day changes: a maintainer reviews and merges.
+- Bigger changes (new features, breaking changes, new dependencies, anything about security or licensing): discussed in an issue or discussion first. The maintainers decide, and say why.
+- What the fork carries is decided by its maintainers.
+
+## Releases
+
+The self-hosted image is built by `.github/workflows/self-hosted-image.yml`. Manual CI on `main` validates it without publishing; an approved tag push can publish to the private `ghcr.io/4nk41/athelnos-panel` package. No other publication automation is enabled.
+
+## Becoming a maintainer
+
+People who make steady, high-quality contributions and help others in issues and reviews may be asked to join. Maintainers need two-factor authentication on GitHub and agree to follow [SECURITY.md](SECURITY.md) for anything security-related.
+
+## Changing these rules
+
+Changes to this file, the license, the CLA or the policies go through a pull request that a maintainer approves.

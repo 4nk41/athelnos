@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/4nk41/athelnos-panel/security/advisories/new
+    about: Please report security problems privately, never in a public issue.
+  - name: Ask a question
+    url: https://github.com/4nk41/athelnos-panel/discussions
+    about: Questions, ideas and show-and-tell go in Discussions.
+  - name: Read the docs
+    url: https://github.com/4nk41/athelnos-panel/tree/main/docs
+    about: Installation, self-hosting and extension guides.
