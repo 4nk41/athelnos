@@ -44,23 +44,44 @@ class DaemonGatewayClient
             throw new RuntimeException('This machine has no connected daemon.');
         }
 
+        $client = Http::timeout(5)->acceptJson()->withHeaders(['X-Gateway-Secret' => $secret]);
+        $url = $base.'/machines/'.$machine->uid;
+
         try {
-            $client = Http::timeout(5)->acceptJson()->withHeaders(['X-Gateway-Secret' => $secret]);
-            $url = $base.'/machines/'.$machine->uid;
             $mode = $client->post($url.'/control', [
                 'control' => ['type' => 'reconfigure', 'mode' => 'managed'],
             ]);
-            if (! $mode->successful()) {
-                throw new RuntimeException($mode->status() === 404 ? 'The daemon is offline. Reconnect it before deploying.' : 'The gateway could not enable daemon commands.');
-            }
-
-            $response = $client->post($url.'/commands', ['id' => $id, 'command' => $command]);
-            if ($response->status() !== 202) {
-                throw new RuntimeException($response->status() === 404 ? 'The daemon disconnected before the job could be queued.' : 'The gateway could not queue the deploy job.');
-            }
         } catch (ConnectionException $e) {
             throw new RuntimeException('The daemon gateway is unreachable.', previous: $e);
         }
+        if (! $mode->successful()) {
+            throw new RuntimeException($mode->status() === 404 ? 'The daemon is offline. Reconnect it before deploying.' : 'The gateway could not enable daemon commands.');
+        }
+
+        // From here the job may have reached the machine: only a clear
+        // rejection means it did not. A lost or ambiguous answer leaves it
+        // queued, and it is never sent a second time.
+        try {
+            $response = $client->post($url.'/commands', ['id' => $id, 'command' => $command]);
+        } catch (ConnectionException $e) {
+            throw new DaemonDispatchUnconfirmed('The gateway did not confirm the job was queued.', previous: $e);
+        }
+
+        if ($response->status() === 202) {
+            return;
+        }
+        $status = $response->status();
+        if ($status === 404) {
+            throw new RuntimeException('The daemon disconnected before the job could be queued.');
+        }
+        // The gateway's full queue is a definite rejection. An arbitrary
+        // server/proxy error is not proof the command wasn't handed off.
+        if (($status >= 400 && $status < 500 && ! in_array($status, [408, 429], true))
+            || ($status === 503 && $response->json('error') === 'busy')) {
+            throw new RuntimeException('The gateway could not queue the deploy job.');
+        }
+
+        throw new DaemonDispatchUnconfirmed('The gateway did not confirm the job was queued (HTTP '.$status.').');
     }
 
     private static function baseUrl(): string

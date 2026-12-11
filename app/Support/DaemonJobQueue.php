@@ -990,6 +990,10 @@ class DaemonJobQueue
             [$command, $read] = $this->withSecrets($machine, $command);
             // withMaps again, so settings that were all references still go as an empty map.
             $this->gateway->dispatch($machine, $record->id, self::withMaps($command));
+        } catch (DaemonDispatchUnconfirmed $e) {
+            $this->markDispatchUnconfirmed($record, $e);
+
+            return;
         } catch (RuntimeException $e) {
             $record->forceFill([
                 'state' => 'refused',
@@ -1003,5 +1007,28 @@ class DaemonJobQueue
         if ($read !== null) {
             self::recordSecretRead($machine, $record, $read, $how);
         }
+    }
+
+    /**
+     * Leave the job queued, as the machine may have it. Only a row still
+     * queued and untouched by a report is marked, so a fast daemon answer
+     * is never overwritten. The phase tells the page it is waiting; the log
+     * keeps the reason once the machine reports.
+     */
+    private function markDispatchUnconfirmed(DaemonJob $record, DaemonDispatchUnconfirmed $e): void
+    {
+        $notice = $e->getMessage().' The machine may still run this job. Check its status before retrying.';
+        $log = array_slice([...($record->log ?? []), $notice], -500);
+        $stamp = $record->getRawOriginal('updated_at');
+
+        $query = DaemonJob::query()->whereKey($record->id)->where('state', 'queued');
+        if (is_string($stamp)) {
+            $query->where('updated_at', $stamp);
+        }
+        $query->update([
+            'phase' => DaemonDispatchUnconfirmed::PHASE,
+            'log' => json_encode($log, JSON_THROW_ON_ERROR),
+        ]);
+        $record->refresh();
     }
 }

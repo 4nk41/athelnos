@@ -13,6 +13,7 @@ use App\Models\ServiceSample;
 use App\Models\StatusPage;
 use App\Models\TrafficRollup;
 use App\Support\Backups\BackupRunner;
+use App\Support\DaemonDispatchUnconfirmed;
 use App\Support\DaemonFacts;
 use App\Support\DaemonJobQueue;
 use App\Support\Databases\DatabaseConsole;
@@ -286,6 +287,13 @@ class DaemonGatewayController extends Controller
                     if ($job === null) {
                         return response()->json(['error' => 'Job not found for this machine.', 'code' => 'job_unknown'], 404);
                     }
+                    // An older daemon refuses a job id it has already seen.
+                    // That says nothing about how the job went, so it must
+                    // not replace its real outcome. Other refusals still do.
+                    if ($state === 'refused' && is_array($payload['error'] ?? null)
+                        && ($payload['error']['phase'] ?? null) === 'duplicate') {
+                        break;
+                    }
                     // Someone stopped waiting on it, but the machine kept going:
                     // its final word is how it really went, so that's kept.
                     $late = false;
@@ -306,9 +314,14 @@ class DaemonGatewayController extends Controller
                         $lines = [DatabaseConsole::seal($lines)];
                     }
                     $log = array_slice([...($job->log ?? []), ...$lines], -500);
+                    // The machine has spoken, so a waiting notice is no
+                    // longer pending. The log line that explains it stays.
+                    $waitingUnconfirmed = ! $job->held && $job->phase === DaemonDispatchUnconfirmed::PHASE;
                     $job->forceFill([
                         'state' => $state,
-                        'phase' => is_string($payload['phase'] ?? null) ? substr($payload['phase'], 0, 80) : $job->phase,
+                        'phase' => is_string($payload['phase'] ?? null)
+                            ? substr($payload['phase'], 0, 80)
+                            : ($waitingUnconfirmed ? null : $job->phase),
                         'progress' => is_numeric($payload['progress'] ?? null) ? max(0, min(100, (int) $payload['progress'])) : $job->progress,
                         'log' => $log,
                         'result' => is_array($payload['result'] ?? null) ? FileJobs::seal($job, $payload['result']) : $job->result,

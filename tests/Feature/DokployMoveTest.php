@@ -1018,7 +1018,7 @@ test('a database whose deploy doesn’t go out leaves the apps after it on Dokpl
     Http::swap(new HttpFactory);
     Http::fake([
         '127.0.0.1:8090/*' => fn (GatewayRequest $request) => str_contains($request->body(), '"service":"shop-db"')
-            ? Http::response(['error' => 'busy'], 500) : Http::response(['queued' => true], 202),
+            ? Http::response(['error' => 'busy'], 503) : Http::response(['queued' => true], 202),
         'api.github.com/*' => Http::response(['sha' => MOVE_COMMIT]),
     ]);
 

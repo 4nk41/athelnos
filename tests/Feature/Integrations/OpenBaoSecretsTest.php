@@ -438,7 +438,7 @@ test('a deploy that is refused leaves no read in the activity log', function () 
 
 test('a deploy the gateway turns down leaves no read in the activity log', function () {
     FakeOpenBao::install()->secrets = ['secret/data/shop' => ['DB_PASSWORD' => 'value-the-panel-never-sees']];
-    Http::fake(['127.0.0.1:8090/*/control' => Http::response(['ok' => true]), '127.0.0.1:8090/*/commands' => Http::response(['error' => 'busy'], 500)]);
+    Http::fake(['127.0.0.1:8090/*/control' => Http::response(['ok' => true]), '127.0.0.1:8090/*/commands' => Http::response(['error' => 'busy'], 503)]);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     secretsAccount($workspace);
 

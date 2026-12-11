@@ -53,10 +53,13 @@ set_env() {
 }
 
 wait_healthy() {
-    local tries=0
+    local tries=0 message="${1:-}"
+    if [ -z "$message" ]; then
+        message="the panel didn't come up in 3 minutes: athelnos-panel logs web"
+    fi
     until compose exec -T web curl -fsS http://127.0.0.1:8081/up >/dev/null 2>&1; do
         tries=$((tries + 1))
-        [ "$tries" -lt 90 ] || fail "the panel didn't come up in 3 minutes: athelnos-panel logs web"
+        [ "$tries" -lt 90 ] || fail "$message"
         sleep 2
     done
 }
@@ -80,14 +83,16 @@ backup() {
     [ -z "$settings" ] || keep="${settings##* }"
     stamp="$(date -u +%Y%m%d-%H%M%S)"
     target="$DIR/backups/$stamp"
-    mkdir -p "$target"
-    chmod 700 "$DIR/backups" "$target"
+    mkdir -p "$target" || fail "couldn't make $target."
+    chmod 700 "$DIR/backups" "$target" || fail "couldn't restrict $target."
     [ -n "$quiet" ] || say "Backing up to $target"
-    compose exec -T db pg_dump -U athelnos -d athelnos --format=custom > "$target/database.dump"
+    compose exec -T db pg_dump -U athelnos -d athelnos --format=custom > "$target/database.dump" \
+        || fail "couldn't dump the database: athelnos-panel logs db"
     # Storage holds the daemon CA's key: without it, machines can't reconnect.
-    compose exec -T web tar czf - --exclude=storage/framework --exclude=storage/logs -C /app storage > "$target/storage.tar.gz"
-    cp .env "$target/env"
-    chmod 600 "$target"/*
+    compose exec -T web tar czf - --exclude=storage/framework --exclude=storage/logs -C /app storage > "$target/storage.tar.gz" \
+        || fail "couldn't copy the storage: athelnos-panel logs web"
+    cp .env "$target/env" || fail "couldn't copy .env into the backup."
+    chmod 600 "$target"/* || fail "couldn't restrict the backup's files."
     # The newest $keep backups stay. Without a number (the panel didn't
     # answer and the cron didn't say), none are removed.
     case "$keep" in
@@ -203,33 +208,51 @@ updater() {
         finish_update "$id"
         return 0
     fi
-    if [ "$#" -eq 2 ] && ! docker image inspect "${current%:*}:${version#v}" >/dev/null 2>&1; then
-        set_env ATHELNOS_IMAGE "$current"
-    fi
-    finish_update "$id" --failed="The update stopped partway. See /var/log/athelnos-panel-update.log on the server."
+    finish_update "$id" --failed="The update didn't finish and nothing was rolled back automatically. See /var/log/athelnos-panel-update.log on the server."
 }
 
 upgrade() {
-    local version="${1:-}" current
-    if [ -n "$version" ]; then
-        current="$(image)"
-        set_env ATHELNOS_IMAGE "${current%:*}:${version#v}"
-    fi
+    local version="${1:-}" old_image target stage
+    old_image="$(image)"
     say "Backing up first"
-    backup quiet
-    say "Pulling $(image)"
-    compose pull
-    # The compose file and this script come with the image, so they match it.
-    docker run --rm --entrypoint cat "$(image)" /app/docker/self-hosted/compose.yaml > compose.yaml.new && mv compose.yaml.new compose.yaml
-    docker run --rm --entrypoint cat "$(image)" /app/docker/self-hosted/athelnos-panel > /usr/local/bin/athelnos-panel.new \
-        && chmod +x /usr/local/bin/athelnos-panel.new && mv /usr/local/bin/athelnos-panel.new /usr/local/bin/athelnos-panel
-    if grep -q requirepass compose.yaml && ! grep -q '^REDIS_PASSWORD=.' .env; then
-        set_env REDIS_PASSWORD "$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+    backup quiet || fail "the backup didn't finish: nothing was changed."
+    target="$old_image"
+    if [ -n "$version" ]; then
+        target="${old_image%:*}:${version#v}"
     fi
-    # Migrations run as the web container starts.
-    compose up -d --remove-orphans
-    wait_healthy
-    schedule
+    stage="$(mktemp -d)" || fail "couldn't make a folder for the upgrade files."
+    (
+        trap 'rm -rf "$stage"' EXIT
+        # Keep the target in this subshell: .env only changes after the
+        # services are healthy.
+        export ATHELNOS_IMAGE="$target"
+        say "Pulling $ATHELNOS_IMAGE"
+        compose pull || fail "couldn't pull $ATHELNOS_IMAGE: nothing was changed."
+        # The compose file and this script come with the image, so they match it.
+        docker run --rm --entrypoint cat "$ATHELNOS_IMAGE" /app/docker/self-hosted/compose.yaml > "$stage/compose.yaml" \
+            || fail "couldn't read compose.yaml from $ATHELNOS_IMAGE: nothing was changed."
+        docker run --rm --entrypoint cat "$ATHELNOS_IMAGE" /app/docker/self-hosted/athelnos-panel > "$stage/athelnos-panel" \
+            || fail "couldn't read athelnos-panel from $ATHELNOS_IMAGE: nothing was changed."
+        cp "$stage/compose.yaml" compose.yaml.new || fail "couldn't stage compose.yaml."
+        chmod +x "$stage/athelnos-panel" || fail "couldn't make the new athelnos-panel executable."
+        cp "$stage/athelnos-panel" /usr/local/bin/athelnos-panel.new || fail "couldn't stage athelnos-panel."
+        mv compose.yaml.new compose.yaml || fail "couldn't replace compose.yaml."
+        mv /usr/local/bin/athelnos-panel.new /usr/local/bin/athelnos-panel || fail "couldn't replace athelnos-panel."
+        if grep -q requirepass compose.yaml && ! grep -q '^REDIS_PASSWORD=.' .env; then
+            set_env REDIS_PASSWORD "$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')" || fail "couldn't set REDIS_PASSWORD."
+        fi
+        # Migrations run as the web container starts.
+        if ! compose up -d --remove-orphans; then
+            printf 'athelnos-panel: the new services did not start. They may now be partway onto %s. No automatic rollback was attempted. The .env still names %s, and the backup made before this is in %s/backups.\n' \
+                "$ATHELNOS_IMAGE" "$old_image" "$DIR" >&2
+            exit 1
+        fi
+        wait_healthy "the panel didn't come up after the update. Services may now be running $ATHELNOS_IMAGE; no automatic rollback was attempted. The .env still names $old_image, and the backup made before this is in $DIR/backups."
+    ) || fail "the update to $target didn't finish."
+    if [ -n "$version" ]; then
+        set_env ATHELNOS_IMAGE "$target" || fail "the panel was updated but .env couldn't be written: set ATHELNOS_IMAGE=$target by hand."
+    fi
+    (schedule) || printf '%s\n' "athelnos-panel: the panel was updated but the schedule couldn't be written: run athelnos-panel schedule." >&2
     say "Upgraded to $(compose exec -T web cat /app/VERSION 2>/dev/null || image)."
 }
 

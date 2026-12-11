@@ -12,6 +12,7 @@ use App\Models\Workspace;
 use App\Support\Activity\ActivityLine;
 use App\Support\Backups\BackupRunner;
 use App\Support\Backups\S3Probe;
+use App\Support\DaemonDispatchUnconfirmed;
 use App\Support\Machines\Readme\ReadmeFacts;
 use App\Support\Monitors\HostResolver;
 use Illuminate\Database\Schema\Blueprint;
@@ -23,13 +24,14 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /** @return array{0: Workspace, 1: Machine, 2: string} */
-function backupWorkspace(?object $storage = null, int $controlStatus = 202): array
+function backupWorkspace(?object $storage = null, int $controlStatus = 202, mixed $commands = null): array
 {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     Http::fake([
         '127.0.0.1:8090/machines/*/control' => Http::response(['queued' => true], $controlStatus),
+        '127.0.0.1:8090/machines/*/commands' => $commands ?? Http::response(['queued' => true], 202),
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
         '*' => $storage ?? Http::response('', 200),
     ]);
@@ -1322,4 +1324,70 @@ test('a gateway that cannot be reached gives a clear error instead of a 500', fu
 
     expect(DaemonJob::query()->where('state', 'refused')->count())->toBe(1)
         ->and(Backup::query()->where('machine_id', $machine->id)->where('state', 'failed')->count())->toBe(1);
+});
+
+test('a restore the gateway does not confirm stays queued and blocks a second one until the machine reports', function (bool $lostResponse) {
+    [$workspace, $machine, $base] = backupWorkspace(commands: $lostResponse ? Http::failedConnection() : Http::response(['error' => 'upstream failure'], 502));
+    $backup = finishedBackup($machine, 'snap');
+
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])
+        ->assertAccepted();
+
+    $job = DaemonJob::query()->findOrFail($backup->fresh()->restore_job_id);
+    expect($job->state)->toBe('queued')
+        ->and($job->phase)->toBe(DaemonDispatchUnconfirmed::PHASE)
+        ->and(collect($job->log)->contains(fn (string $line) => str_contains($line, 'did not confirm')))->toBeTrue()
+        ->and($backup->fresh()->restore_state)->toBe('queued')
+        ->and(commandsSent())->toHaveCount(1);
+
+    // It may still be on the machine, so a second restore waits.
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])
+        ->assertStatus(409)->assertJsonPath('error', 'athelnos-mc-mc-1 is being restored now. Wait for it to finish.');
+    expect(commandsSent())->toHaveCount(1);
+
+    // A late report is the machine's word, so it is taken and clears the wait.
+    ingestJob($machine, $job, ['state' => 'running']);
+    $job->refresh();
+    expect($job->state)->toBe('running')->and($job->phase)->toBeNull()
+        ->and($backup->fresh()->restore_state)->toBe('running');
+
+    ingestJob($machine, $job, ['state' => 'succeeded', 'result' => ['restored' => 'snap']]);
+    $job->refresh();
+    expect($job->state)->toBe('succeeded')->and($job->phase)->toBeNull()
+        ->and($backup->fresh()->restore_state)->toBe('succeeded');
+})->with(['lost response' => true, 'ambiguous proxy response' => false]);
+
+test('a gateway that clearly turns the restore down still refuses it', function () {
+    [$workspace, $machine, $base] = backupWorkspace(commands: Http::response(['error' => 'gone'], 404));
+    $backup = finishedBackup($machine, 'snap');
+
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])
+        ->assertStatus(409)->assertJson(['error' => 'The daemon disconnected before the job could be queued.']);
+
+    $job = DaemonJob::query()->sole();
+    expect($job->state)->toBe('refused')
+        ->and($job->error)->toMatchArray(['phase' => 'queue'])
+        ->and($backup->fresh()->restore_state)->toBe('failed')
+        ->and(commandsSent())->toHaveCount(1);
+});
+
+test('a legacy duplicate refusal is ignored, but another refusal is kept', function () {
+    [$workspace, $machine, $base] = backupWorkspace(commands: Http::failedConnection());
+    $backup = finishedBackup($machine, 'snap');
+
+    $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'athelnos-mc-mc-1'])
+        ->assertAccepted();
+    $job = DaemonJob::query()->findOrFail($backup->fresh()->restore_job_id);
+
+    ingestJob($machine, $job, ['state' => 'refused', 'error' => ['phase' => 'duplicate', 'message' => 'already queued']]);
+    $job->refresh();
+    expect($job->state)->toBe('queued')
+        ->and($job->phase)->toBe(DaemonDispatchUnconfirmed::PHASE)
+        ->and($backup->fresh()->restore_state)->toBe('queued');
+
+    ingestJob($machine, $job, ['state' => 'refused', 'error' => ['phase' => 'busy', 'message' => 'another job is running']]);
+    $job->refresh();
+    expect($job->state)->toBe('refused')
+        ->and($job->error)->toMatchArray(['phase' => 'busy'])
+        ->and($backup->fresh()->restore_state)->toBe('failed');
 });
