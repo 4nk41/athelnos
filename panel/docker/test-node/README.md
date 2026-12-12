@@ -52,15 +52,15 @@ They work on nodes started by `up.sh` too.
 
 ## One-time setup
 
-From the project root:
+From `panel/` in the monorepo:
 
 ```bash
 docker/daemon-local/build.sh
 ```
 
-Clones the daemon to `/private/tmp/athelnos-daemon` (or `ATHELNOS_DAEMON_SOURCE`)
-and builds `athelnosd` and `athelnos-gateway` for your Mac's CPU in Docker. The
-first build takes a few minutes. The daemon lands in
+Exports the tracked `daemon/` subtree at the current commit without cloning
+another repository and builds `athelnosd` and `athelnos-gateway` for your Mac's
+CPU in Docker. The first build takes a few minutes. The daemon lands in
 `public/releases/daemon/v0.0.0-local/`, which the install command downloads from.
 
 ```bash

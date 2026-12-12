@@ -1,10 +1,9 @@
 name: CI
 
 on:
-  pull_request:
   push:
     branches: [main]
-  merge_group:
+  pull_request:
   workflow_dispatch:
 
 # Nothing gets write access unless a job asks for it.
@@ -43,6 +42,8 @@ jobs:
         with:
           version: 1.32.0
           advanced-security: false
+          min-severity: low
+          inputs: .github/workflows
 
   dependency-review:
     name: dependency review
@@ -57,11 +58,10 @@ jobs:
         with:
           fail-on-severity: moderate
 
-  # The panel's own checks require no private packages or secrets.
-  # Each check runs once setup worked, even if an earlier one failed, so a
-  # red run lists every problem. The job still fails if any does.
-  # Tests run on 8.4 and 8.6. Style and type checks don't depend on the version, so
-  # they run once, on 8.4.
+  # Panel checks. Each check runs once setup worked, even if an earlier one
+  # failed, so a red run lists every problem. The job still fails if any does.
+  # Tests run on 8.4 and 8.6. Style and type checks don't depend on the
+  # version, so they run once, on 8.4.
   tests:
     name: tests (PHP ${{ matrix.php }})
     runs-on: ubuntu-24.04
@@ -101,9 +101,12 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: panel/package-lock.json
 
       - name: Install
         id: setup
+        working-directory: panel
         run: |
           composer install --no-interaction --no-progress --prefer-dist
           npm ci --no-audit --no-fund
@@ -113,28 +116,34 @@ jobs:
       - name: Build
         id: build
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        working-directory: panel
         run: npm run build
 
       - name: PHP style (Pint)
         if: ${{ matrix.php == '8.4' && !cancelled() && steps.setup.outcome == 'success' }}
+        working-directory: panel
         run: composer lint:check
 
       - name: PHP static analysis (PHPStan)
         if: ${{ matrix.php == '8.4' && !cancelled() && steps.setup.outcome == 'success' }}
+        working-directory: panel
         run: composer types:check
 
       - name: Frontend types
         if: ${{ matrix.php == '8.4' && !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: panel
         env:
           NODE_OPTIONS: '--max-old-space-size=8192'
         run: npm run types:check
 
       - name: Frontend format and lint (vp check)
         if: ${{ matrix.php == '8.4' && !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: panel
         run: npm run check
 
       - name: Routes load and cache
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        working-directory: panel
         run: |
           php artisan route:list > /dev/null
           php artisan route:cache
@@ -142,6 +151,7 @@ jobs:
 
       - name: Migrate, roll back and re-migrate on PostgreSQL 16
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        working-directory: panel
         env:
           DB_CONNECTION: pgsql
           DB_HOST: 127.0.0.1
@@ -153,6 +163,7 @@ jobs:
 
       - name: Tests (Pest)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: panel
         run: |
           php artisan config:clear --ansi
           php artisan test --parallel
@@ -192,12 +203,14 @@ jobs:
           coverage: none
 
       - name: Install
+        working-directory: panel
         run: |
           composer install --no-interaction --no-progress --prefer-dist
           cp .env.example .env
           php artisan key:generate
 
       - name: Migrate, roll back and re-migrate on MySQL 8
+        working-directory: panel
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
@@ -227,18 +240,136 @@ jobs:
           coverage: none
 
       - name: Install
+        working-directory: panel
         run: |
           composer install --no-interaction --no-progress --prefer-dist
           cp .env.example .env
           php artisan key:generate
 
       - name: Archive audit entries to a private MinIO bucket
+        working-directory: panel
         run: bash .github/scripts/ci-audit-minio.sh
 
+  # The daemon workspace, built and tested from its tracked subtree.
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, ubuntu-22.04]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust stable toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update \
+            --component clippy --component rustfmt
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: daemon
+      - run: cargo fmt --all -- --check
+        working-directory: daemon
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+        working-directory: daemon
+      - run: cargo test --workspace
+        working-directory: daemon
+
+  # The daemon runs as root on real machines; exercise the Linux-only
+  # paths (procfs, PTY, systemd) as root too.
+  root-tests:
+    name: tests as root
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust stable toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: daemon
+      - run: cargo test --workspace --no-run
+        working-directory: daemon
+      # The opt-in live Docker harness runs with preloaded database images
+      # in the root CI restore drill on this monorepo candidate.
+      - run: sudo -E env "PATH=$PATH" cargo test --workspace -- --include-ignored --skip live_docker_restore_drill
+        working-directory: daemon
+
+  # A scaled app's site, in every mode, loaded in real nginx, Apache,
+  # Caddy and Traefik in Docker.
+  proxy-configs:
+    name: proxy configs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust stable toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: daemon
+      - run: make proxy-configs
+        working-directory: daemon
+
+  musl:
+    name: static build (${{ matrix.target }})
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [x86_64-unknown-linux-musl, aarch64-unknown-linux-musl]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust stable toolchain with target
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update \
+            --target "${{ matrix.target }}"
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: daemon
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+      # aarch64 builds with zig as the C compiler and linker, so bundled C
+      # (SQLite) compiles against musl's headers rather than glibc's.
+      - if: matrix.target == 'aarch64-unknown-linux-musl'
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+      - if: matrix.target == 'aarch64-unknown-linux-musl'
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-zigbuild
+      - run: cargo "$CARGO_COMMAND" --locked --release --target "$TARGET" -p athelnosd
+        working-directory: daemon
+        env:
+          CARGO_COMMAND: ${{ matrix.target == 'aarch64-unknown-linux-musl' && 'zigbuild' || 'build' }}
+          TARGET: ${{ matrix.target }}
+      - run: file "target/$TARGET/release/athelnosd" | grep -qE 'statically linked|static-pie linked'
+        working-directory: daemon
+        env:
+          TARGET: ${{ matrix.target }}
+
+  # The live restore drills use the already checked-out monorepo. They never
+  # fetch a sibling repository or use a cross-repository token.
   restore-drills:
     name: live restore drill (${{ matrix.engine }})
-    # Never make the private sibling token available to pull request code.
-    if: github.event.repository.private && github.event.repository.name == 'athelnos-panel' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.event.repository.private && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -254,44 +385,21 @@ jobs:
           - engine: redis
             image: redis:7-alpine
     steps:
-      - name: Require authorized sibling and exact commit
-        env:
-          DAEMON_REPOSITORY: ${{ vars.DAEMON_REPOSITORY }}
-          DAEMON_REF: ${{ vars.DAEMON_REF }}
-          DAEMON_REPO_TOKEN: ${{ secrets.DAEMON_REPO_TOKEN }}
-        run: |
-          repository="${DAEMON_REPOSITORY:-}"
-          ref="${DAEMON_REF:-}"
-          token="${DAEMON_REPO_TOKEN:-}"
-
-          if [[ "${repository,,}" != "${GITHUB_REPOSITORY_OWNER,,}/athelnos-daemon" ]]; then
-            echo '::error::Owner check failed: DAEMON_REPOSITORY must be the authorized <this-repository-owner>/athelnos-daemon sibling.'
-            exit 1
-          fi
-
-          if [[ ! "$ref" =~ ^[0-9a-f]{40}$ ]]; then
-            echo '::error::Exact commit check failed: DAEMON_REF must be a full 40-character lowercase commit SHA.'
-            exit 1
-          fi
-
-          if [[ -z "$token" ]]; then
-            echo '::error::Secret presence check failed: DAEMON_REPO_TOKEN is not set, so the read-only sibling checkout cannot proceed.'
-            exit 1
-          fi
-      - name: Checkout the pinned daemon
+      - name: Checkout the monorepo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ${{ vars.DAEMON_REPOSITORY }}
-          ref: ${{ vars.DAEMON_REF }}
-          token: ${{ secrets.DAEMON_REPO_TOKEN }}
           persist-credentials: false
-          path: daemon
-      - name: Verify daemon pin and pair
-        env:
-          DAEMON_REF: ${{ vars.DAEMON_REF }}
+      - name: Verify checkout HEAD and both tracked subtrees
+        shell: bash
         run: |
-          test "$(git -C daemon rev-parse HEAD)" = "$DAEMON_REF"
-          printf "Panel: \`%s\`\n\nDaemon restore harness: \`%s\`\n" "$GITHUB_SHA" "$DAEMON_REF" >> "$GITHUB_STEP_SUMMARY"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git cat-file -t HEAD:panel)" = tree
+          test "$(git cat-file -t HEAD:daemon)" = tree
+          git diff --exit-code HEAD -- panel daemon
+          printf "Monorepo: \`%s\`\n\nPanel: \`%s\`\n\nDaemon restore harness: \`%s\`\n" \
+            "$GITHUB_SHA" \
+            "$(git rev-parse HEAD:panel)" \
+            "$(git rev-parse HEAD:daemon)" >> "$GITHUB_STEP_SUMMARY"
       - name: Set up Rust
         run: |
           rustup toolchain install stable --profile minimal --no-self-update
@@ -311,12 +419,23 @@ jobs:
             grep -Fxq "$ATHELNOS_DRILL_ENGINE $mode: isolated target observed and cleaned; source unchanged" "$RUNNER_TEMP/drill.log"
           done
 
-  # The one check the main branch ruleset requires. Add new jobs to `needs`
-  # instead of adding them to the ruleset.
+  # A single summary of all required jobs. Add new gates to `needs` and to
+  # the result checks below.
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [actionlint, zizmor, dependency-review, tests, migrations-mysql, audit-minio, restore-drills]
+    needs:
+      - actionlint
+      - zizmor
+      - dependency-review
+      - tests
+      - migrations-mysql
+      - audit-minio
+      - test
+      - root-tests
+      - proxy-configs
+      - musl
+      - restore-drills
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -329,6 +448,10 @@ jobs:
           TESTS: ${{ needs.tests.result }}
           MIGRATIONS_MYSQL: ${{ needs['migrations-mysql'].result }}
           AUDIT_MINIO: ${{ needs['audit-minio'].result }}
+          TEST: ${{ needs.test.result }}
+          ROOT_TESTS: ${{ needs['root-tests'].result }}
+          PROXY_CONFIGS: ${{ needs['proxy-configs'].result }}
+          MUSL: ${{ needs.musl.result }}
           RESTORE_DRILLS: ${{ needs['restore-drills'].result }}
         run: |
           failed=0
@@ -357,5 +480,9 @@ jobs:
           check tests "$TESTS"
           check migrations-mysql "$MIGRATIONS_MYSQL"
           check audit-minio "$AUDIT_MINIO"
+          check test "$TEST"
+          check root-tests "$ROOT_TESTS"
+          check proxy-configs "$PROXY_CONFIGS"
+          check musl "$MUSL"
           check restore-drills "$RESTORE_DRILLS"
           exit "$failed"

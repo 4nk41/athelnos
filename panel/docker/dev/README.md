@@ -1,7 +1,9 @@
 # Docker development (Linux)
 
 Runs the panel in Docker on a Linux machine, without Herd: PHP 8.4,
-Composer and Node 22 in one image, your checkout mounted into it.
+Composer and Node 22 in one image, your panel checkout mounted into it.
+This directory is `panel/docker/dev` in the monorepo, so run the commands
+below from `panel/`.
 
 | Service     | What it runs                     |
 | ----------- | -------------------------------- |

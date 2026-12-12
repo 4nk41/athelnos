@@ -3,14 +3,9 @@ name: Self-hosted image
 on:
     workflow_dispatch:
         inputs:
-            daemon_repository:
-                description: 'Private owner/athelnos-daemon (defaults to DAEMON_REPOSITORY)'
-                type: string
-            daemon_ref:
-                description: 'Full daemon commit SHA (defaults to DAEMON_REF)'
-                type: string
-            panel_ref:
-                description: 'Optional full panel commit SHA (must match GITHUB_SHA for a dispatch)'
+            source_ref:
+                description: 'Full commit SHA to build; must equal GITHUB_SHA for a dispatch'
+                required: true
                 type: string
     push:
         tags:
@@ -22,6 +17,9 @@ concurrency:
     group: self-hosted-image-${{ github.ref }}
     cancel-in-progress: false
 
+env:
+    IMAGE: ghcr.io/4nk41/athelnos-panel
+
 jobs:
     prepare:
         name: Validate repository and source pin
@@ -29,52 +27,42 @@ jobs:
         timeout-minutes: 5
         outputs:
             version: ${{ steps.version.outputs.version }}
-            image: ${{ steps.version.outputs.image }}
-            daemon_repository: ${{ steps.version.outputs.daemon_repository }}
-            daemon_ref: ${{ steps.version.outputs.daemon_ref }}
+            source_ref: ${{ steps.version.outputs.source_ref }}
         steps:
             - name: Validate inputs
               id: version
               env:
                   REPO: ${{ github.repository }}
-                  OWNER: ${{ github.repository_owner }}
                   PRIVATE: ${{ github.event.repository.private }}
                   REF_NAME: ${{ github.ref_name }}
                   REF_TYPE: ${{ github.ref_type }}
                   EVENT_NAME: ${{ github.event_name }}
-                  PANEL_REF: ${{ inputs.panel_ref }}
-                  DAEMON_REPOSITORY: ${{ inputs.daemon_repository || vars.DAEMON_REPOSITORY }}
-                  DAEMON_REF: ${{ inputs.daemon_ref || vars.DAEMON_REF }}
+                  SOURCE_REF: ${{ inputs.source_ref }}
               run: |
-                  if [[ "$PRIVATE" != true || "$REPO" != "$OWNER/athelnos-panel" ]]; then
-                      echo '::error::This workflow is for the private athelnos-panel repository only.'
+                  if [[ "$PRIVATE" != true || "$REPO" != "4nk41/athelnos" ]]; then
+                      echo '::error::This workflow is for the private 4nk41/athelnos monorepo only.'
                       exit 1
                   fi
-                  if [ -n "$PANEL_REF" ]; then
-                      if [[ ! "$PANEL_REF" =~ ^[0-9a-f]{40}$ ]]; then
-                          echo '::error::panel_ref must be a full lowercase commit SHA when set.'
+                  if [[ "$EVENT_NAME" = workflow_dispatch ]]; then
+                      if [[ "$REF_TYPE" != branch || "$REF_NAME" != main ]]; then
+                          echo '::error::Dispatch from main only.'
                           exit 1
                       fi
-                      if [[ "$EVENT_NAME" = workflow_dispatch && "$PANEL_REF" != "$GITHUB_SHA" ]]; then
-                          echo '::error::panel_ref must match GITHUB_SHA for a workflow dispatch.'
+                      if [[ ! "$SOURCE_REF" =~ ^[0-9a-f]{40}$ || "$SOURCE_REF" != "$GITHUB_SHA" ]]; then
+                          echo '::error::source_ref must be the full lowercase GITHUB_SHA for a dispatch.'
                           exit 1
                       fi
-                  fi
-                  if [[ "${DAEMON_REPOSITORY,,}" != "${OWNER,,}/athelnos-daemon" || ! "$DAEMON_REF" =~ ^[0-9a-f]{40}$ ]]; then
-                      echo '::error::Set the private sibling repository and its full lowercase commit SHA.'
-                      exit 1
-                  fi
-                  if [[ "$EVENT_NAME" = workflow_dispatch && "$REF_TYPE" = branch && "$REF_NAME" = main ]]; then
+                      source_ref="$SOURCE_REF"
                       version=0.0.0-ci
                   elif [[ "$EVENT_NAME" = push && "$REF_TYPE" = tag && "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+                      source_ref="$GITHUB_SHA"
                       version="${REF_NAME#v}"
                   else
                       echo '::error::Dispatch on main for CI; publishing requires an approved vX.Y.Z tag push.'
                       exit 1
                   fi
                   {
-                      printf 'version=%s\nimage=ghcr.io/%s\n' "$version" "${REPO,,}"
-                      printf 'daemon_repository=%s\ndaemon_ref=%s\n' "$DAEMON_REPOSITORY" "$DAEMON_REF"
+                      printf 'version=%s\nsource_ref=%s\n' "$version" "$source_ref"
                   } >> "$GITHUB_OUTPUT"
 
     build:
@@ -93,36 +81,25 @@ jobs:
                     - arch: arm64
                       runner: ubuntu-24.04-arm
         steps:
-            - name: Checkout panel
+            - name: Checkout the monorepo
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
-                  path: panel
 
-            - name: Require the read-only sibling token
-              env:
-                  DAEMON_REPO_TOKEN: ${{ secrets.DAEMON_REPO_TOKEN }}
-              run: test -n "$DAEMON_REPO_TOKEN" || { echo '::error::DAEMON_REPO_TOKEN is required.'; exit 1; }
-
-            - name: Checkout the pinned daemon sibling
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  repository: ${{ needs.prepare.outputs.daemon_repository }}
-                  ref: ${{ needs.prepare.outputs.daemon_ref }}
-                  token: ${{ secrets.DAEMON_REPO_TOKEN }}
-                  persist-credentials: false
-                  path: daemon
-
-            - name: Verify and export the daemon context
+            - name: Verify the commit and export the daemon context
               shell: bash
               env:
-                  DAEMON_REF: ${{ needs.prepare.outputs.daemon_ref }}
+                  SOURCE_REF: ${{ needs.prepare.outputs.source_ref }}
               run: |
-                  test "$(git -C panel rev-parse HEAD)" = "$GITHUB_SHA"
-                  test "$(git -C daemon rev-parse HEAD)" = "$DAEMON_REF"
-                  mkdir "$RUNNER_TEMP/daemon-context"
-                  git -C daemon archive "$DAEMON_REF" | tar -xf - -C "$RUNNER_TEMP/daemon-context"
-                  printf "Panel: \`%s\`\n\nDaemon context: \`%s\`\n" "$GITHUB_SHA" "$DAEMON_REF" >> "$GITHUB_STEP_SUMMARY"
+                  test "$SOURCE_REF" = "$GITHUB_SHA"
+                  test "$(git rev-parse HEAD)" = "$SOURCE_REF"
+                  daemon_context="$RUNNER_TEMP/daemon-context"
+                  mkdir "$daemon_context"
+                  git archive "$SOURCE_REF:daemon" | tar -xf - -C "$daemon_context"
+                  test -f "$daemon_context/Cargo.toml"
+                  test -f "$daemon_context/Cargo.lock"
+                  test -d "$daemon_context/crates"
+                  printf "Single source commit: \`%s\`\n" "$SOURCE_REF" >> "$GITHUB_STEP_SUMMARY"
 
             - name: Set up Buildx
               uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -136,7 +113,7 @@ jobs:
                   platforms: linux/${{ matrix.arch }}
                   build-args: |
                       ATHELNOS_VERSION=${{ needs.prepare.outputs.version }}
-                      DAEMON_VERSION=${{ needs.prepare.outputs.daemon_ref }}
+                      DAEMON_VERSION=${{ needs.prepare.outputs.source_ref }}
                   load: true
                   tags: athelnos-panel-ci:${{ matrix.arch }}
                   provenance: false
@@ -147,7 +124,7 @@ jobs:
                       org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
                       org.opencontainers.image.revision=${{ github.sha }}
                       org.opencontainers.image.licenses=proprietary
-                      com.athelnos.gateway.revision=${{ needs.prepare.outputs.daemon_ref }}
+                      com.athelnos.gateway.revision=${{ needs.prepare.outputs.source_ref }}
 
             - name: Verify bundled gateway and Compose configuration
               env:
@@ -156,10 +133,11 @@ jobs:
                   APP_KEY: ci-config-only
                   DB_PASSWORD: ci-config-only
                   DAEMON_GATEWAY_SECRET: ci-config-only
-                  DAEMON_REF: ${{ needs.prepare.outputs.daemon_ref }}
+                  SOURCE_REF: ${{ needs.prepare.outputs.source_ref }}
               run: |
-                  test "$(docker image inspect --format '{{ index .Config.Labels "com.athelnos.gateway.revision" }}' "$ATHELNOS_IMAGE")" = "$DAEMON_REF"
-                  test "$(docker image inspect --format '{{ index .Config.Labels "com.athelnos.gateway.version" }}' "$ATHELNOS_IMAGE")" = "$DAEMON_REF"
+                  test "$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$ATHELNOS_IMAGE")" = "$SOURCE_REF"
+                  test "$(docker image inspect --format '{{ index .Config.Labels "com.athelnos.gateway.revision" }}' "$ATHELNOS_IMAGE")" = "$SOURCE_REF"
+                  test "$(docker image inspect --format '{{ index .Config.Labels "com.athelnos.gateway.version" }}' "$ATHELNOS_IMAGE")" = "$SOURCE_REF"
                   docker run --rm --network none --pull=never --entrypoint /bin/sh "$ATHELNOS_IMAGE" \
                       -ec 'test -f /app/LICENSE; exec /usr/local/bin/athelnos-gateway --version'
                   docker compose -f panel/docker/self-hosted/compose.yaml config --quiet
@@ -183,7 +161,7 @@ jobs:
     publish:
         name: Publish the private multi-architecture image
         needs: [prepare, build]
-        if: github.event_name == 'push' && github.ref_type == 'tag'
+        if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == '4nk41/athelnos' && github.event.repository.private == true
         runs-on: ubuntu-24.04
         timeout-minutes: 30
         environment: self-hosted-image
@@ -210,9 +188,8 @@ jobs:
             - name: Publish both architectures by digest in one image index
               shell: bash
               env:
-                  IMAGE: ${{ needs.prepare.outputs.image }}
                   VERSION: ${{ needs.prepare.outputs.version }}
-                  DAEMON_REF: ${{ needs.prepare.outputs.daemon_ref }}
+                  SOURCE_REF: ${{ needs.prepare.outputs.source_ref }}
               run: |
                   args=(--tag "$IMAGE:$VERSION")
                   [[ "$VERSION" == *-* ]] || args+=(--tag "$IMAGE:latest")
@@ -221,8 +198,8 @@ jobs:
                       docker image load -i "$RUNNER_TEMP/images/image-$arch.tar"
                       local_tag="athelnos-panel-ci:$arch"
                       test "$(docker image inspect --format '{{.Architecture}}' "$local_tag")" = "$arch"
-                      test "$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$local_tag")" = "$GITHUB_SHA"
-                      test "$(docker image inspect --format '{{ index .Config.Labels "com.athelnos.gateway.revision" }}' "$local_tag")" = "$DAEMON_REF"
+                      test "$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$local_tag")" = "$SOURCE_REF"
+                      test "$(docker image inspect --format '{{ index .Config.Labels "com.athelnos.gateway.revision" }}' "$local_tag")" = "$SOURCE_REF"
                       staging="$IMAGE:build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$arch"
                       docker image tag "$local_tag" "$staging"
                       docker image push "$staging" | tee "$RUNNER_TEMP/push-$arch.log"

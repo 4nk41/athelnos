@@ -7,17 +7,18 @@
 # a container is comes from its command (see entrypoint.sh); compose.yaml
 # runs one of each, with PostgreSQL 16 and Redis.
 #
-# Built with Buildx from the repository's root and a clean export of the
-# daemon repository as the required named build context "daemon":
+# Built with Buildx from the monorepo root: the panel context is panel/
+# and the daemon is a clean export of the tracked daemon/ subtree as the
+# required named build context "daemon":
 #
 #   daemon_tree="$(mktemp -d)"
-#   git -C /path/to/daemon archive --format=tar HEAD | tar -x -C "$daemon_tree"
-#   docker buildx build \
+#   git archive HEAD:daemon | tar -x -C "$daemon_tree"
+#   docker buildx build --load \
 #     --build-context daemon="$daemon_tree" \
 #     --build-arg APP_URL=https://panel.example.com \
 #     --build-arg APP_DOMAIN=panel.example.com \
-#     -f docker/self-hosted/Dockerfile \
-#     -t athelnos/panel:dev .
+#     -f panel/docker/self-hosted/Dockerfile \
+#     -t athelnos/panel:dev panel
 #   rm -rf "$daemon_tree"
 #
 # The gateway stage has no Git clone and no image fallback: without the
@@ -112,7 +113,8 @@ RUN rm -rf .env public/build public/hot bootstrap/cache/*.php \
 FROM php AS panel
 ARG ATHELNOS_VERSION=dev
 ARG DAEMON_VERSION=local
-LABEL com.athelnos.gateway.version="${DAEMON_VERSION}"
+LABEL com.athelnos.gateway.version="${DAEMON_VERSION}" \
+      com.athelnos.gateway.revision="${DAEMON_VERSION}"
 COPY --from=gateway /usr/local/bin/athelnos-gateway /usr/local/bin/athelnos-gateway
 COPY --from=build /app /app
 COPY docker/self-hosted/Caddyfile /etc/caddy/Caddyfile
