@@ -270,13 +270,15 @@ exec "$@"
     /// Runs the job; returns every update, and what state.db kept of it: each
     /// line of its log, then the job as recorded.
     async fn run(dir: &Path, command: Command) -> (Vec<JobUpdate>, Vec<String>) {
+        run_with(fake_docker(dir), command).await
+    }
+
+    async fn run_with(docker: String, command: Command) -> (Vec<JobUpdate>, Vec<String>) {
         let state = Arc::new(State::in_memory().unwrap());
         let (tx, mut rx) = mpsc::channel(256);
         let runner = Runner::new(
             Arc::clone(&state),
-            Arc::new(ExecHandler {
-                docker: fake_docker(dir),
-            }),
+            Arc::new(ExecHandler { docker }),
             tx,
             Duration::from_secs(60),
         );
@@ -395,12 +397,36 @@ exec "$@"
 
     #[tokio::test]
     async fn older_panels_send_no_settings() {
-        let dir = tempfile::tempdir().unwrap();
-        let (updates, _) = run(dir.path(), exec_job("echo plain", &[])).await;
+        // An older panel omits the field entirely, rather than sending `env: {}`.
+        let mut request = exec_job("echo plain", &[]);
+        request.job = serde_json::from_value(json!({
+            "type": "service_exec", "service": "pg", "command": "echo plain"
+        }))
+        .unwrap();
+        let Job::ServiceExec {
+            service,
+            command,
+            env,
+            ..
+        } = &request.job
+        else {
+            panic!("expected a service exec job");
+        };
+        assert_eq!(
+            exec_args(service, command, env),
+            ["exec", "pg", "sh", "-c", "echo plain"]
+        );
 
-        assert_eq!(updates.last().unwrap().state, JobState::Succeeded);
-        let argv = std::fs::read_to_string(dir.path().join("argv")).unwrap();
-        assert_eq!(argv, "exec\npg\nsh\n-c\necho plain\n");
+        // Only argv matters here. Echo it through the real runner without
+        // executing a freshly written file while other tests are forking.
+        let (updates, stored) = run_with("/bin/echo".into(), request).await;
+        let last = updates.last().unwrap();
+        assert_eq!(last.state, JobState::Succeeded, "{:?}", last.error);
+        assert_eq!(last.result, Some(json!({"exit_code": 0})));
+        assert!(
+            stored.iter().any(|line| line == "exec pg sh -c echo plain"),
+            "{stored:?}"
+        );
     }
 
     #[tokio::test]

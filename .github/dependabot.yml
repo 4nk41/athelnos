@@ -1,0 +1,111 @@
+version: 2
+updates:
+  # Monorepo workflows.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "CI:"
+
+  # Panel backend.
+  - package-ecosystem: composer
+    directory: /panel
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      composer-minor:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "Deps:"
+
+  # Panel frontend and Express deploy fixture.
+  - package-ecosystem: npm
+    directories:
+      - /panel
+      - /daemon/tests/e2e/deploys/fixtures/node-express
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      npm-minor:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "Deps:"
+
+  # Daemon Rust workspace.
+  - package-ecosystem: cargo
+    directory: /daemon
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      cargo-minor:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "Deps:"
+
+  # Flask deploy fixture.
+  - package-ecosystem: pip
+    directory: /daemon/tests/e2e/deploys/fixtures/flask
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      pip-minor:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "Deps:"
+
+  # Keep major base-image changes deliberate, including in test fixtures.
+  - package-ecosystem: docker
+    directories:
+      - /panel/docker/dev
+      - /panel/docker/self-hosted
+      - /panel/docker/test-node
+      - /daemon/tests/e2e/deploys
+      - /daemon/tests/e2e/deploys/fixtures/dockerfile
+      - /daemon/tests/e2e/networks
+      - /daemon/tests/e2e/scaling
+      - /daemon/tests/e2e/scaling/fixtures/web
+      - /daemon/tests/fixtures/messy-server
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      images:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Docker:"
+
+  - package-ecosystem: docker-compose
+    directories:
+      - /panel/docker/dev
+      - /panel/docker/self-hosted
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      compose-images:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Docker:"
