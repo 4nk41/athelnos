@@ -206,7 +206,11 @@ class DevNode extends Command
 
     private function nodeName(): string
     {
-        $name = $this->argument('name');
+        return self::validateNodeName($this->argument('name'));
+    }
+
+    private static function validateNodeName(mixed $name): string
+    {
         if (! is_string($name) || preg_match('/^[a-z0-9][a-z0-9-]{0,40}$/D', $name) !== 1) {
             throw new RuntimeException('Use lowercase letters, numbers and dashes for the name.');
         }
