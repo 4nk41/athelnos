@@ -1,0 +1,25 @@
+# The gateway runs next to the panel (or on its own box) and holds the
+# daemons' mutual-TLS connections. Secrets come from the environment file.
+[Unit]
+Description=AthelnOS gateway
+Documentation=https://github.com/4nk41/athelnos-daemon
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=athelnos-gateway
+Group=athelnos-gateway
+EnvironmentFile=/etc/athelnos/gateway.env
+ExecStart=/usr/local/bin/athelnos-gateway
+Restart=always
+RestartSec=3
+LimitNOFILE=1048576
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadOnlyPaths=/etc/athelnos
+
+[Install]
+WantedBy=multi-user.target
