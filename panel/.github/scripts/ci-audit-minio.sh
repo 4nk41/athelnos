@@ -37,13 +37,21 @@ cleanup() {
 trap cleanup EXIT
 
 log "Starting MinIO ${minio_image} as ${container} on a loopback port."
+network=(-p '127.0.0.1::9000')
+server=(server /data)
+if [[ ${ATHELNOS_RUNNER_LOOPBACK:-} == 1 ]]; then
+    network=(--network container:athelnos-runner)
+    minio_address=127.0.0.1:19000
+    server+=(--address "$minio_address" --console-address 127.0.0.1:19001)
+fi
 docker run --rm -d \
-    --name "$container" \
-    -p '127.0.0.1::9000' \
+    --name "$container" "${network[@]}" \
     -e "MINIO_ROOT_USER=${minio_user}" \
     -e "MINIO_ROOT_PASSWORD=${minio_password}" \
-    "$minio_image" server /data >/dev/null
-minio_address="$(docker port "$container" 9000/tcp)"
+    "$minio_image" "${server[@]}" >/dev/null
+if [[ ${ATHELNOS_RUNNER_LOOPBACK:-} != 1 ]]; then
+    minio_address="$(docker port "$container" 9000/tcp)"
+fi
 [[ "$minio_address" =~ ^127\.0\.0\.1:[0-9]+$ ]] || fail 'MinIO must publish only on a runner-local loopback port.'
 
 ready=0

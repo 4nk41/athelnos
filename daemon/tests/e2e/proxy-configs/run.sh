@@ -16,7 +16,9 @@ set -uo pipefail
 cd "$(dirname "$0")/../../.."
 ROOT=$PWD
 OUT=$ROOT/target-linux/proxy-configs
-B=proxy-configs-backends
+# Multiple checkouts may share the same Docker daemon. Scope teardown to this run.
+prefix="pc-$(openssl rand -hex 12)" || exit 1
+B=$prefix-backends
 NGINX_IMAGE=nginx:1.27
 DEBIAN_IMAGE=debian:bookworm
 CADDY_IMAGE=caddy:2
@@ -24,7 +26,7 @@ TRAEFIK_IMAGE=traefik:v3
 PY_IMAGE=python:3-slim
 
 cleanup() {
-    docker rm -f $B pc-nginx pc-apache pc-caddy pc-traefik >/dev/null 2>&1
+    docker rm -f $B "$prefix-nginx" "$prefix-apache" "$prefix-caddy" "$prefix-traefik" >/dev/null 2>&1
     return 0
 }
 trap cleanup EXIT INT TERM
@@ -49,7 +51,6 @@ ls "$OUT"/*/athelnos.d
 
 # Three copies of an app on 127.0.0.1:4123 to 4125, each answering with its
 # port. Each proxy shares their network, so 127.0.0.1 is theirs too.
-cleanup
 docker run -d -q --name $B $PY_IMAGE python3 -c '
 import http.server, threading
 def serve(port):
@@ -93,18 +94,18 @@ say "== nginx ($NGINX_IMAGE)"
 cat >"$OUT/nginx/load.conf" <<EOF
 include $OUT/nginx/athelnos.d/*.conf;
 EOF
-run pc-nginx $NGINX_IMAGE sh -c "mkdir -p /var/lib/athelnos-acme && cp $OUT/nginx/load.conf /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'"
+run "$prefix-nginx" $NGINX_IMAGE sh -c "mkdir -p /var/lib/athelnos-acme && cp $OUT/nginx/load.conf /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'"
 sleep 1
-docker exec pc-nginx nginx -t 2>&1 | tee "$OUT/nginx.out"
+docker exec "$prefix-nginx" nginx -t 2>&1 | tee "$OUT/nginx.out"
 result "nginx -t" "${PIPESTATUS[0]}"
 all_answered nginx; result "nginx shares requests between the copies" $?
-docker logs pc-nginx 2>&1 | grep -iE "emerg|error" | head
-docker rm -f pc-nginx >/dev/null
+docker logs "$prefix-nginx" 2>&1 | grep -iE "emerg|error" | head
+docker rm -f "$prefix-nginx" >/dev/null
 
 say ""
 say "== Apache ($DEBIAN_IMAGE, apache2 from apt)"
-run pc-apache $DEBIAN_IMAGE sleep infinity
-docker exec pc-apache sh -c "
+run "$prefix-apache" $DEBIAN_IMAGE sleep infinity
+docker exec "$prefix-apache" sh -c "
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq && apt-get install -y -qq apache2 >/dev/null 2>&1 || exit 1
     a2enmod -q proxy proxy_balancer lbmethod_byrequests slotmem_shm proxy_http proxy_wstunnel headers rewrite ssl
@@ -113,12 +114,12 @@ docker exec pc-apache sh -c "
     echo 'IncludeOptional $OUT/apache/athelnos.d/*.conf' >>/etc/apache2/apache2.conf
     apache2 -v | head -1
 " || { say "Apache didn't install"; failed=1; }
-docker exec pc-apache apache2ctl configtest 2>&1 | tee "$OUT/apache.out"
+docker exec "$prefix-apache" apache2ctl configtest 2>&1 | tee "$OUT/apache.out"
 result "apache2ctl configtest" "${PIPESTATUS[0]}"
-docker exec pc-apache apache2ctl start 2>&1
+docker exec "$prefix-apache" apache2ctl start 2>&1
 all_answered Apache; result "Apache shares requests between the copies" $?
-docker exec pc-apache sh -c "grep -iE 'emerg|error' /var/log/apache2/error.log | head"
-docker rm -f pc-apache >/dev/null
+docker exec "$prefix-apache" sh -c "grep -iE 'emerg|error' /var/log/apache2/error.log | head"
+docker rm -f "$prefix-apache" >/dev/null
 
 say ""
 say "== Caddy ($CADDY_IMAGE)"
@@ -129,15 +130,15 @@ cat >"$OUT/caddy/Caddyfile" <<EOF
 }
 import $OUT/caddy/athelnos.d/*.caddy
 EOF
-run pc-caddy $CADDY_IMAGE caddy run --config "$OUT/caddy/Caddyfile" --adapter caddyfile
-docker exec pc-caddy caddy validate --config "$OUT/caddy/Caddyfile" --adapter caddyfile 2>&1 | tail -3 | tee "$OUT/caddy.out"
+run "$prefix-caddy" $CADDY_IMAGE caddy run --config "$OUT/caddy/Caddyfile" --adapter caddyfile
+docker exec "$prefix-caddy" caddy validate --config "$OUT/caddy/Caddyfile" --adapter caddyfile 2>&1 | tail -3 | tee "$OUT/caddy.out"
 result "caddy validate" "${PIPESTATUS[0]}"
 all_answered Caddy; result "Caddy shares requests between the copies" $?
-docker rm -f pc-caddy >/dev/null
+docker rm -f "$prefix-caddy" >/dev/null
 
 say ""
 say "== Traefik ($TRAEFIK_IMAGE, file provider)"
-run pc-traefik $TRAEFIK_IMAGE \
+run "$prefix-traefik" $TRAEFIK_IMAGE \
     --entryPoints.web.address=:80 --entryPoints.websecure.address=:443 \
     --certificatesResolvers.athelnos.acme.storage=/tmp/acme.json \
     --certificatesResolvers.athelnos.acme.httpChallenge.entryPoint=web \
@@ -158,8 +159,8 @@ raise SystemExit(1 if bad or not ours else 0)
 ' 2>&1 | tee "$OUT/traefik.out"
 result "Traefik loads every router and service" "${PIPESTATUS[0]}"
 # Certificate errors are expected: there's no ACME server here.
-docker logs pc-traefik 2>&1 | grep -i "level=error\|ERR" | grep -viE "acme|certificate|resolver" | head
-docker rm -f pc-traefik >/dev/null
+docker logs "$prefix-traefik" 2>&1 | grep -i "level=error\|ERR" | grep -viE "acme|certificate|resolver" | head
+docker rm -f "$prefix-traefik" >/dev/null
 
 say ""
 if [ $failed = 0 ]; then say "every proxy loaded the scaled sites"; else say "a proxy failed"; fi

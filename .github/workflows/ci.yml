@@ -9,15 +9,65 @@ on:
 # Nothing gets write access unless a job asks for it.
 permissions: {}
 
+env:
+  DEBIAN_FRONTEND: noninteractive
+  COMPOSER_ALLOW_SUPERUSER: '1'
+  COMPOSER_PROCESS_TIMEOUT: '900'
+  CARGO_BUILD_JOBS: '2'
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_HOME: /root/.cache/athelnos/cargo
+  RUSTUP_HOME: /root/.cache/athelnos/rustup
+  RUSTUP_TOOLCHAIN: stable
+
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The root runner has a host Docker socket. Never execute fork or bot PRs here.
+  prepare:
+    if: >-
+      github.repository == '4nk41/athelnos' && github.event.repository.private &&
+      ((github.event_name != 'pull_request' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.user.login == github.repository_owner && github.actor == github.repository_owner))
+    runs-on: &runner [self-hosted, linux, x64]
+    timeout-minutes: 30
+    steps:
+      - name: Verify the dedicated runner and install Ubuntu prerequisites
+        shell: bash
+        run: |
+          test "$RUNNER_NAME" = omarchy-i7-4770
+          test "$(id -u)" = 0
+          test -z "${ATHELNOS_LIVE_DOCKER+x}${ATHELNOS_RECEIVER_E2E_KEY+x}"
+          grep -qx 'VERSION_ID="24.04"' /etc/os-release
+          [[ "$RUNNER_TEMP" == /tmp/athelnos-runner/work/* ]]
+          if ! command -v docker >/dev/null; then
+            apt-get -o Acquire::Retries=3 update
+            apt-get install -y --no-install-recommends docker.io
+          fi
+          docker version
+          test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' athelnos-runner)" = athelnos-runner_default
+          apt-get -o Acquire::Retries=3 update
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+            build-essential ca-certificates curl file git gnupg golang-go jq libssl-dev \
+            musl-tools openssl pkg-config procps python3 software-properties-common \
+            sudo unzip util-linux xz-utils zip zstd iproute2 rsync openssh-client
+          if ! command -v rustup >/dev/null; then
+            apt-get install -y --no-install-recommends rustup
+          fi
+          rustup toolchain install stable --profile minimal --no-self-update --component clippy --component rustfmt
+          rustup default stable
+          cargo --version
+          mkdir -p "$CARGO_HOME/bin"
+          df -h "$RUNNER_TEMP" "$CARGO_HOME"
+
   actionlint:
     name: actionlint
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    needs: prepare
+    runs-on: *runner
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -29,8 +79,9 @@ jobs:
 
   zizmor:
     name: zizmor
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    needs: prepare
+    runs-on: *runner
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -48,8 +99,9 @@ jobs:
   dependency-review:
     name: dependency review
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    needs: prepare
+    runs-on: *runner
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -64,28 +116,15 @@ jobs:
   # version, so they run once, on 8.4.
   tests:
     name: tests (PHP ${{ matrix.php }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    needs: prepare
+    runs-on: *runner
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         php: ['8.4', '8.6']
     permissions:
       contents: read
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: athelnos
-          POSTGRES_PASSWORD: athelnos
-          POSTGRES_DB: athelnos
-        ports:
-          - 5432/tcp
-        options: >-
-          --health-cmd "pg_isready -h 127.0.0.1 -U athelnos -d athelnos"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,15 +133,16 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
-          extensions: bcmath, intl, pdo_pgsql, pdo_sqlite, zip
+          extensions: bcmath, curl, dom, gd, intl, mbstring, sodium, xml, pdo_pgsql, pdo_sqlite, zip
           tools: composer:v2
           coverage: none
+        env:
+          runner: self-hosted
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: panel/package-lock.json
+          package-manager-cache: false
 
       - name: Install
         id: setup
@@ -155,11 +195,29 @@ jobs:
         env:
           DB_CONNECTION: pgsql
           DB_HOST: 127.0.0.1
-          DB_PORT: ${{ job.services.postgres.ports['5432'] }}
+          DB_PORT: '15432'
           DB_DATABASE: athelnos
           DB_USERNAME: athelnos
           DB_PASSWORD: athelnos
-        run: bash .github/scripts/ci-migrations.sh
+        shell: bash
+        # Share only the runner's network namespace. No host ports or Actions services.
+        run: &migrate |
+          # Never run destructive migration checks against an old service.
+          DB_PASSWORD=$(openssl rand -hex 24)
+          export DB_PASSWORD
+          if [[ "$DB_CONNECTION" == pgsql ]]; then
+            db=$(docker run --rm -d --network container:athelnos-runner \
+              -e POSTGRES_USER="$DB_USERNAME" -e POSTGRES_PASSWORD="$DB_PASSWORD" -e POSTGRES_DB="$DB_DATABASE" \
+              postgres:16 -c listen_addresses=127.0.0.1 -p "$DB_PORT")
+          else
+            db=$(docker run --rm -d --network container:athelnos-runner \
+              -e MYSQL_RANDOM_ROOT_PASSWORD=yes -e MYSQL_DATABASE="$DB_DATABASE" \
+              -e MYSQL_USER="$DB_USERNAME" -e MYSQL_PASSWORD="$DB_PASSWORD" \
+              mysql:8.4 --bind-address=127.0.0.1 --port="$DB_PORT" --mysqlx=OFF)
+          fi
+          trap 'docker rm -fv "$db" >/dev/null' EXIT
+          docker inspect --format '{{.State.Running}}' "$db" | grep -qx true
+          bash .github/scripts/ci-migrations.sh
 
       - name: Offline license CLI and panel interoperability
         if: ${{ matrix.php == '8.4' }}
@@ -178,30 +236,16 @@ jobs:
         working-directory: panel
         run: |
           php artisan config:clear --ansi
-          php artisan test --parallel
+          php artisan test --parallel --processes=3
 
   # The same migration gate on the other database engine the panel supports.
   migrations-mysql:
     name: migrations (MySQL 8)
-    runs-on: ubuntu-24.04
+    needs: prepare
+    runs-on: *runner
     timeout-minutes: 30
     permissions:
       contents: read
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: athelnos
-          MYSQL_USER: athelnos
-          MYSQL_PASSWORD: athelnos
-        ports:
-          - 3306/tcp
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 --silent"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -210,9 +254,11 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.4'
-          extensions: bcmath, intl, pdo_mysql, pdo_sqlite, zip
+          extensions: bcmath, curl, dom, gd, intl, mbstring, sodium, xml, pdo_mysql, pdo_sqlite, zip
           tools: composer:v2
           coverage: none
+        env:
+          runner: self-hosted
 
       - name: Install
         working-directory: panel
@@ -226,17 +272,19 @@ jobs:
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
-          DB_PORT: ${{ job.services.mysql.ports['3306'] }}
+          DB_PORT: '13306'
           DB_DATABASE: athelnos
           DB_USERNAME: athelnos
           DB_PASSWORD: athelnos
-        run: bash .github/scripts/ci-migrations.sh
+        shell: bash
+        run: *migrate
 
   # Archive and verify real audit objects against a disposable private MinIO.
   audit-minio:
     name: audit archive (MinIO)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    needs: prepare
+    runs-on: *runner
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -247,9 +295,11 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.4'
-          extensions: bcmath, intl, pdo_sqlite, zip
+          extensions: bcmath, curl, dom, gd, intl, mbstring, sodium, xml, pdo_sqlite, zip
           tools: composer:v2
           coverage: none
+        env:
+          runner: self-hosted
 
       - name: Install
         working-directory: panel
@@ -260,12 +310,16 @@ jobs:
 
       - name: Archive audit entries to a private MinIO bucket
         working-directory: panel
+        env:
+          ATHELNOS_RUNNER_LOOPBACK: '1'
         run: bash .github/scripts/ci-audit-minio.sh
 
   # The daemon workspace, built and tested from its tracked subtree.
   test:
     name: test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    needs: prepare
+    runs-on: *runner
+    timeout-minutes: 120
     permissions:
       contents: read
     strategy:
@@ -275,71 +329,76 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Rust stable toolchain
+      - name: Check and test as a non-root user on both Ubuntu releases
+        shell: bash
+        env:
+          DISTRO: ${{ matrix.os }}
         run: |
-          rustup toolchain install stable --profile minimal --no-self-update \
-            --component clippy --component rustfmt
-          rustup default stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: daemon
-      - run: cargo fmt --all -- --check
-        working-directory: daemon
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-        working-directory: daemon
-      - run: cargo test --workspace
-        working-directory: daemon
+          # Copy only the tracked daemon tree. No host paths or Docker socket in the test containers.
+          image="ubuntu:${DISTRO#ubuntu-}"
+          box=$(docker run --rm -d "$image" sleep infinity)
+          trap 'docker rm -fv "$box" >/dev/null' EXIT
+          git archive HEAD:daemon | docker exec -i "$box" sh -ec 'mkdir /src; tar -x -C /src'
+          docker exec -i -e DEBIAN_FRONTEND -e CARGO_BUILD_JOBS -e CARGO_INCREMENTAL -e CARGO_PROFILE_DEV_DEBUG \
+            -w /src "$box" bash -euo pipefail <<'SETUP'
+          apt-get -o Acquire::Retries=3 update
+          apt-get install -y --no-install-recommends build-essential ca-certificates curl file git iproute2 \
+            libssl-dev openssl pkg-config procps python3 sudo systemd util-linux xz-utils zip unzip
+          useradd --create-home --shell /bin/bash ciuser
+          chown -R ciuser:ciuser /src
+          runuser -u ciuser -- bash -euo pipefail <<'TEST'
+          curl --proto '=https' --tlsv1.2 --retry 3 -fsS https://sh.rustup.rs | sh -s -- -y --profile minimal --component clippy,rustfmt
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo fmt --all -- --check
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          cargo test --locked --workspace
+          TEST
+          SETUP
 
   # The daemon runs as root on real machines; exercise the Linux-only
   # paths (procfs, PTY, systemd) as root too.
   root-tests:
     name: tests as root
-    runs-on: ubuntu-24.04
+    env: &native-cache
+      CARGO_TARGET_DIR: /root/.cache/athelnos/native-target
+    needs: prepare
+    runs-on: *runner
+    timeout-minutes: 120
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Rust stable toolchain
-        run: |
-          rustup toolchain install stable --profile minimal --no-self-update
-          rustup default stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: daemon
-      - run: cargo test --workspace --no-run
+      - run: cargo test --locked --workspace --no-run
         working-directory: daemon
       # The opt-in live Docker harness runs with preloaded database images
       # in the root CI restore drill on this monorepo candidate.
-      - run: sudo -E env "PATH=$PATH" cargo test --workspace -- --include-ignored --skip live_docker_restore_drill
+      - run: env -u ATHELNOS_LIVE_DOCKER -u ATHELNOS_RECEIVER_E2E_KEY cargo test --locked --workspace -- --include-ignored --skip live_docker_restore_drill
         working-directory: daemon
 
   # A scaled app's site, in every mode, loaded in real nginx, Apache,
   # Caddy and Traefik in Docker.
   proxy-configs:
     name: proxy configs
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    env: *native-cache
+    needs: prepare
+    runs-on: *runner
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Rust stable toolchain
-        run: |
-          rustup toolchain install stable --profile minimal --no-self-update
-          rustup default stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: daemon
       - run: make proxy-configs
         working-directory: daemon
 
   musl:
     name: static build (${{ matrix.target }})
-    runs-on: ubuntu-24.04
+    needs: prepare
+    runs-on: *runner
+    timeout-minutes: 120
     permissions:
       contents: read
     strategy:
@@ -350,15 +409,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Rust stable toolchain with target
+      - name: Install musl target
+        env:
+          TARGET: ${{ matrix.target }}
         run: |
-          rustup toolchain install stable --profile minimal --no-self-update \
-            --target "${{ matrix.target }}"
-          rustup default stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: daemon
-      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+          rustup target add "$TARGET"
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
       # aarch64 builds with zig as the C compiler and linker, so bundled C
       # (SQLite) compiles against musl's headers rather than glibc's.
       - name: Install Zig for cross-compilation
@@ -389,9 +445,11 @@ jobs:
   # fetch a sibling repository or use a cross-repository token.
   restore-drills:
     name: live restore drill (${{ matrix.engine }})
+    env: *native-cache
     if: github.event.repository.private && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    needs: prepare
+    runs-on: *runner
+    timeout-minutes: 90
     permissions:
       contents: read
     strategy:
@@ -420,10 +478,6 @@ jobs:
             "$GITHUB_SHA" \
             "$(git rev-parse HEAD:panel)" \
             "$(git rev-parse HEAD:daemon)" >> "$GITHUB_STEP_SUMMARY"
-      - name: Set up Rust
-        run: |
-          rustup toolchain install stable --profile minimal --no-self-update
-          rustup default stable
       - name: Preload the image before the isolated drill
         env:
           DRILL_IMAGE: ${{ matrix.image }}
@@ -432,6 +486,7 @@ jobs:
         shell: bash
         working-directory: daemon
         env:
+          TMPDIR: ${{ runner.temp }}
           ATHELNOS_DRILL_ENGINE: ${{ matrix.engine }}
         run: |
           cargo test --locked -p athelnosd live_docker_restore_drill -- --ignored --nocapture | tee "$RUNNER_TEMP/drill.log"
@@ -443,8 +498,9 @@ jobs:
   # the result checks below.
   ci-ok:
     name: ci-ok
-    if: always()
+    if: always() && needs.prepare.result != 'skipped'
     needs:
+      - prepare
       - actionlint
       - zizmor
       - dependency-review
@@ -456,12 +512,13 @@ jobs:
       - proxy-configs
       - musl
       - restore-drills
-    runs-on: ubuntu-24.04
+    runs-on: *runner
     timeout-minutes: 5
     permissions: {}
     steps:
       - name: Check every required job passed
         env:
+          PREPARE: ${{ needs.prepare.result }}
           ACTIONLINT: ${{ needs.actionlint.result }}
           ZIZMOR: ${{ needs.zizmor.result }}
           DEPENDENCY_REVIEW: ${{ needs['dependency-review'].result }}
@@ -494,6 +551,7 @@ jobs:
             echo "::error::$name ended with: $result"
             failed=1
           }
+          check prepare "$PREPARE"
           check actionlint "$ACTIONLINT"
           check zizmor "$ZIZMOR"
           check dependency-review "$DEPENDENCY_REVIEW"
