@@ -44,7 +44,7 @@ FROM scratch AS daemon
 # export (see docs/self-hosting.md); only the workspace manifests and
 # source crates are copied, so .git, target/, docs, CI and local files
 # never enter the build.
-FROM rust:1-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS gateway
+FROM rust:1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS gateway
 ARG DAEMON_VERSION=local
 ARG DAEMON_CHANNEL=dev
 WORKDIR /src

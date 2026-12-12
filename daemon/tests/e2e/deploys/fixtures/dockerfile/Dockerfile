@@ -1,6 +1,6 @@
 # Three stages: the deploy builds "web" with --target. The last stage,
 # which a plain build would make, exits straight away.
-FROM busybox:1.36 AS base
+FROM busybox:1.38 AS base
 RUN mkdir -p /www
 
 FROM base AS web

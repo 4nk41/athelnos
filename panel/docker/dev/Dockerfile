@@ -1,7 +1,7 @@
 # The AthelnOS panel's development image: PHP 8.4 with the extensions the
 # app and its tests use, Composer and Node 22. The project itself is
 # mounted at /app, so edits on the host show up straight away.
-FROM php:8.4-cli-bookworm
+FROM php:8.6-cli-bookworm
 
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
