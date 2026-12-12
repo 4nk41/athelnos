@@ -82,18 +82,20 @@ const focusRing =
             <template v-if="!collapsed">
                 <a
                     :href="page.props.appUrl"
+                    :aria-label="page.props.name"
                     class="flex min-w-0 items-center gap-3 rounded-[5px]"
                     :class="focusRing"
                 >
                     <span
-                        class="flex h-[18px] w-[15.93px] shrink-0 text-fg-primary"
+                        class="flex size-6 shrink-0"
                         aria-hidden="true"
                         v-html="athelnosMark"
                     />
                     <span
-                        class="truncate text-[14px]/5 font-medium tracking-[-0.015em] text-fg-primary"
-                        >{{ page.props.name }}</span
+                        class="truncate font-display text-[16px]/5 font-bold tracking-[-0.025em] text-fg-primary"
                     >
+                        {{ page.props.name }}
+                    </span>
                 </a>
                 <span class="flex-1" />
                 <button
@@ -128,7 +130,7 @@ const focusRing =
                 @click="emit('toggle')"
             >
                 <span
-                    class="flex h-[18px] w-[15.93px] group-hover:hidden group-focus-visible:hidden"
+                    class="flex size-6 group-hover:hidden group-focus-visible:hidden"
                     aria-hidden="true"
                     v-html="athelnosMark"
                 />
