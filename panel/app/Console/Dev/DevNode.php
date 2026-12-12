@@ -104,16 +104,15 @@ class DevNode extends Command
     private function connect(string $container): void
     {
         $workspace = $this->workspace();
-        $token = bin2hex(random_bytes(32));
-        $enrolment = DaemonEnrolment::query()->create([
-            'workspace_id' => $workspace->id,
-            'token_hash' => hash('sha256', $token),
-            'expires_at' => now()->addMinutes(15),
-        ]);
+        $joined = app(CreateJoinCommand::class)->create($workspace, $workspace->owner, 15);
+        if ($joined === null) {
+            throw new RuntimeException('This install has no free managed server places. Remove a machine, or ask whoever runs this install to apply a license with more seats.');
+        }
+        $enrolment = $joined['enrolment'];
 
         $this->components->info('Installing the daemon.');
         // The command Connect machine gives, which pins Herd's CA.
-        $install = 'set -o pipefail; '.CreateJoinCommand::command($token);
+        $install = 'set -o pipefail; '.$joined['command'];
         $this->stream(['docker', 'exec', $container, 'bash', '-lc', $install], 'The daemon install failed.');
 
         $this->waitFor('the server to connect', 60, fn () => $enrolment->refresh()->machine_id !== null);
@@ -199,7 +198,7 @@ class DevNode extends Command
     {
         $container = 'athelnos-'.$this->nodeName();
         if (trim(Process::run(['docker', 'ps', '-q', '--filter', "name=^{$container}\$"])->output()) === '') {
-            throw new RuntimeException("{$container} isn't running. Start one with `php artisan dev:node up {$this->argument('name')}`.");
+            throw new RuntimeException("{$container} isn't running. Start one with `php artisan dev:node up {$this->nodeName()}`.");
         }
 
         return $container;
@@ -207,8 +206,8 @@ class DevNode extends Command
 
     private function nodeName(): string
     {
-        $name = (string) $this->argument('name');
-        if (preg_match('/^[a-z0-9][a-z0-9-]{0,40}$/', $name) !== 1) {
+        $name = $this->argument('name');
+        if (! is_string($name) || preg_match('/^[a-z0-9][a-z0-9-]{0,40}$/D', $name) !== 1) {
             throw new RuntimeException('Use lowercase letters, numbers and dashes for the name.');
         }
 
@@ -217,7 +216,8 @@ class DevNode extends Command
 
     private function workspace(): Workspace
     {
-        if (filled($slug = $this->option('workspace'))) {
+        $slug = $this->option('workspace');
+        if (is_string($slug) && filled($slug)) {
             return Workspace::query()->where('slug', $slug)->first()
                 ?? throw new RuntimeException("No workspace with the slug {$slug}.");
         }

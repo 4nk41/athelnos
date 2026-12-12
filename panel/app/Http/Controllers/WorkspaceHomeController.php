@@ -20,6 +20,7 @@ use App\Support\Deploys\ServiceLabels;
 use App\Support\Edition;
 use App\Support\Extensions\Extensions;
 use App\Support\Health\WorkspaceHealth;
+use App\Support\Licensing\MachineQuota;
 use App\Support\Updates\PanelUpdates;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -67,6 +68,16 @@ class WorkspaceHomeController extends Controller
 
         return Inertia::render('workspace/Home', [
             'workspace' => $workspace->toPageProps(),
+            'licenseMachines' => function () use ($request, $workspace): ?array {
+                if (! Edition::installAdmin($request->user(), $workspace) || AuditContext::sessionId() !== null) {
+                    return null;
+                }
+                $quota = app(MachineQuota::class);
+                $used = $quota->used();
+                $limit = $quota->limit();
+
+                return ['allowed' => $limit, 'connected' => $used, 'over' => max(0, $used - $limit)];
+            },
             'overview' => fn () => $this->overview($workspace, $machines, $issuesOf()),
             'issues' => $issuesOf,
             'busiest' => fn () => $this->busiest($machines),

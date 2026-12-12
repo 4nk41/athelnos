@@ -106,19 +106,19 @@ test('a self-hosted workspace is active without a plan, with every feature avail
         ->and($workspace->hasOwnLogStorage())->toBeTrue()
         ->and($workspace->hasFleetStatusPage())->toBeTrue()
         ->and($workspace->canAddMachine())->toBeTrue()
-        ->and($workspace->machineLimit())->toBeNull()
+        ->and($workspace->machineLimit())->toBe(2)
         ->and($workspace->mcpCallLimit())->toBeNull()
         ->and($workspace->logRetentionDays())->toBe(30)
         ->and($workspace->monitorLimit())->toBe(1_000)
         ->and($workspace->minMonitorInterval())->toBe(30);
 });
 
-test('a self-hosted install can set its own numbers', function () {
+test('a self-hosted install can set retention but not override licensed seats', function () {
     useEdition('self-hosted');
     config(['athelnos.self_hosted.log_retention_days' => 90, 'athelnos.self_hosted.machines' => 3]);
 
     $workspace = Workspace::factory()->create(['plan' => null]);
 
     expect($workspace->logRetentionDays())->toBe(90)
-        ->and($workspace->machineLimit())->toBe(3);
+        ->and($workspace->machineLimit())->toBe(2);
 });

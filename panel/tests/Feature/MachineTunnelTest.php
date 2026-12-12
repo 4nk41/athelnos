@@ -86,13 +86,17 @@ test('the whole install command works as well as the token', function () {
     expect(tunnelJobsSent()[0]['token'])->toBe($token);
 });
 
-test('a token that isn’t one, an old daemon and the cloud edition are turned away', function () {
+test('a token that isn’t one and an old daemon are turned away', function () {
     [$workspace, , $url] = tunnelMachine();
     $this->actingAs($workspace->owner)->postJson("{$url}/tunnel", ['token' => 'hunter2'])->assertStatus(422)->assertJsonValidationErrors('token');
 
     [$workspace, , $url] = tunnelMachine('0.1.1-pre.36');
     expect($this->actingAs($workspace->owner)->postJson("{$url}/tunnel", ['token' => tunnelToken()])->assertStatus(409)->json('error'))->toContain('0.1.1-pre.37');
 
+    expect(tunnelJobsSent())->toBe([]);
+});
+
+test('the cloud edition refuses tunnel setup', function () {
     [$workspace, , $url] = tunnelMachine();
     config()->set('athelnos.edition', 'cloud');
     $this->actingAs($workspace->owner)->postJson("{$url}/tunnel", ['token' => tunnelToken()])->assertNotFound();

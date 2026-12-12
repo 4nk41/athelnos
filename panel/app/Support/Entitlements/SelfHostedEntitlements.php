@@ -5,6 +5,7 @@ namespace App\Support\Entitlements;
 use App\Enums\Feature;
 use App\Enums\Limit;
 use App\Models\Workspace;
+use App\Support\Licensing\MachineQuota;
 
 class SelfHostedEntitlements implements Entitlements
 {
@@ -32,6 +33,11 @@ class SelfHostedEntitlements implements Entitlements
 
     public function limit(Workspace $workspace, Limit $limit): ?int
     {
+        // The signed total replaces the two included installation-wide seats.
+        if ($limit === Limit::Machines) {
+            return app(MachineQuota::class)->limit();
+        }
+
         $value = config('athelnos.self_hosted.'.$limit->value);
 
         // Set but empty in .env: not set.

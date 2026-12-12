@@ -41,28 +41,57 @@ const dots = {
     blue: 'bg-status-deploying',
 };
 
-function allowance(): string {
+function allowance(): Pick<Figure, 'foot' | 'dot'> {
     const count = String(overview.machines);
     if (licenseMachines) {
-        return trans(':count of :limit in your license', {
-            count,
-            limit: String(licenseMachines.allowed),
-        });
+        if (licenseMachines.over > 0) {
+            return {
+                foot: trans(':count of :limit in your license, :over over', {
+                    count: String(licenseMachines.connected),
+                    limit: String(licenseMachines.allowed),
+                    over: String(licenseMachines.over),
+                }),
+                dot: 'red',
+            };
+        }
+
+        return {
+            foot: trans(':count of :limit in your license', {
+                count: String(licenseMachines.connected),
+                limit: String(licenseMachines.allowed),
+            }),
+        };
     }
     const limit = workspace.billing.machineLimit;
     if (limit === null) {
-        return trans('All online');
+        return { foot: trans('All online') };
+    }
+    if (overview.machines > limit) {
+        return {
+            foot: workspace.billing.selfHosted
+                ? trans(':count of :limit on this install', {
+                      count,
+                      limit: String(limit),
+                  })
+                : trans(':count of :limit on your plan', {
+                      count,
+                      limit: String(limit),
+                  }),
+            dot: 'red',
+        };
     }
 
-    return workspace.billing.selfHosted
-        ? trans(':count of :limit on this install', {
-              count,
-              limit: String(limit),
-          })
-        : trans(':count of :limit on your plan', {
-              count,
-              limit: String(limit),
-          });
+    return {
+        foot: workspace.billing.selfHosted
+            ? trans(':count of :limit on this install', {
+                  count,
+                  limit: String(limit),
+              })
+            : trans(':count of :limit on your plan', {
+                  count,
+                  limit: String(limit),
+              }),
+    };
 }
 
 function machinesFoot(): Pick<Figure, 'foot' | 'dot'> {
@@ -102,7 +131,7 @@ function machinesFoot(): Pick<Figure, 'foot' | 'dot'> {
         };
     }
 
-    return { foot: allowance() };
+    return allowance();
 }
 
 function servicesFoot(): Pick<Figure, 'foot' | 'dot'> {

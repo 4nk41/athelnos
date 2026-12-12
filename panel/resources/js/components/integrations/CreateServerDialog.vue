@@ -27,7 +27,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { SelectMenu } from '@/components/ui/select';
-import { onWorkspace } from '@/lib/workspaceRoute';
+import { onWorkspace, workspacePath } from '@/lib/workspaceRoute';
 import integrationRoutes from '@/routes/workspace/integrations';
 import machinesRoutes from '@/routes/workspace/machines';
 import type { Workspace } from '@/types';
@@ -45,6 +45,12 @@ const emit = defineEmits<{ made: [operation: Operation] }>();
 const open = defineModel<boolean>('open', { default: false });
 const page = usePage<{ workspace: Workspace }>();
 const slug = computed(() => page.props.workspace.slug);
+const atLimit = computed(
+    () =>
+        page.props.workspace.billing.selfHosted === true &&
+        !page.props.workspace.billing.canAddMachine,
+);
+const licenseUrl = computed(() => workspacePath('/settings/license'));
 
 const plans = ref<ServerPlans | null>(null);
 const custom = computed(() => plans.value?.rules?.sizing === 'custom');
@@ -229,7 +235,11 @@ watch(open, (shown) => {
 });
 
 async function submit(): Promise<void> {
-    if (!image.value || (!custom.value && (!type.value || !location.value))) {
+    if (
+        atLimit.value ||
+        !image.value ||
+        (!custom.value && (!type.value || !location.value))
+    ) {
         return;
     }
     saving.value = true;
@@ -364,6 +374,28 @@ const labelClass = 'text-[12.5px]/4 text-fg-tertiary';
                 class="flex min-h-0 flex-1 flex-col"
                 @submit.prevent="submit"
             >
+                <div
+                    v-if="atLimit"
+                    role="alert"
+                    class="mx-5 mt-4 rounded-[9px] border border-(--ds-amber-border) bg-(--ds-amber-bg) px-3.5 py-2.5 text-[12.5px]/5 text-(--ds-amber-strong)"
+                >
+                    <p class="font-medium">
+                        {{ $t('This install is at its machine limit.') }}
+                    </p>
+                    <p class="mb-2">
+                        {{
+                            $t(
+                                'A new server would join only after a seat is free. Remove a machine, or add a license with more seats first.',
+                            )
+                        }}
+                    </p>
+                    <DashButton
+                        v-if="page.props.workspace.billing.machineLimit != null"
+                        size="sm"
+                        :label="$t('Open license settings')"
+                        :href="licenseUrl"
+                    />
+                </div>
                 <div
                     v-if="loading"
                     class="px-5 pb-6 text-[13px]/5 text-fg-muted"
@@ -717,6 +749,7 @@ const labelClass = 'text-[12.5px]/4 text-fg-tertiary';
                         :label="$t('Make server')"
                         :loading="saving"
                         :disabled="
+                            atLimit ||
                             !plans ||
                             !image ||
                             !name.trim() ||

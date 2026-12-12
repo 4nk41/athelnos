@@ -69,7 +69,10 @@ class DaemonConnectController extends Controller
         }
 
         if ($created === null) {
-            return response()->json(['error' => MachineLimitReached::selfHostedMessage($workspace) ?? 'This workspace has reached its machine limit.'], 409);
+            return response()->json([
+                'error' => MachineLimitReached::selfHostedMessage($workspace) ?? 'This workspace has reached its machine limit.',
+                'code' => 'machine_limit',
+            ], 409);
         }
 
         return response()->json([

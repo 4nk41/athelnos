@@ -71,7 +71,6 @@ return [
     ],
 
     'self_hosted' => [
-        'machines' => env('ATHELNOS_SELF_HOSTED_MACHINES'),
         'mcp_calls' => env('ATHELNOS_SELF_HOSTED_MCP_CALLS'),
         'log_retention_days' => env('ATHELNOS_SELF_HOSTED_LOG_RETENTION_DAYS', 30),
         'log_lines_per_day' => env('ATHELNOS_SELF_HOSTED_LOG_LINES_PER_DAY', 5_000_000),

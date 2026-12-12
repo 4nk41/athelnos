@@ -66,7 +66,7 @@ composer dev
 
 `composer dev` runs the panel on port 8000, a queue worker, the logs and Vite together. Open http://athelnos.localhost:8000/register, make an account and you land in your workspace. Mail goes to `storage/logs/laravel.log`, so look there for invitation and verification links.
 
-`composer setup` does the install, `.env`, key, migrations and a build in one go, if you'd rather. A fresh checkout is the self-hosted edition (`ATHELNOS_EDITION=self-hosted`): every workspace is active, with no plan or trial, and every feature is free.
+`composer setup` does the install, `.env`, key, migrations and a build in one go. A fresh checkout is the self-hosted edition (`ATHELNOS_EDITION=self-hosted`): every workspace is active, with no plan or trial. All features and two managed servers per installation are included. Additional capacity uses [offline licenses](../docs/self-hosting.md#server-seats-and-offline-licenses) and requires PHP Sodium.
 
 On Linux, `docker/dev/README.md` runs all of this in Docker instead.
 

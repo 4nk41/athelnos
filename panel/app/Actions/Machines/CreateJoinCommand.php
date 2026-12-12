@@ -9,6 +9,8 @@ use App\Models\Tag;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Audit\AuditContext;
+use App\Support\Edition;
+use App\Support\Licensing\MachineQuota;
 use App\Support\PanelCa;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -36,6 +38,7 @@ final class CreateJoinCommand
         array $metadata = [],
         ?string $hostedBy = null,
         ?Machine $machine = null,
+        bool $reuseOwn = true,
     ): ?array {
         if (! config('daemon.install_ready')) {
             throw new RuntimeException('The daemon release is not published yet. Connect machine will be available after the release and gateway are deployed.');
@@ -63,9 +66,16 @@ final class CreateJoinCommand
             $metadata['tags'] = array_values(array_unique(array_map(fn (Tag $tag) => $tag->id, $tags)));
         }
 
-        $created = DB::transaction(function () use ($workspace, $user, $minutes, $replace, $policy, $metadata, $hostedBy, $machine): ?array {
+        $created = DB::transaction(function () use ($workspace, $user, $minutes, $replace, $policy, $metadata, $hostedBy, $machine, $reuseOwn): ?array {
+            $selfHosted = Edition::selfHosted();
+            if ($selfHosted) {
+                // Every self-hosted admission starts with the same write, so
+                // reservations, redemptions and license changes serialize.
+                MachineQuota::lock();
+            }
+
             $locked = Workspace::query()->lockForUpdate()->findOrFail($workspace->id);
-            if ($replace) {
+            if ($replace && ! $selfHosted) {
                 DaemonEnrolment::query()
                     ->where('workspace_id', $locked->id)
                     ->where('user_id', $user->id)
@@ -73,17 +83,26 @@ final class CreateJoinCommand
                     ->where('expires_at', '>', now())
                     ->update(['expires_at' => now()]);
             }
-            $unused = fn () => DaemonEnrolment::query()
-                ->where('workspace_id', $locked->id)
-                ->whereNull('used_at')
-                ->where('expires_at', '>', now());
-            $limit = $hostedBy === null ? $locked->machineLimit() : null;
-            $full = fn (): bool => $limit !== null && $locked->countedMachines()->count() + $unused()->whereNull('hosted_by')->count() >= $limit;
-            if ($full()) {
-                $unused()->where('user_id', $user->id)->update(['expires_at' => now()]);
-            }
-            if ($full()) {
-                return null;
+
+            if ($hostedBy === null) {
+                if ($selfHosted) {
+                    if (! app(MachineQuota::class)->admit($locked->id, $user->id, $reuseOwn, $replace)) {
+                        return null;
+                    }
+                } else {
+                    $unused = fn () => DaemonEnrolment::query()
+                        ->where('workspace_id', $locked->id)
+                        ->whereNull('used_at')
+                        ->where('expires_at', '>', now());
+                    $limit = $locked->machineLimit();
+                    $full = fn (): bool => $limit !== null && $locked->countedMachines()->count() + $unused()->whereNull('hosted_by')->count() >= $limit;
+                    if ($full()) {
+                        $unused()->where('user_id', $user->id)->update(['expires_at' => now()]);
+                    }
+                    if ($full()) {
+                        return null;
+                    }
+                }
             }
 
             $plain = bin2hex(random_bytes(32));
@@ -92,6 +111,7 @@ final class CreateJoinCommand
                 'user_id' => $user->id,
                 'impersonation_session_id' => AuditContext::sessionId(),
                 'token_hash' => hash('sha256', $plain),
+                'replaceable' => $reuseOwn && $hostedBy === null,
                 'expires_at' => now()->addMinutes($minutes),
                 'machine_policy_id' => $policy?->id,
                 'metadata' => $metadata === [] ? null : $metadata,

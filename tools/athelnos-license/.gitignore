@@ -1,0 +1,4 @@
+/target/
+*.key
+*.ed25519
+*.seed

@@ -79,7 +79,8 @@ test('it sends only the allowed fields, as plain counts', function () {
     User::factory()->count(2)->create();
     Machine::factory()->for($workspace)->create(['last_seen_at' => now()->subDay()]);
     Machine::factory()->for($workspace)->create(['last_seen_at' => now()->subDays(8)]);
-    Machine::factory()->for($workspace)->create(['last_seen_at' => null]);
+    // Simulate a third, pre-upgrade machine. The report still counts it.
+    Machine::factory()->for($workspace)->createQuietly(['last_seen_at' => null]);
 
     $payload = InstallPing::payload();
 

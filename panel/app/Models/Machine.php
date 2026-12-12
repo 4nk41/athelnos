@@ -6,6 +6,8 @@ use App\Enums\MachineEnvironment;
 use App\Exceptions\MachineLimitReached;
 use App\Models\Concerns\HasTags;
 use App\Support\Deploys\AppNodes;
+use App\Support\Edition;
+use App\Support\Licensing\MachineQuota;
 use App\Support\Machines\MachineDisks;
 use App\Support\Machines\MachineName;
 use Carbon\CarbonImmutable;
@@ -108,10 +110,35 @@ class Machine extends Model
 
     use HasTags;
 
+    // Keep the creating guard and INSERT in one critical section, including
+    // model saves outside the normal daemon enrolment transaction.
+    public function save(array $options = []): bool
+    {
+        if ($this->exists || $this->hosted_by !== null || ! Edition::selfHosted()) {
+            return parent::save($options);
+        }
+
+        return $this->getConnection()->transaction(function () use ($options): bool {
+            MachineQuota::lock();
+
+            return parent::save($options);
+        });
+    }
+
     protected static function booted(): void
     {
         static::creating(function (Machine $machine) {
-            if ($machine->hosted_by === null && ! $machine->workspace->canAddMachine()) {
+            if ($machine->hosted_by !== null) {
+                return;
+            }
+            if (Edition::selfHosted()) {
+                if (! app(MachineQuota::class)->allowsCreation($machine)) {
+                    throw MachineLimitReached::for($machine->workspace);
+                }
+
+                return;
+            }
+            if (! $machine->workspace->canAddMachine()) {
                 throw MachineLimitReached::for($machine->workspace);
             }
         });

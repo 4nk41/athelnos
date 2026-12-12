@@ -159,6 +159,21 @@ test('making a server sends Hetzner a cloud-init that installs AthelnOS with a f
         ->and(ServerOperations::props($operation->fresh())['steps'][2]['state'])->toBe('done');
 });
 
+test('a different workspace can fill the installation before a billable cloud create', function () {
+    config(['athelnos.edition' => 'self-hosted', 'daemon.install_ready' => true]);
+    $hetzner = FakeHetzner::install();
+    $workspace = Workspace::factory()->create();
+    $integration = hzProject($workspace);
+    Machine::factory()->for(Workspace::factory()->create())->count(2)->create();
+    $this->actingAs($workspace->owner)->postJson($workspace->url("/integrations/{$integration->id}/servers"), [
+        'name' => 'web-3', 'location' => 'fsn1', 'type' => 'cx22', 'image' => 'ubuntu-24.04',
+    ])->assertUnprocessable()->assertJsonValidationErrors('form');
+
+    expect($hetzner->called('POST'))->toBeEmpty()
+        ->and(DaemonEnrolment::query()->count())->toBe(0)
+        ->and(IntegrationOperation::query()->count())->toBe(0);
+});
+
 test('a server that can’t be made says why in the form and gives its join token back', function () {
     config()->set('daemon.install_ready', true);
     Queue::fake([AdvanceIntegrationOperation::class]);

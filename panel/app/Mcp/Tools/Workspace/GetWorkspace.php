@@ -7,6 +7,7 @@ use App\Mcp\McpContext;
 use App\Mcp\Scopes;
 use App\Mcp\Tool;
 use App\Models\StatusPage;
+use App\Support\Edition;
 use App\Support\Health\WorkspaceHealth;
 use App\Support\Mcp\McpUsage;
 
@@ -45,7 +46,10 @@ final class GetWorkspace extends Tool
                 'plan' => $plan?->label(),
                 'onTrial' => $workspace->onTrial(),
                 'trialEndsAt' => $workspace->onTrial() ? $workspace->trial_ends_at?->toIso8601String() : null,
-                'machineLimit' => $workspace->machineLimit(),
+                // A self-hosted install's allowance is installation-wide; it
+                // isn't this workspace's count to expose over MCP.
+                'machineLimit' => Edition::selfHosted() ? null : $workspace->machineLimit(),
+                'canAddMachine' => $workspace->canAddMachine(),
                 'aiToolCalls' => [
                     'used' => McpUsage::used($workspace),
                     'limit' => McpUsage::limit($workspace),

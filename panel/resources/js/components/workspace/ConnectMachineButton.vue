@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { trans } from 'laravel-vue-i18n';
-import { router, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Check, Plus } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { Component } from 'vue';
@@ -33,7 +33,7 @@ import { policyBaseline, policySettings } from '@/lib/machinePolicies';
 import type { MachinePolicy } from '@/lib/machinePolicies';
 import type { LockedPlan } from '@/lib/planLocks';
 import { toast } from '@/lib/toast';
-import { onWorkspace } from '@/lib/workspaceRoute';
+import { onWorkspace, workspacePath } from '@/lib/workspaceRoute';
 import {
     options as connectOptions,
     status as connectStatus,
@@ -69,6 +69,11 @@ const canManage = computed(
         page.props.workspaceAccess?.permissions.includes('manage-machines') ??
         false,
 );
+const canManageSettings = computed(() => billing.value.machineLimit != null);
+const atLimit = computed(
+    () => billing.value.selfHosted === true && !billing.value.canAddMachine,
+);
+const licenseUrl = computed(() => workspacePath('/settings/license'));
 const upgradeLabel = computed(() => {
     if (billing.value.canAddMachine) return null;
     if (billing.value.selfHosted) return null;
@@ -523,6 +528,28 @@ const fieldClass =
             </header>
 
             <div class="min-h-0 flex-1 overflow-y-auto">
+                <div
+                    v-if="atLimit"
+                    role="alert"
+                    class="mx-5 mt-4 rounded-[9px] border border-(--ds-amber-border) bg-(--ds-amber-bg) px-3.5 py-2.5 text-[12.5px]/5 text-(--ds-amber-strong)"
+                >
+                    <p class="font-medium">
+                        {{ $t('This install has reached its machine limit.') }}
+                    </p>
+                    <p>
+                        {{
+                            $t(
+                                'Remove a machine, or add a license in Settings › License. A command you started here can still be replaced with a new one.',
+                            )
+                        }}
+                        <Link
+                            v-if="canManageSettings"
+                            :href="licenseUrl"
+                            class="font-medium underline underline-offset-2"
+                            >{{ $t('Open license settings') }}</Link
+                        >
+                    </p>
+                </div>
                 <div class="px-5 pt-4">
                     <div
                         class="flex gap-0.5 rounded-[8px] border-[0.5px] border-edge-row bg-[#ececec] p-0.5 shadow-[inset_0_1px_2px_0_rgb(0_0_0/0.15)] dark:bg-[#101010] dark:shadow-[inset_0_1px_2px_0_rgb(0_0_0/0.5)]"

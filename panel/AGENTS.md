@@ -75,8 +75,10 @@ vulnerability mail.
 
 `SelfHostedEntitlements::FREE_FEATURES` includes every `Feature` case, so a
 self-hosted workspace has custom client domains, its own log storage and the
-fleet status page without a license. `CommunityLicense::shown()` is false while
-there are no paid features, so no upgrade page or license route is registered.
+fleet status page without a license. `MachineQuota` includes two managed servers
+per installation. Settings › License is for installation administrators only;
+signed offline licenses replace that total without gating any feature. Test
+with ephemeral keys only. Never copy a signing seed into the panel or CI.
 Do not reintroduce a feature paywall in self-hosted code. Cloud plans still
 resolve through `App\Support\Extensions`; keep using
 `$workspace->hasFeature(...)` rather than naming a plan.

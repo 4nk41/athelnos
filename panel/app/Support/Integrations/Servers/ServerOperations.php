@@ -76,7 +76,9 @@ final class ServerOperations
         $manager = CloudServers::manager($integration) ?? throw new IntegrationFailed(self::t('This account can’t make servers.'));
 
         try {
-            $joined = $this->join->create($integration->workspace, $user, minutes: 60);
+            // Provisioning takes a place but doesn't cancel anyone else's
+            // waiting command, including the person's other reservations.
+            $joined = $this->join->create($integration->workspace, $user, minutes: 60, reuseOwn: false);
         } catch (RuntimeException $e) {
             throw new IntegrationFailed($e->getMessage(), IntegrationFailed::UNAVAILABLE);
         }

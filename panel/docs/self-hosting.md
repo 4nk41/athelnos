@@ -344,7 +344,7 @@ To manage the app in `.env` instead, set `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GI
 | `install_id`      | A random id (a UUID) made for your install the first time it starts, kept in its database. It isn't made from anything about you or the server. |
 | `version`         | The panel's version, like `1.2.0`.                                                                                                              |
 | `edition`         | `self-hosted`.                                                                                                                                  |
-| `licensed`        | `true` if a workspace on the install has a good AthelnOS Business license, otherwise `false`.                                                   |
+| `licensed`        | Always `false` in the built-in report. Offline seat licenses do not contribute any telemetry.                                                   |
 | `workspaces`      | How many workspaces there are.                                                                                                                  |
 | `users`           | How many people have an account.                                                                                                                |
 | `machines`        | How many machines are connected.                                                                                                                |
@@ -516,4 +516,14 @@ An invocation that passes only the panel context, without a `daemon` build conte
 
 AthelnOS builds the same self-hosted image from the repository root's `.github/workflows/self-hosted-image.yml`. Manual CI on `main` checks the same commit without publishing; only an approved tag push can publish to the private `ghcr.io/4nk41/athelnos-panel` package. Neither build adds the upstream commercial package. Never put checkout or registry credentials in either build context. Set `ATHELNOS_IMAGE` explicitly to avoid legacy defaults in the installer or Compose.
 
-Every install is the self-hosted edition (`ATHELNOS_EDITION=self-hosted`) unless it says otherwise, and the image sets it too. That's what turns off what only makes sense on the hosted cloud edition (`App\Support\Edition`): the trial and the welcome flow's plan step, billing, and certificates for any subdomain (only the install's own names, and the old workspace subdomains that now redirect, get one). The cloud edition sets `ATHELNOS_EDITION=cloud`. What each workspace may use is `App\Support\Entitlements` (`SelfHostedEntitlements`), with the limits in `config/athelnos.php` (`self_hosted`): machines and AI tool calls are unlimited, and the rest can be changed with the `ATHELNOS_SELF_HOSTED_*` settings.
+The image uses `ATHELNOS_EDITION=self-hosted`. Every feature remains available, without cloud billing or trials. See `config/athelnos.php` for non-server limits.
+
+## Server seats and offline licenses
+
+The free allowance is **two managed servers across all workspaces combined**. Disconnected machines still count. Moving a machine between workspaces does not consume another seat. Imported provider inventory and package-managed agents do not count. Pending join commands reserve capacity until used or expired, usually 15 minutes (60 minutes for cloud provisioning). Replacing your own pending command invalidates the old one.
+
+In a workspace you own, open **Settings › License** as the first account or an installation administrator with settings access. Give the installation UUID to the [offline license issuer](../../tools/athelnos-license/README.md). Paste the returned token to activate or replace the license. The seat count is a total, not a supplement. Optional expiration uses UTC. Keep the panel clock accurate. The panel verifies signatures locally with PHP Sodium, without a network connection. Never put the signing key on a panel or managed server.
+
+On upgrade, `ATHELNOS_SELF_HOSTED_MACHINES` no longer sets capacity. Existing machines, jobs, backups and reconnects continue normally after downgrade, expiration, removal or verification failure. Without a valid license the allowance returns to two. A `machine_limit` response blocks only new admissions, even for an earlier unused token. Wait for stale reservations to lapse, remove retired inventory, or install a sufficient license before retrying. Do not disconnect a working daemon to resolve a quota warning.
+
+Back up the database, storage (including the daemon CA) and `APP_KEY` together as described above. A restore retains the installation identity and encrypted license. A fresh database has a new UUID and needs a reissued token. Invalid replacements do not overwrite a working license. Neither the license nor its signature is a substitute for access controls or protection against cloning the database.

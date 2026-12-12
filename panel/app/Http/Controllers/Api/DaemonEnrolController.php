@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\MachineEnvironment;
+use App\Exceptions\MachineLimitReached;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\DaemonEnrolment;
@@ -11,7 +12,9 @@ use App\Models\Tag;
 use App\Models\Workspace;
 use App\Support\DaemonCertificateAuthority;
 use App\Support\DaemonFacts;
+use App\Support\Edition;
 use App\Support\Integrations\Servers\CloudServers;
+use App\Support\Licensing\MachineQuota;
 use App\Support\Machines\MachineMetadata;
 use App\Support\Machines\MachinePolicies;
 use App\Support\TeamPush;
@@ -67,20 +70,46 @@ class DaemonEnrolController extends Controller
         }
 
         return DB::transaction(function () use ($request, $data, $ca): JsonResponse {
-            $enrolment = DaemonEnrolment::query()->where('token_hash', hash('sha256', $data['token']))->lockForUpdate()->first();
+            $selfHosted = Edition::selfHosted();
+            if ($selfHosted) {
+                // Same first write as a reservation or a license change, so
+                // this redemption serializes with them before any read.
+                MachineQuota::lock();
+            }
+
+            // Lock in the same order reservations use: the install, then the
+            // workspace, then the token. The first read only finds the
+            // workspace; the token is locked after it.
+            $found = DaemonEnrolment::query()->where('token_hash', hash('sha256', $data['token']))->first();
+            if ($found === null) {
+                return response()->json(['error' => 'Token not recognised.', 'code' => 'token_invalid'], 404);
+            }
+
+            $workspace = Workspace::query()->lockForUpdate()->findOrFail($found->workspace_id);
+            $enrolment = DaemonEnrolment::query()->whereKey($found->id)->lockForUpdate()->first();
             if ($enrolment === null) {
                 return response()->json(['error' => 'Token not recognised.', 'code' => 'token_invalid'], 404);
             }
             if ($enrolment->used_at !== null) {
                 return response()->json(['error' => 'Token already used.', 'code' => 'token_used'], 409);
             }
-            if ($enrolment->expires_at->isPast()) {
+            if ($enrolment->expires_at->lte(now())) {
                 return response()->json(['error' => 'Token expired.', 'code' => 'token_expired'], 410);
             }
 
-            $workspace = Workspace::query()->lockForUpdate()->findOrFail($enrolment->workspace_id);
-            if ($enrolment->hosted_by === null && ! $workspace->canAddMachine()) {
-                return response()->json(['error' => 'The workspace machine limit was reached.', 'code' => 'machine_limit'], 403);
+            if ($enrolment->hosted_by === null) {
+                if ($selfHosted) {
+                    // Its own waiting command already holds a place, so only
+                    // the connected machines are counted again here.
+                    if (! app(MachineQuota::class)->canRedeem()) {
+                        return response()->json([
+                            'error' => MachineLimitReached::selfHostedMessage($workspace) ?? 'The install machine limit was reached.',
+                            'code' => 'machine_limit',
+                        ], 403);
+                    }
+                } elseif (! $workspace->canAddMachine()) {
+                    return response()->json(['error' => 'The workspace machine limit was reached.', 'code' => 'machine_limit'], 403);
+                }
             }
 
             try {
@@ -117,7 +146,9 @@ class DaemonEnrolController extends Controller
                 ]);
                 $machine->workspace()->associate($workspace);
                 $machine->hosted_by = $enrolment->hosted_by;
-                $machine->save();
+                // This token's own place is already reserved: don't count it
+                // a second time while its machine is recorded.
+                MachineQuota::redeem($machine);
             }
             $machine->forceFill([
                 'uid' => $uid,

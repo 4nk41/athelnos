@@ -34,14 +34,14 @@ final class AddMachine extends Tool
     {
         return 'Starts connecting a new machine (Linux, with root access) to this workspace. Returns a one-line install command to run on that machine as root: it installs the AthelnOS daemon, which enrols the machine here. The command works once, within 15 minutes (or expiresInMinutes, up to 1440, for a server that is still being provisioned), and holds a secret: give it to the person to run (or run it there only if they ask you to), and don’t store or share it elsewhere. '
             .'Give policy (a machine policy’s id or name, from list_machine_policies) to choose what the machine collects and sends from its first start: whether services are discovered, logs are sent, IPs are masked and the daemon updates itself. Without one it follows the first policy whose rules match it, else the workspace’s default. Give tags (ids or names; names that aren’t tags yet are made) to put them on it as it joins, and provider, region and tier; policies can apply by those. '
-            .'Then call get_machine_connection_status with the enrolmentId to see it arrive (waiting → enrolled → connected → discovered). Refused when the workspace has reached its plan’s machine limit (machines waiting to connect count, until their command expires). '
+            .'Then call get_machine_connection_status with the enrolmentId to see it arrive (waiting → enrolled → connected → discovered). A waiting command reserves a seat. Self-hosted installations share their seat limit across all workspaces. '
             .'Also returns the bare token, for provisioning scripts that run the installer themselves: '.CreateJoinCommand::command('TOKEN');
     }
 
     public function inputSchema(): array
     {
         return Schema::object([
-            'expiresInMinutes' => Schema::integer('How long the command works for, in minutes: 15 by default, up to 1440 (a day). Until it’s used or expires, it holds one of the plan’s machine places.', 1, self::MAX_EXPIRES_MINUTES),
+            'expiresInMinutes' => Schema::integer('How long the command reserves a server seat, in minutes: 15 by default, up to 1440 (a day).', 1, self::MAX_EXPIRES_MINUTES),
             'policy' => Schema::string('The machine policy it follows: an id or name from list_machine_policies, or "default". Leave it out to follow the first policy whose rules match it, else the workspace’s default.', maxLength: 60),
             'tags' => Schema::array(Schema::string('A tag: its id or name.', maxLength: 100), 'Tags to put on it as it joins.', 30),
             'group' => Schema::string('Deprecated, use tags: a tag to put on it as it joins.', maxLength: 60),

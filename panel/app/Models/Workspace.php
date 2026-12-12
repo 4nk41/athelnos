@@ -16,6 +16,7 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Extensions\Billing;
 use App\Support\Extensions\Extensions;
 use App\Support\Extensions\TrialCards;
+use App\Support\Licensing\MachineQuota;
 use App\Support\Workspaces\Dashboard;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -526,6 +527,10 @@ class Workspace extends Model
 
     public function canAddMachine(): bool
     {
+        if (Edition::selfHosted()) {
+            return app(MachineQuota::class)->canReserve();
+        }
+
         $limit = $this->machineLimit();
 
         return $limit === null || $this->countedMachines()->count() < $limit;
@@ -557,12 +562,42 @@ class Workspace extends Model
     }
 
     /** @return array{plan: string|null, planLabel: string|null, interval: string|null, subscriptionStatus: string|null, graceUntil: string|null, hasBillingPortal: bool, onTrial: bool, trialEndsAt: string|null, trialDaysLeft: int|null, machineCount: int, machineLimit: int|null, canAddMachine: bool, contract: array<string, mixed>|null, selfHosted?: true} */
-    public function billingSummary(): array
+    public function billingSummary(?User $user = null): array
     {
         $machineCount = $this->countedMachines()->count();
+        $billing = app(Billing::class)->summary($this);
+
+        if (Edition::selfHosted()) {
+            $quota = app(MachineQuota::class);
+            $viewer = $user;
+            if ($viewer === null) {
+                $authenticated = auth()->user();
+                $viewer = $authenticated instanceof User ? $authenticated : null;
+            }
+
+            return [
+                'plan' => $this->effectivePlan()?->value,
+                'planLabel' => $this->effectivePlan()?->label() ?? ($billing['planLabel'] ?? null),
+                'interval' => $this->billing_interval?->value,
+                'subscriptionStatus' => $billing['subscriptionStatus'],
+                'graceUntil' => null,
+                'hasBillingPortal' => $billing['hasBillingPortal'],
+                'onTrial' => false,
+                'trialEndsAt' => null,
+                'trialDaysLeft' => null,
+                // How many machines this workspace has, not the install total.
+                'machineCount' => $machineCount,
+                // The install's total belongs to whoever runs the install.
+                'machineLimit' => Edition::installAdmin($viewer, $this) && ! Impersonation::active(request()) ? $quota->limit() : null,
+                // Waiting commands hold places too, so this matches a real connect.
+                'canAddMachine' => $quota->canReserve(),
+                'contract' => $billing['contract'],
+                'selfHosted' => true,
+            ];
+        }
+
         $limit = $this->machineLimit();
         $onTrial = $this->onTrial();
-        $billing = app(Billing::class)->summary($this);
 
         return [
             'plan' => $this->effectivePlan()?->value,
@@ -579,7 +614,6 @@ class Workspace extends Model
             'machineLimit' => $limit,
             'canAddMachine' => $limit === null || $machineCount < $limit,
             'contract' => $billing['contract'],
-            ...(Edition::selfHosted() ? ['selfHosted' => true] : []),
         ];
     }
 

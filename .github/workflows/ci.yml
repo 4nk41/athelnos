@@ -161,6 +161,18 @@ jobs:
           DB_PASSWORD: athelnos
         run: bash .github/scripts/ci-migrations.sh
 
+      - name: Offline license CLI and panel interoperability
+        if: ${{ matrix.php == '8.4' }}
+        working-directory: tools/athelnos-license
+        run: |
+          cargo fmt --all --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo build --locked
+          cd ../../panel
+          APP_ENV=testing ATHELNOS_EDITION=self-hosted php tests/Support/quota-race.php
+          ATHELNOS_TEST_SIGNER="$GITHUB_WORKSPACE/tools/athelnos-license/target/debug/athelnos-license" php artisan test tests/Feature/LicenseLifecycleTest.php
+
       - name: Tests (Pest)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: panel

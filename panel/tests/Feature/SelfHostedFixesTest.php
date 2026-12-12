@@ -123,15 +123,16 @@ test('self-hosted installs include the former paid features without license word
 
 test('the machine and monitor limits on a self-hosted install say what applies there', function () {
     fixesSelfHosted();
-    config(['athelnos.self_hosted.machines' => 1, 'athelnos.self_hosted.monitors' => 0, 'daemon.install_ready' => true]);
+    config(['athelnos.self_hosted.monitors' => 0, 'daemon.install_ready' => true]);
     $workspace = Workspace::factory()->create();
-    Machine::factory()->for($workspace)->create();
+    Machine::factory()->count(2)->for($workspace)->create();
 
     $this->actingAs($workspace->owner)->postJson(fixesUrl($workspace, '/machines/connect'), [])
         ->assertStatus(409)
-        ->assertJsonPath('error', 'This install allows 1 machines per workspace. Remove one, or ask whoever runs this install to raise ATHELNOS_SELF_HOSTED_MACHINES.');
+        ->assertJsonPath('code', 'machine_limit');
     $call = mcpCall($workspace, mcpKey($workspace), 'add_machine');
-    expect($call['text'])->toContain('ATHELNOS_SELF_HOSTED_MACHINES')->not->toContain('plan');
+    expect($call['error'])->toBeTrue()
+        ->and($call['text'])->toContain('license')->not->toContain('plan');
     expect(MonitorSettings::limitReached($workspace))->toContain('This install allows 0 monitors');
 });
 

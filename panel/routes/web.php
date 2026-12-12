@@ -16,7 +16,6 @@ use App\Http\Controllers\ChatAccountController;
 use App\Http\Controllers\ChatChannelsController;
 use App\Http\Controllers\CloudflareDomainController;
 use App\Http\Controllers\CloudServerController;
-use App\Http\Controllers\CommunityLicenseController;
 use App\Http\Controllers\ConsoleLockController;
 use App\Http\Controllers\ContainerImageController;
 use App\Http\Controllers\DaemonConnectController;
@@ -42,6 +41,7 @@ use App\Http\Controllers\IntegrationController;
 use App\Http\Controllers\IntegrationOAuthController;
 use App\Http\Controllers\IntegrationRoutingController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\LicenseController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\LogController;
 use App\Http\Controllers\MachineController;
@@ -688,6 +688,8 @@ Route::domain(Dashboard::host())
         app(Extensions::class)->loadRoutes(Extensions::WORKSPACE);
 
         if (CommunityLicense::shown()) {
-            Route::get('settings/license', CommunityLicenseController::class)->name('workspace.settings.license');
+            Route::get('settings/license', [LicenseController::class, 'show'])->name('workspace.settings.license');
+            Route::put('settings/license', [LicenseController::class, 'replace'])->middleware('throttle:10,1')->name('workspace.settings.license.replace');
+            Route::delete('settings/license', [LicenseController::class, 'remove'])->middleware('throttle:10,1')->name('workspace.settings.license.remove');
         }
     });

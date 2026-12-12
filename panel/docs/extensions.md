@@ -6,7 +6,7 @@ Extend the panel with Laravel packages installed under `vendor/athelnos/`. Each 
 
 Use the workspace methods to check feature access, limits and active status: `$workspace->hasFeature(Feature::CustomDomains)`, `$workspace->limitOf(Limit::Machines)`, and `$workspace->isActive()`.
 
-`SelfHostedEntitlements` provides feature access without a license key and reads limits from the `self_hosted` section of `config/athelnos.php`.
+`SelfHostedEntitlements` provides all features without a license key. The server allowance comes from `MachineQuota` across the installation, not from a workspace or environment override. Other limits come from `self_hosted` in `config/athelnos.php`. Reserve a seat with `CreateJoinCommand` before provisioning. Do not insert machine rows directly.
 
 ## Routes
 
@@ -82,7 +82,7 @@ A settings item goes at the end of its group in the settings sidebar, and its pa
 
 Only the items whose `visible` check passes are shared with the page, as the `extensions` prop on workspace pages. Labels are in English and translated when shared. Icons are names from `resources/js/lib/extensionIcons.ts`; add one there if you need it. Sidebar groups are `start`, `servers`, `operations`, `workspace` and `menu`. Settings groups are `workspace`, `machines`, `developers` and `account`. Developers pages (API keys, AI and MCP, GitHub App) live in the main sidebar's Developers group, so a settings item in `developers` shows there in settings search but not in the settings sidebar.
 
-On a self-hosted install, a settings item with the key `license` would be Settings › License. This fork registers `App\Support\Licensing\CommunityLicense`, and while there are no paid features its `shown()` stays false, so no License page appears.
+`App\Support\Licensing\CommunityLicense` registers Settings › License for installation administrators. This manages capacity only. Do not replace its route or expose license metadata in workspace props.
 
 ## The admin's sidebar
 

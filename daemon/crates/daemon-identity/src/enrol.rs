@@ -22,6 +22,8 @@ pub enum EnrolError {
     TokenUsed,
     #[error("the enrolment token was not recognised; copy the full command from the panel again")]
     TokenInvalid,
+    #[error("machine_limit: no server seats available. Ask the panel operator to free a seat or update the license before retrying enrolment")]
+    MachineLimit,
     #[error("the panel refused this machine: {0}")]
     Refused(String),
     #[error("the panel answered with HTTP {status}: {body}")]
@@ -62,6 +64,22 @@ struct ErrorBody {
     error: String,
     #[serde(default)]
     code: String,
+}
+
+impl ErrorBody {
+    fn refusal(self, status: u16) -> EnrolError {
+        match (status, self.code.as_str()) {
+            (403 | 409, "machine_limit") => EnrolError::MachineLimit,
+            (410, _) | (_, "token_expired") => EnrolError::TokenExpired,
+            (409, _) | (_, "token_used") => EnrolError::TokenUsed,
+            (404, _) | (_, "token_invalid") => EnrolError::TokenInvalid,
+            _ => EnrolError::Refused(if self.error.is_empty() {
+                "no reason given".into()
+            } else {
+                self.error
+            }),
+        }
+    }
 }
 
 /// How calls straight to the panel (not the gateway) check its certificate:
@@ -115,16 +133,7 @@ pub async fn enrol(
                 code: String::new(),
             });
 
-            return Err(match (response.status, body.code.as_str()) {
-                (410, _) | (_, "token_expired") => EnrolError::TokenExpired,
-                (409, _) | (_, "token_used") => EnrolError::TokenUsed,
-                (404, _) | (_, "token_invalid") => EnrolError::TokenInvalid,
-                _ => EnrolError::Refused(if body.error.is_empty() {
-                    "no reason given".into()
-                } else {
-                    body.error
-                }),
-            });
+            return Err(body.refusal(response.status));
         }
         status => {
             return Err(EnrolError::Unexpected {
@@ -160,4 +169,34 @@ pub async fn enrol(
     identity.ca_der()?;
 
     Ok((answer, identity))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn capacity_refusal_is_actionable_without_echoing_panel_data() {
+        for status in [403, 409] {
+            let body: ErrorBody =
+                serde_json::from_str(r#"{"code":"machine_limit","error":"private detail"}"#)
+                    .unwrap();
+            let error = body.refusal(status);
+            assert!(matches!(error, EnrolError::MachineLimit));
+            assert!(error.to_string().contains("free a seat"));
+            assert!(!error.to_string().contains("private detail"));
+        }
+    }
+
+    #[test]
+    fn legacy_token_errors_still_work() {
+        let refusal = |status| {
+            serde_json::from_str::<ErrorBody>("{}")
+                .unwrap()
+                .refusal(status)
+        };
+        assert!(matches!(refusal(410), EnrolError::TokenExpired));
+        assert!(matches!(refusal(409), EnrolError::TokenUsed));
+        assert!(matches!(refusal(404), EnrolError::TokenInvalid));
+    }
 }

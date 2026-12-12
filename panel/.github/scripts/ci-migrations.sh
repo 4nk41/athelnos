@@ -220,3 +220,4 @@ php artisan migrate --force --no-interaction
 assert_schema migrated
 
 log "Migration gate passed on ${DB_CONNECTION}."
+APP_ENV=testing ATHELNOS_EDITION=self-hosted php tests/Support/quota-race.php
