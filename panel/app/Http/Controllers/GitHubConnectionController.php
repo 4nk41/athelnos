@@ -52,8 +52,10 @@ class GitHubConnectionController extends Controller
             return redirect()->away($back);
         }
 
-        $installationId = (int) $request->query('installation_id');
-        $code = (string) $request->query('code');
+        $installation = $request->query('installation_id');
+        $installationId = is_string($installation) && ctype_digit($installation) ? (int) $installation : 0;
+        $code = $request->query('code');
+        $code = is_string($code) ? $code : '';
         $installer = $installationId > 0 && $code !== '' ? $this->github->confirmInstaller($code, $installationId) : null;
         if ($installer === null) {
             Inertia::flash('toast', ['type' => 'error', 'message' => 'GitHub didn’t confirm you manage that installation. An owner of the GitHub account, or an admin of every repository it shares, needs to connect it.']);
@@ -89,8 +91,12 @@ class GitHubConnectionController extends Controller
 
     private function workspaceFromState(Request $request): ?Workspace
     {
+        $given = $request->query('state');
+        if ($given === null || $given === '') {
+            $given = $request->session()->pull('github_connect_state');
+        }
         try {
-            $state = json_decode(Crypt::decryptString((string) ($request->query('state') ?: $request->session()->pull('github_connect_state'))), true);
+            $state = is_string($given) ? json_decode(Crypt::decryptString($given), true) : null;
         } catch (DecryptException) {
             return null;
         }

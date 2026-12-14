@@ -246,6 +246,13 @@ function agentRunWithPr(AgentTask $task, string $pr = 'https://github.com/acme/s
     return $run;
 }
 
+test('an array from query on the Agents page is a validation error', function () {
+    [$workspace] = agentTaskWorkspace();
+
+    $this->actingAs($workspace->owner)->getJson(agentsUrl($workspace, '?'.http_build_query(['from' => ['x']])))
+        ->assertUnprocessable()->assertJsonValidationErrors('from');
+});
+
 test('a task can start from a failed deploy, with its log handed to the agent', function () {
     [$workspace, $machine] = agentTaskWorkspace();
     $failed = DaemonJob::query()->create([

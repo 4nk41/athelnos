@@ -70,7 +70,8 @@ final class WorkspaceAudience extends OAuthAudience
             return OAuthPage::problem($refusals->first().' Sign out, sign in that way, then connect again.');
         }
 
-        $requested = Scopes::normalise((string) $request->query('scope', implode(' ', Scopes::ALL)));
+        $scope = $request->query('scope');
+        $requested = Scopes::normalise(is_string($scope) ? $scope : implode(' ', Scopes::ALL));
 
         return new OAuthConsent(
             pending: [

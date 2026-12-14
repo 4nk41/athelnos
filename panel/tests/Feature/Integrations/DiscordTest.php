@@ -85,6 +85,19 @@ test('without a Discord app on this panel the row keeps webhook alerts and says 
     $this->postJson('/api/discord/interactions', ['type' => 1])->assertNotFound();
 });
 
+test('array query values on the Discord callback redirect cleanly and connect nothing', function () {
+    FakeDiscord::install();
+    $workspace = dcWorkspace();
+
+    $this->actingAs($workspace->owner)->get('/discord/callback?'.http_build_query(['code' => ['x'], 'state' => 'forged']))
+        ->assertRedirect(route('workspaces.index'));
+    $this->actingAs($workspace->owner)->get($workspace->url('/integrations/discord/install'));
+    $state = session('discord_connect_state');
+    $this->actingAs($workspace->owner)->get('/discord/callback?'.http_build_query(['code' => ['x'], 'state' => $state]))
+        ->assertRedirect($workspace->url('/integrations'));
+    expect(Integration::query()->count())->toBe(0);
+});
+
 test('connecting adds the bot through Discord’s invite, proves the server with the code, and registers its commands', function () {
     $discord = FakeDiscord::install();
     $workspace = dcWorkspace();

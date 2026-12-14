@@ -23,7 +23,8 @@ class OAuthAuthorizeController extends Controller
 
     public function show(Request $request): Response
     {
-        $client = McpOAuthClient::query()->where('client_id', (string) $request->query('client_id'))->first();
+        $clientId = $request->query('client_id');
+        $client = McpOAuthClient::query()->where('client_id', is_string($clientId) ? $clientId : '')->first();
         if ($client === null) {
             return $this->problem('This app isn’t registered with AthelnOS, or its registration has expired. Remove AthelnOS from the app, add it again, then connect.');
         }
@@ -46,7 +47,8 @@ class OAuthAuthorizeController extends Controller
         if ($request->query('response_type') !== 'code') {
             return $back('unsupported_response_type', 'Only response_type=code is supported.');
         }
-        $challenge = (string) $request->query('code_challenge', '');
+        $challenge = $request->query('code_challenge', '');
+        $challenge = is_string($challenge) ? $challenge : '';
         if ($request->query('code_challenge_method') !== 'S256' || preg_match('/^[A-Za-z0-9\-_]{43,128}$/', $challenge) !== 1) {
             return $back('invalid_request', 'PKCE with S256 is required.');
         }

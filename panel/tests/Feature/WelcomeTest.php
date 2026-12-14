@@ -50,6 +50,14 @@ test('a new owner is sent to the welcome flow, but teammates and existing worksp
         ->assertInertia(fn (Assert $page) => $page->component('workspace/Home'));
 });
 
+test('an array currency query on the welcome page falls back to the usual currency', function () {
+    $workspace = Workspace::factory()->welcoming()->create();
+
+    $this->actingAs($workspace->owner)->get(welcomeUrl($workspace, 'welcome?'.http_build_query(['currency' => ['EUR']])))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('welcome/Welcome')->where('currency', 'GBP'));
+});
+
 test('the answers are kept, and the plan recommended from them', function () {
     $workspace = Workspace::factory()->welcoming()->create();
 

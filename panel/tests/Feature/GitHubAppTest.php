@@ -164,6 +164,19 @@ test('someone else’s installation id, or someone else’s state, connects noth
     expect(GitHubInstallation::count())->toBe(0);
 });
 
+test('array query values on the GitHub callback are refused cleanly', function () {
+    $workspace = Workspace::factory()->create();
+    $state = Crypt::encryptString(json_encode(['workspace' => $workspace->id, 'user' => $workspace->owner->id, 'at' => now()->getTimestamp()]));
+
+    $this->actingAs($workspace->owner)->withSession(['github_connect_state' => $state])
+        ->get('/github/setup?'.http_build_query(['state' => ['x']]))
+        ->assertRedirect(route('workspaces.index'));
+    $this->actingAs($workspace->owner)->withSession(['github_connect_state' => $state])
+        ->get('/github/setup?'.http_build_query(['installation_id' => ['42'], 'code' => ['abc'], 'state' => $state]))
+        ->assertRedirect($workspace->url().'/settings/general');
+    expect(GitHubInstallation::count())->toBe(0);
+});
+
 function setupWith(Workspace $workspace, int $installation): void
 {
     $state = Crypt::encryptString(json_encode(['workspace' => $workspace->id, 'user' => $workspace->owner->id, 'at' => now()->getTimestamp()]));

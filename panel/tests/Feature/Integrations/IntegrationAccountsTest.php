@@ -232,6 +232,18 @@ test('renaming and disconnecting are recorded, and disconnecting a linked accoun
         ->and(Activity::query()->where('action', 'integration.disconnect')->sole()->meta)->toBe(['provider' => 'Hetzner Cloud', 'machines' => 1]);
 });
 
+test('array choices and confirm values when disconnecting are validation errors', function () {
+    FakeHetzner::install();
+    $workspace = Workspace::factory()->create();
+    $integration = hzAccount($workspace);
+
+    $this->actingAs($workspace->owner)->deleteJson($workspace->url('/integrations/'.$integration->id), ['choices' => [['x']]])
+        ->assertUnprocessable()->assertJsonValidationErrors('choices.0');
+    $this->actingAs($workspace->owner)->deleteJson($workspace->url('/integrations/'.$integration->id), ['confirm' => ['Acme']])
+        ->assertUnprocessable()->assertJsonValidationErrors('confirm');
+    expect(Integration::query()->count())->toBe(1);
+});
+
 test('an account nothing depends on disconnects without typing its name', function () {
     FakeHetzner::install();
     $workspace = Workspace::factory()->create();

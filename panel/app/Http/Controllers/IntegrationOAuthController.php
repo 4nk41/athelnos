@@ -110,8 +110,9 @@ class IntegrationOAuthController extends Controller
 
     private function workspaceFromState(Request $request, string $provider): ?Workspace
     {
+        $given = $request->query('state');
         try {
-            $state = json_decode(Crypt::decryptString((string) $request->query('state')), true);
+            $state = is_string($given) ? json_decode(Crypt::decryptString($given), true) : null;
         } catch (DecryptException) {
             return null;
         }

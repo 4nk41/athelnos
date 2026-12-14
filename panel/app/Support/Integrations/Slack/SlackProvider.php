@@ -70,7 +70,8 @@ final class SlackProvider extends Provider implements ConnectsWithOAuth, HasAcco
 
     public function exchange(Request $request): ConnectedAccount
     {
-        $code = $request->string('code')->trim()->toString();
+        $code = $request->input('code');
+        $code = is_string($code) ? trim($code) : '';
         if ($code === '' || strlen($code) > 500) {
             throw new IntegrationFailed(self::t('Slack didn’t send a sign-in code. Start connecting again.'), IntegrationFailed::CREDENTIALS);
         }

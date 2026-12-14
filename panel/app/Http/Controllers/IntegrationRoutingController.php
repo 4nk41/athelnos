@@ -57,10 +57,15 @@ class IntegrationRoutingController extends Controller
     {
         $this->authorizeFor($workspace, $integration);
         $provider = $integration->provider();
+        $team = null;
+        if ($provider instanceof LinearProvider) {
+            $data = $request->validate(['team' => ['nullable', 'string']]);
+            $team = trim((string) ($data['team'] ?? '')) ?: null;
+        }
 
         try {
             return match (true) {
-                $provider instanceof LinearProvider => response()->json($provider->options($integration, $request->string('team')->trim()->toString() ?: null)),
+                $provider instanceof LinearProvider => response()->json($provider->options($integration, $team)),
                 $provider instanceof SentryProvider => response()->json(['projects' => $provider->projects($integration)]),
                 default => abort(404),
             };

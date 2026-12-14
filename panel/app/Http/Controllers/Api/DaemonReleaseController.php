@@ -17,11 +17,17 @@ class DaemonReleaseController extends Controller
 
     public function latest(Request $request): JsonResponse
     {
-        $channel = in_array($request->query('channel'), DaemonRelease::CHANNELS, true) ? $request->query('channel') : 'stable';
-        $arch = DaemonRelease::arch((string) $request->query('arch', ''));
+        $channel = $request->query('channel');
+        if ($channel !== null && ! is_string($channel)) {
+            abort(404);
+        }
+        $channel = in_array($channel, DaemonRelease::CHANNELS, true) ? $channel : 'stable';
+        $arch = $request->query('arch');
+        $arch = DaemonRelease::arch(is_string($arch) ? $arch : '');
         abort_if($arch === null, 404);
 
         $version = $request->query('version');
+        abort_if($version !== null && ! is_string($version), 404);
         $release = is_string($version) && $version !== ''
             ? DaemonRelease::query()->where('arch', $arch)->where('version', $version)->first()
             : DaemonRelease::latest($channel, $arch);
