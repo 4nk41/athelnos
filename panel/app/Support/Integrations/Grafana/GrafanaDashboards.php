@@ -101,7 +101,7 @@ final class GrafanaDashboards
         $all = 'workspace="'.$workspace->slug.'"';
         $sel = '{'.$all.',machine=~"$machine"}';
         $id = 0;
-        $target = fn (string $expr, string $legend, int $i = 0, array $extra = []) => ['datasource' => $ds, 'refId' => chr(65 + $i), 'expr' => $expr, 'legendFormat' => $legend, ...$extra];
+        $target = fn (string $expr, string $legend, int $i = 0, array $extra = []) => ['datasource' => $ds, 'refId' => chr(65 + abs($i) % 26), 'expr' => $expr, 'legendFormat' => $legend, ...$extra];
         $grid = fn (int $x, int $y, int $w, int $h) => ['x' => $x, 'y' => $y, 'w' => $w, 'h' => $h];
         $series = function (string $title, array $targets, string $unit, array $pos, array $defaults = []) use ($ds, &$id) {
             return [

@@ -21,6 +21,7 @@
     },
     "require": {
         "php": "^8.3",
+        "ext-gd": "*",
         "ext-sodium": "*",
         "barryvdh/laravel-dompdf": "^3.1",
         "firebase/php-jwt": "^7.0",
@@ -91,6 +92,7 @@
         ],
         "ci:check": [
             "Composer\\Config::disableProcessTimeout",
+            "npm run build",
             "npm run check",
             "npm run types:check",
             "@test"
