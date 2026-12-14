@@ -787,6 +787,15 @@ impl Deployer {
             .clone()
             .or_else(|| spec.compose_file.clone())
             .unwrap_or_else(|| "compose.yaml".into());
+        if let Err(failure) = compose_file_in_repository(&dir, &file) {
+            progress
+                .line(format!(
+                    "couldn't start release {short} again ({}), so {service} may be down",
+                    failure.message
+                ))
+                .await;
+            return;
+        }
         let (_tx, mut cancel) = never();
         let up = container::compose_up(
             &dir,
@@ -945,6 +954,15 @@ impl Deployer {
         let commit = &spec.commit;
         let step_timeout = left(until);
         let method = BuildMethod::of(spec)?;
+        if !spec.repo.is_empty() && !git::valid_repo(&spec.repo) {
+            return Err(Failure::new(
+                "prepare",
+                format!(
+                    "{:?} is not a repository URL AthelnOS will fetch from",
+                    spec.repo
+                ),
+            ));
+        }
         let build = spec.build.clone().unwrap_or_default();
         // Settings that can't work are refused before anything is fetched.
         container::plan_env(&spec.env)?;
@@ -1493,6 +1511,7 @@ impl Deployer {
         let progress = &ctx.progress;
         let service = &spec.service;
         let commit = &spec.commit;
+        compose_file_in_repository(workspace, compose)?;
 
         progress.phase("env", Some(25)).await;
         let project = format!("athelnos-{}", git::sanitise(service));
@@ -2325,6 +2344,31 @@ fn dockerfile_in_repository(
     dockerfile: Option<&str>,
 ) -> Result<(), Failure> {
     let name = dockerfile.filter(|d| !d.is_empty()).unwrap_or("Dockerfile");
+    file_in_repository(
+        workspace,
+        context,
+        name,
+        "Point the app at a Dockerfile that is a file in the repository.",
+    )
+}
+
+/// A Compose file is read by docker as root too, so it gets the same
+/// repository containment as the Dockerfile it may build.
+fn compose_file_in_repository(workspace: &Path, compose: &str) -> Result<(), Failure> {
+    file_in_repository(
+        workspace,
+        workspace,
+        compose,
+        "Point the app at a Compose file that is a file in the repository.",
+    )
+}
+
+fn file_in_repository(
+    workspace: &Path,
+    context: &Path,
+    name: &str,
+    next_step: &str,
+) -> Result<(), Failure> {
     // One that isn't there at all gets the build's own, fuller error.
     let Ok(real) = context.join(name).canonicalize() else {
         return Ok(());
@@ -2337,7 +2381,7 @@ fn dockerfile_in_repository(
             "build",
             format!("{name} leads outside the repository, or isn't a file"),
         )
-        .with_next_step("Point the app at a Dockerfile that is a file in the repository."));
+        .with_next_step(next_step));
     }
     Ok(())
 }
@@ -2457,6 +2501,31 @@ mod tests {
         assert!(dockerfile_in_repository(repo.path(), repo.path(), secret.to_str()).is_err());
         assert!(dockerfile_in_repository(repo.path(), &web, Some("../../..")).is_err());
         assert!(dockerfile_in_repository(repo.path(), repo.path(), Some("apps")).is_err());
+    }
+
+    #[test]
+    fn a_compose_file_outside_the_repository_is_refused() {
+        let root = tempfile::tempdir().unwrap();
+        let outside = root.path().join("outside");
+        let repo = root.path().join("repo");
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::create_dir_all(repo.join("docker")).unwrap();
+        std::fs::write(outside.join("secret"), "services: {}\n").unwrap();
+        std::fs::write(repo.join("compose.yaml"), "services: {}\n").unwrap();
+        std::fs::write(repo.join("docker/compose.yaml"), "services: {}\n").unwrap();
+        std::os::unix::fs::symlink("compose.yaml", repo.join("compose.prod")).unwrap();
+        std::os::unix::fs::symlink(outside.join("secret"), repo.join("compose.x")).unwrap();
+
+        assert!(compose_file_in_repository(&repo, "compose.yaml").is_ok());
+        assert!(compose_file_in_repository(&repo, "docker/compose.yaml").is_ok());
+        assert!(compose_file_in_repository(&repo, "compose.prod").is_ok());
+        assert!(compose_file_in_repository(&repo, "missing.yaml").is_ok());
+        assert!(compose_file_in_repository(&repo, "compose.x").is_err());
+        assert!(
+            compose_file_in_repository(&repo, outside.join("secret").to_str().unwrap()).is_err()
+        );
+        assert!(compose_file_in_repository(&repo, "../outside/secret").is_err());
+        assert!(compose_file_in_repository(&repo, "docker").is_err());
     }
 
     #[test]
@@ -2871,6 +2940,37 @@ mod tests {
         let failure = replace_dir(&workspace, Path::new("")).unwrap_err();
 
         assert!(failure.message.contains("not inside a folder"));
+    }
+
+    #[tokio::test]
+    async fn a_deployer_refuses_local_file_repositories_in_production() {
+        if git::local_repos_allowed() {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let deployer = Deployer {
+            paths: Paths::under(dir.path()),
+            state: Arc::new(State::in_memory().unwrap()),
+            proxy: std::sync::RwLock::new(Proxy::default()),
+            build_limits: BuildLimits {
+                cpu_percent: 100,
+                memory_mb: 512,
+            },
+        };
+        let mut cancel = watch::channel(false).1;
+        let repo = format!("file://{}", dir.path().display());
+
+        let resolve = deployer
+            .resolve_ref("web", &repo, None, None, &mut cancel)
+            .await
+            .unwrap_err();
+        assert!(resolve.message.contains("not a repository URL"));
+
+        let inspect = deployer
+            .inspect_repo("job", Some("web"), &repo, None, None, None, &mut cancel)
+            .await
+            .unwrap_err();
+        assert!(inspect.message.contains("not a repository URL"));
     }
 
     #[test]

@@ -1294,12 +1294,7 @@ pub async fn data_strategy(service: &ManagedService) -> Result<Option<Strategy>,
 
 async fn container_strategy(container: &str) -> Result<Option<Strategy>, Failure> {
     let output = Command::new("docker")
-        .args([
-            "inspect",
-            "-f",
-            "{{.State.Running}}\n{{.Config.Image}}\n{{range .Config.Env}}env {{.}}\n{{end}}{{range .Mounts}}mount {{.Source}}\n{{end}}",
-            container,
-        ])
+        .args(["inspect", container])
         .kill_on_drop(true)
         .output()
         .await
@@ -1314,25 +1309,56 @@ async fn container_strategy(container: &str) -> Result<Option<Strategy>, Failure
         ));
     }
 
-    let text = String::from_utf8_lossy(&output.stdout);
-    let mut lines = text.lines();
-    let running = lines.next().unwrap_or("").trim() == "true";
-    let image = lines.next().unwrap_or("").trim().to_string();
-    let (mut env, mut mounts) = (Vec::new(), Vec::new());
-    for line in lines {
-        if let Some(e) = line.strip_prefix("env ") {
-            env.push(e.to_string());
-        } else if let Some(m) = line.strip_prefix("mount ") {
-            mounts.push(m.to_string());
-        }
-    }
-
+    let (running, image, env, mounts) = parse_inspect(&output.stdout)?;
     Ok(Strategy::for_container(
         container,
         &image,
         &env,
-        existing(mount_paths(&mounts.join("\n"))),
+        existing(mounts),
         running,
+    ))
+}
+
+fn parse_inspect(output: &[u8]) -> Result<(bool, String, Vec<String>, Vec<PathBuf>), Failure> {
+    let parsed: Value = serde_json::from_slice(output)
+        .map_err(|e| Failure::new("backup", format!("docker inspect did not return JSON: {e}")))?;
+    let Some(container) = parsed.as_array().and_then(|items| items.first()) else {
+        return Err(Failure::new(
+            "backup",
+            "docker inspect returned no container",
+        ));
+    };
+    let running = container
+        .pointer("/State/Running")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let config = container.get("Config");
+    let image = config
+        .and_then(|c| c.get("Image"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let env = config
+        .and_then(|c| c.get("Env"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_string)
+        .collect();
+    let mounts = container
+        .get("Mounts")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|mount| mount.get("Source").and_then(Value::as_str))
+        .collect::<Vec<_>>();
+
+    Ok((
+        running,
+        image,
+        env,
+        daemon_backup::strategy::backup_paths(mounts.into_iter()),
     ))
 }
 
@@ -1340,10 +1366,6 @@ async fn container_strategy(container: &str) -> Result<Option<Strategy>, Failure
 /// can still point at a deploy folder that's gone, with nothing there to copy.
 fn existing(paths: Vec<PathBuf>) -> Vec<PathBuf> {
     paths.into_iter().filter(|p| p.exists()).collect()
-}
-
-fn mount_paths(inspect: &str) -> Vec<PathBuf> {
-    daemon_backup::strategy::backup_paths(inspect.lines())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2071,14 +2093,40 @@ mod tests {
 
     #[test]
     fn keeps_volumes_and_skips_sockets_and_system_paths() {
-        let inspect = "/var/lib/docker/volumes/mc_data/_data\n/var/run/docker.sock\n/etc\n\n/srv/world\n/srv/world\n";
+        let inspect = serde_json::json!([{
+            "State": {"Running": true},
+            "Config": {
+                "Image": "nginx:1.25",
+                "Env": ["NOTE=first\nmount /srv/spoofed\nmount /etc/shadow"],
+            },
+            "Mounts": [
+                {"Source": "/var/lib/docker/volumes/mc_data/_data"},
+                {"Source": "/var/run/docker.sock"},
+                {"Source": "/etc"},
+                {"Source": "/etc/shadow"},
+                {"Source": "/root/.ssh"},
+                {"Source": "/var/lib/athelnos/keys"},
+                {"Source": "/srv/world"},
+                {"Source": "/srv/world"},
+            ],
+        }]);
+        let (running, image, env, mounts) =
+            parse_inspect(&serde_json::to_vec(&inspect).unwrap()).unwrap();
+        assert!(running);
+        assert_eq!(image, "nginx:1.25");
         assert_eq!(
-            mount_paths(inspect),
+            env,
+            vec!["NOTE=first\nmount /srv/spoofed\nmount /etc/shadow"]
+        );
+        assert_eq!(
+            mounts,
             vec![
                 PathBuf::from("/srv/world"),
                 PathBuf::from("/var/lib/docker/volumes/mc_data/_data")
             ]
         );
+        assert!(parse_inspect(b"not json").is_err());
+        assert!(parse_inspect(b"[]").is_err());
     }
 
     #[test]

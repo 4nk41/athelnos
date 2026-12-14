@@ -281,6 +281,15 @@ pub async fn inspect(
     request: Request<'_>,
     cancel: &mut watch::Receiver<bool>,
 ) -> Result<RepoFiles, Failure> {
+    inspect_with(dir, request, cancel, git::local_repos_allowed()).await
+}
+
+async fn inspect_with(
+    dir: &Path,
+    request: Request<'_>,
+    cancel: &mut watch::Receiver<bool>,
+    allow_local: bool,
+) -> Result<RepoFiles, Failure> {
     let scratch = Scratch(dir.to_path_buf());
     let _ = std::fs::remove_dir_all(&scratch.0);
     std::fs::create_dir_all(&scratch.0)
@@ -297,7 +306,7 @@ pub async fn inspect(
         }
     };
     let result = tokio::select! {
-        result = tokio::time::timeout(TIMEOUT, run(&scratch.0, request)) => match result {
+        result = tokio::time::timeout(TIMEOUT, run(&scratch.0, request, allow_local)) => match result {
             Ok(result) => result,
             Err(_) => Err(Failure::new("inspect", "reading the repository took over a minute")
                 .with_next_step("Check the repository is reachable from this machine, then try again.")),
@@ -308,9 +317,9 @@ pub async fn inspect(
     result
 }
 
-async fn run(dir: &Path, request: Request<'_>) -> Result<RepoFiles, Failure> {
+async fn run(dir: &Path, request: Request<'_>, allow_local: bool) -> Result<RepoFiles, Failure> {
     let repo = request.repo;
-    if !git::valid_repo(repo) {
+    if !git::valid_repo_with(repo, allow_local) {
         return Err(Failure::new(
             "inspect",
             format!("{repo:?} is not a repository URL AthelnOS will fetch from"),
@@ -334,7 +343,7 @@ async fn run(dir: &Path, request: Request<'_>) -> Result<RepoFiles, Failure> {
         None => None,
     };
 
-    let env = git::git_env(repo, request.auth);
+    let env = git::git_env_with(repo, request.auth, allow_local);
     let env: Vec<(&str, &str)> = env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
     let has_token = request.auth.token.is_some_and(|t| !t.is_empty());
     let refused = |what: &str, output: Output| {
@@ -602,7 +611,7 @@ mod tests {
                 &format!("git config uploadpack.allowFilter {filter}"),
             );
             let scratch = dir.path().join(format!("inspect-{filter}"));
-            let found = inspect(
+            let found = inspect_with(
                 &scratch,
                 Request {
                     repo: &repo,
@@ -611,6 +620,7 @@ mod tests {
                     auth: Auth::default(),
                 },
                 &mut cancel,
+                true,
             )
             .await
             .unwrap();
@@ -628,7 +638,7 @@ mod tests {
             assert!(!found.truncated);
         }
 
-        let tagged = inspect(
+        let tagged = inspect_with(
             &dir.path().join("tagged"),
             Request {
                 repo: &repo,
@@ -637,6 +647,7 @@ mod tests {
                 auth: Auth::default(),
             },
             &mut cancel,
+            true,
         )
         .await
         .unwrap();
@@ -645,7 +656,7 @@ mod tests {
         assert_eq!(tagged.files, ["package.json", "src/deep.ts"]);
         assert_eq!(tagged.contents["package.json"].trim(), r#"{"name":"web"}"#);
 
-        let missing = inspect(
+        let missing = inspect_with(
             &dir.path().join("missing"),
             Request {
                 repo: &repo,
@@ -654,13 +665,14 @@ mod tests {
                 auth: Auth::default(),
             },
             &mut cancel,
+            true,
         )
         .await
         .unwrap_err();
         assert!(missing.message.contains("apps/api isn't a folder"));
         assert!(!dir.path().join("missing").exists());
 
-        let nope = inspect(
+        let nope = inspect_with(
             &dir.path().join("nope"),
             Request {
                 repo: &repo,
@@ -669,6 +681,7 @@ mod tests {
                 auth: Auth::default(),
             },
             &mut cancel,
+            true,
         )
         .await
         .unwrap_err();
@@ -694,9 +707,11 @@ mod tests {
                 auth: Auth::default(),
             },
         ] {
-            assert!(inspect(&dir.path().join("bad"), bad, &mut cancel)
-                .await
-                .is_err());
+            assert!(
+                inspect_with(&dir.path().join("bad"), bad, &mut cancel, true)
+                    .await
+                    .is_err()
+            );
         }
 
         let json = serde_json::to_value(&tagged).unwrap();

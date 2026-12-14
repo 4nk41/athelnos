@@ -12,6 +12,7 @@ daemon-state.workspace = true
 daemon-jobs.workspace = true
 daemon-services.workspace = true
 daemon-files.workspace = true
+daemon-capability.workspace = true
 daemon-http.workspace = true
 thiserror.workspace = true
 serde.workspace = true
