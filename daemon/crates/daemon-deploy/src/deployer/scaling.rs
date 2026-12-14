@@ -1017,7 +1017,7 @@ impl Deployer {
         sweep_strays(service, &releases, &keep, progress).await;
 
         let have = release.replicas();
-        let short = &release.commit[..7.min(release.commit.len())];
+        let short = daemon_core::short(&release.commit, 7);
         let mut result = ScaleResult {
             service: service.to_string(),
             commit: release.commit.clone(),

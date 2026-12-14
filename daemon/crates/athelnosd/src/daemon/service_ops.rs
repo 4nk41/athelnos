@@ -355,7 +355,7 @@ pub async fn register_deploy(app: &App, spec: &DeploySpec, container: &str) -> V
         let (Some(id), Some(name)) = (parts.next(), parts.next()) else {
             continue;
         };
-        let key = format!("docker:{}", &id[..id.len().min(12)]);
+        let key = format!("docker:{}", daemon_core::short(id, 12));
         let run_by = if compose {
             RunBy::Compose {
                 container: name.to_string(),
@@ -469,7 +469,7 @@ pub async fn register_earlier_deploys(app: &App) -> usize {
             continue;
         };
 
-        let key = format!("docker:{}", &id[..id.len().min(12)]);
+        let key = format!("docker:{}", daemon_core::short(id, 12));
         let already_created = registry
             .get(&key)
             .ok()

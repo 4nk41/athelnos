@@ -146,8 +146,8 @@ pub fn checks_for(op: &Operation) -> Vec<Check> {
         Operation::Service(ServiceOp::Remove { .. } | ServiceOp::Repair { .. }) => {
             checks.push(Check::CreatedOrAdopted)
         }
-        Operation::Machine(MachineOp::ManageSshKeys { .. }) => checks.push(Check::ManagedUser),
-        Operation::Data(DataOp::OpenTerminal { .. }) => checks.push(Check::ReadOnlyMode),
+        Operation::Machine(MachineOp::ManageSshKeys { .. })
+        | Operation::Data(DataOp::OpenTerminal { .. }) => checks.push(Check::ManagedUser),
         _ => {}
     }
 

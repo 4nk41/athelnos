@@ -525,7 +525,7 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
                 .await
                 .map_err(|e| Failure::new("repair", e.to_string()));
             if let Ok(repaired) = &result {
-                let short = &repaired.new_id[..repaired.new_id.len().min(12)];
+                let short = daemon_core::short(&repaired.new_id, 12);
                 let _ = Registry::new(&app.state).rekey(
                     &managed.key,
                     &format!("docker:{short}"),
@@ -549,7 +549,7 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
                 Some("restart: unless-stopped"),
             );
             let repaired = result?;
-            let short = &repaired.new_id[..repaired.new_id.len().min(12)];
+            let short = daemon_core::short(&repaired.new_id, 12);
             Ok(json!({
                 "service": format!("docker:{short}"),
                 "previous": managed.key,
@@ -875,7 +875,7 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
                 result
                     .as_ref()
                     .ok()
-                    .map(|r| format!("commit {}", &r.commit[..7.min(r.commit.len())]))
+                    .map(|r| format!("commit {}", daemon_core::short(&r.commit, 7)))
                     .as_deref(),
             );
             Ok(serde_json::to_value(result?).unwrap_or(Value::Null))
@@ -1038,7 +1038,7 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
                 result
                     .as_ref()
                     .ok()
-                    .map(|r| format!("commit {}", &r.commit[..7.min(r.commit.len())]))
+                    .map(|r| format!("commit {}", daemon_core::short(&r.commit, 7)))
                     .as_deref(),
             );
             let result = result?;
@@ -1160,7 +1160,7 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
                 result
                     .as_ref()
                     .ok()
-                    .map(|r| format!("commit {}", &r.commit[..7.min(r.commit.len())]))
+                    .map(|r| format!("commit {}", daemon_core::short(&r.commit, 7)))
                     .as_deref(),
             );
             Ok(serde_json::to_value(result?).unwrap_or(Value::Null))
@@ -1449,8 +1449,8 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
                 .map_err(|e| Failure::new("recreate", e.to_string()));
             grant.finish(&result.as_ref().map(|_| ()), Some(&pulled.reference));
             let updated = result?;
-            let short = &updated.new_id[..updated.new_id.len().min(12)];
-            let old_short = &updated.old_id[..updated.old_id.len().min(12)];
+            let short = daemon_core::short(&updated.new_id, 12);
+            let old_short = daemon_core::short(&updated.old_id, 12);
             if Registry::new(&app.state)
                 .rekey(
                     &format!("docker:{old_short}"),
@@ -1492,7 +1492,12 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
 
         Job::Snapshots { service } => {
             let managed = managed(&app, &service).await?;
-            Ok(json!({"snapshots": app.snapshotter.list(&managed.name)}))
+            let grant = authorize(Operation::Data(DataOp::Snapshots {
+                service: managed.name.clone(),
+            }))?;
+            let snapshots = app.snapshotter.list(&managed.name);
+            grant.finish::<String>(&Ok(()), Some(&format!("{} snapshots", snapshots.len())));
+            Ok(json!({"snapshots": snapshots}))
         }
 
         Job::Backup { service, reason } => {
@@ -1907,12 +1912,20 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
                 )
             })?;
             let fix = daemon_deploy::timing::plan_fix(found, &places)?;
+            let op = if apply {
+                DeployOp::WriteProxyConfig {
+                    service: format!("traffic-timing:{site}"),
+                }
+            } else {
+                DeployOp::PreviewTraffic {
+                    service: format!("traffic-timing:{site}"),
+                }
+            };
+            let grant = authorize(Operation::Deploy(op))?;
             if !apply {
+                grant.finish::<String>(&Ok(()), Some("preview only"));
                 return Ok(fix.describe(false));
             }
-            let grant = authorize(Operation::Deploy(DeployOp::WriteProxyConfig {
-                service: format!("traffic-timing:{site}"),
-            }))?;
             let mut cancel = ctx.cancel.clone();
             let result =
                 daemon_deploy::timing::apply_fix(&fix, &places, &mut cancel, &ctx.progress).await;
@@ -1942,12 +1955,20 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
                     daemon_deploy::logging::plan_remove(found, &places)?
                 }
             };
+            let op = if apply {
+                DeployOp::WriteProxyConfig {
+                    service: format!("traffic-logging:{site}"),
+                }
+            } else {
+                DeployOp::PreviewTraffic {
+                    service: format!("traffic-logging:{site}"),
+                }
+            };
+            let grant = authorize(Operation::Deploy(op))?;
             if !apply {
+                grant.finish::<String>(&Ok(()), Some("preview only"));
                 return Ok(fix.describe(false));
             }
-            let grant = authorize(Operation::Deploy(DeployOp::WriteProxyConfig {
-                service: format!("traffic-logging:{site}"),
-            }))?;
             let mut cancel = ctx.cancel.clone();
             let result =
                 daemon_deploy::timing::apply_fix(&fix, &places, &mut cancel, &ctx.progress).await;
@@ -1987,17 +2008,17 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
         }
 
         Job::Adopt { service, dry_run } => {
-            if dry_run {
-                return Ok(serde_json::to_value(
-                    app.importer
-                        .preview(&service)
-                        .map_err(|e| Failure::new("adopt", e.to_string()))?,
-                )
-                .unwrap_or(Value::Null));
-            }
             let grant = authorize(Operation::Service(ServiceOp::Adopt {
                 service: service.clone(),
             }))?;
+            if dry_run {
+                let result = app
+                    .importer
+                    .preview(&service)
+                    .map_err(|e| Failure::new("adopt", e.to_string()));
+                grant.finish(&result.as_ref().map(|_| ()), Some("preview only"));
+                return Ok(serde_json::to_value(result?).unwrap_or(Value::Null));
+            }
             let result = app
                 .importer
                 .adopt(&service, daemon_state::State::now())

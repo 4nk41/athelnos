@@ -526,7 +526,7 @@ fn settle(outcome: ChildOutcome, phase: &str, what: &str) -> Result<Vec<String>,
 }
 
 pub(crate) fn short(commit: &str) -> &str {
-    &commit[..7.min(commit.len())]
+    daemon_core::short(commit, 7)
 }
 
 #[cfg(test)]

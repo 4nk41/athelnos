@@ -124,10 +124,15 @@ pub enum DeployOp {
         host: String,
         settings: Vec<String>,
     },
+    /// Plan a traffic timing or logging change without applying it.
+    PreviewTraffic {
+        service: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DataOp {
+    Snapshots { service: String },
     Snapshot { service: String },
     Restore { service: String, snapshot: String },
     Drill { service: String, snapshot: String },
@@ -197,8 +202,10 @@ impl Operation {
                 DeployOp::Scale { .. } => "deploy.scale",
                 DeployOp::Release { .. } => "deploy.release",
                 DeployOp::ReadSecrets { .. } => "deploy.secrets",
+                DeployOp::PreviewTraffic { .. } => "deploy.preview",
             },
             Operation::Data(d) => match d {
+                DataOp::Snapshots { .. } => "backup.list",
                 DataOp::Snapshot { .. } => "backup.create",
                 DataOp::Restore { .. } => "backup.restore",
                 DataOp::Drill { .. } => "backup.drill",
@@ -274,11 +281,12 @@ impl Operation {
                     host,
                     settings,
                 } => format!("{service} {} from {host}", settings.join(",")),
+                DeployOp::PreviewTraffic { service } => service.clone(),
             },
             Operation::Data(d) => match d {
-                DataOp::Snapshot { service } | DataOp::UploadSnapshot { service } => {
-                    service.clone()
-                }
+                DataOp::Snapshot { service }
+                | DataOp::Snapshots { service }
+                | DataOp::UploadSnapshot { service } => service.clone(),
                 DataOp::Restore { service, snapshot } | DataOp::Drill { service, snapshot } => {
                     format!("{service} {snapshot}")
                 }
@@ -317,8 +325,14 @@ impl Operation {
                     | ServiceOp::ReadUsage { .. }
                     | ServiceOp::ReadConfig { .. }
             ),
-            Operation::Deploy(d) => !matches!(d, DeployOp::InspectSource { .. }),
-            Operation::Data(d) => !matches!(d, DataOp::Browse { .. } | DataOp::ReadFile { .. }),
+            Operation::Deploy(d) => !matches!(
+                d,
+                DeployOp::InspectSource { .. } | DeployOp::PreviewTraffic { .. }
+            ),
+            Operation::Data(d) => !matches!(
+                d,
+                DataOp::Browse { .. } | DataOp::ReadFile { .. } | DataOp::Snapshots { .. }
+            ),
         }
     }
 
@@ -335,6 +349,7 @@ impl Operation {
                 | Operation::Machine(MachineOp::InstallDocker)
                 | Operation::Data(DataOp::Restore { .. })
                 | Operation::Data(DataOp::Drill { .. })
+                | Operation::Data(DataOp::OpenTerminal { .. })
                 | Operation::Service(ServiceOp::Remove { .. })
                 | Operation::Service(ServiceOp::Repair { .. })
                 | Operation::Service(ServiceOp::Exec { .. })

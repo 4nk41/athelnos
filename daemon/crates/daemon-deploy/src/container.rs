@@ -15,7 +15,7 @@ pub fn image_tag(service: &str, commit: &str) -> String {
     format!(
         "athelnos/{}:{}",
         crate::git::sanitise(service),
-        &commit[..commit.len().min(12)]
+        daemon_core::short(commit, 12)
     )
 }
 
@@ -23,7 +23,7 @@ pub fn container_name(service: &str, commit: &str) -> String {
     format!(
         "athelnos-{}-{}",
         crate::git::sanitise(service),
-        &commit[..commit.len().min(12)]
+        daemon_core::short(commit, 12)
     )
 }
 
@@ -1625,6 +1625,9 @@ mod tests {
             alternate_container_name("shop", "abcdef1234567890"),
             "athelnos-shop-abcdef123456-b"
         );
+        // A non-ASCII commit cannot be cut inside a character.
+        assert_eq!(image_tag("app", "ééééééé"), "athelnos/app:éééééé");
+        assert_eq!(container_name("app", "ééééééé"), "athelnos-app-éééééé");
     }
 
     #[test]

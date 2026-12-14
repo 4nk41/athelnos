@@ -438,7 +438,7 @@ async fn run(dir: &Path, request: Request<'_>, allow_local: bool) -> Result<Repo
                 "inspect",
                 format!(
                     "{base} isn't a folder in the repository at {}",
-                    &commit[..7.min(commit.len())]
+                    daemon_core::short(&commit, 7)
                 ),
             )
             .with_next_step("Check the app's folder, or push the commit that adds it."),

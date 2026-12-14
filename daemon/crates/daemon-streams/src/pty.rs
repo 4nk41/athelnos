@@ -8,6 +8,10 @@ pub enum PtyError {
     Unsupported,
     #[error("unknown user {0}")]
     UnknownUser(String),
+    #[error("a terminal session with this id is already open")]
+    DuplicateSession,
+    #[error("too many terminal sessions are open")]
+    TooManySessions,
     #[error("{0}")]
     Os(String),
 }
