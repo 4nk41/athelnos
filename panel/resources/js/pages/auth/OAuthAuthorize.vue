@@ -275,6 +275,7 @@ function decide(decision: 'approve' | 'deny'): void {
                     }}</span>
                 </span>
             </label>
+            <InputError :message="errors?.write" />
             <label
                 v-if="wantsCommands && !audience"
                 class="flex items-start gap-2.5 text-[13px]/5"

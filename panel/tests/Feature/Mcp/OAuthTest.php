@@ -188,6 +188,24 @@ test('the person chooses: read only by default without changes ticked, and no co
         ->assertSessionHasErrors('commands');
 });
 
+test('a viewer can only approve read-only workspace scopes', function () {
+    $workspace = Workspace::factory()->create();
+    $viewer = User::factory()->create();
+    $workspace->members()->attach($viewer, ['role' => WorkspaceRole::Viewer->value]);
+    $client = oauthClient();
+    [, $challenge] = pkce();
+
+    $nonce = authorizeRequest($viewer, $client, $challenge, ['resource' => OAuth::resource($workspace)]);
+    $this->actingAs($viewer)->post('/oauth/authorize', ['request' => $nonce, 'decision' => 'approve', 'workspace' => $workspace->id, 'write' => true])
+        ->assertSessionHasErrors('write');
+    expect(McpOAuthCode::query()->count())->toBe(0);
+
+    $nonce = authorizeRequest($viewer, $client, $challenge, ['resource' => OAuth::resource($workspace)]);
+    approve($viewer, $nonce, ['workspace' => $workspace->id, 'write' => false]);
+
+    expect(McpOAuthCode::query()->sole()->scopes)->toBe([Scopes::READ]);
+});
+
 test('deny goes back with access_denied; bad clients and redirects never redirect', function () {
     $workspace = Workspace::factory()->create();
     $client = oauthClient();

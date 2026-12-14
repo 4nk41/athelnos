@@ -115,6 +115,9 @@ final class WorkspaceAudience extends OAuthAudience
 
         $scopes = [Scopes::READ];
         if (($choices['write'] ?? false) && in_array(Scopes::WRITE, $pending['scopes'], true)) {
+            if (! $workspace->allows($user, WorkspacePermission::ManageMachines)) {
+                return back()->withErrors(['write' => 'Your role can only approve read-only access.']);
+            }
             $scopes[] = Scopes::WRITE;
             if (($choices['commands'] ?? false) && in_array(Scopes::COMMANDS, $pending['scopes'], true)) {
                 if (! $user->hasEnabledTwoFactorAuthentication()) {

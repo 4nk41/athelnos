@@ -43,6 +43,21 @@ test('keys need the experimental terms accepted first, and are shown once', func
             ->missing('connections.0.secret'));
 });
 
+test('a viewer can only make read-only MCP keys', function () {
+    $workspace = Workspace::factory()->create();
+    $viewer = User::factory()->create(['mcp_terms_accepted_at' => now()]);
+    $workspace->members()->attach($viewer, ['role' => WorkspaceRole::Viewer->value]);
+
+    $this->actingAs($viewer)->postJson(mcpSettings($workspace, '/keys'), ['name' => 'Laptop', 'access' => 'write'])
+        ->assertStatus(422)->assertJsonValidationErrors('access');
+    $this->actingAs($viewer)->postJson(mcpSettings($workspace, '/keys'), ['name' => 'Laptop', 'access' => 'commands'])
+        ->assertStatus(422)->assertJsonValidationErrors('access');
+    $this->actingAs($viewer)->postJson(mcpSettings($workspace, '/keys'), ['name' => 'Laptop', 'access' => 'read'])
+        ->assertCreated()->assertJsonPath('scopes', [Scopes::READ]);
+
+    expect(McpToken::query()->sole()->scopes)->toBe([Scopes::READ]);
+});
+
 test('an MCP key that runs commands needs a fresh two-factor code, like the console', function () {
     $workspace = Workspace::factory()->create();
     $owner = $workspace->owner;

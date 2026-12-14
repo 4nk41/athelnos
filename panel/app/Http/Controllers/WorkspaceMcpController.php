@@ -100,6 +100,9 @@ class WorkspaceMcpController extends Controller
         if ($user->mcp_terms_accepted_at === null) {
             return response()->json(['message' => 'Accept the MCP terms first: it’s experimental and can change real machines.'], 422);
         }
+        if ($data['access'] !== 'read' && ! $workspace->allows($user, WorkspacePermission::ManageMachines)) {
+            return response()->json(['errors' => ['access' => ['Your role can only make read-only keys.']]], 422);
+        }
         if ($data['access'] === 'commands' && ! $user->hasEnabledTwoFactorAuthentication()) {
             return response()->json(['errors' => ['access' => ['Running commands needs two-factor authentication on your account.']]], 422);
         }

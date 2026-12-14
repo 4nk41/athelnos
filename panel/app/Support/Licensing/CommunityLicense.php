@@ -4,7 +4,6 @@ namespace App\Support\Licensing;
 
 use App\Models\User;
 use App\Models\Workspace;
-use App\Support\Admin\Impersonation;
 use App\Support\Edition;
 use App\Support\Extensions\Extensions;
 use App\Support\Extensions\SettingsItem;
@@ -24,8 +23,7 @@ final class CommunityLicense
             component: 'workspace/settings/License',
             keywords: 'athelnos license key seats machines install uuid expiry',
             visible: fn (Workspace $workspace, ?User $user) => self::shown()
-                && Edition::installAdmin($user, $workspace)
-                && ! Impersonation::active(request()),
+                && Edition::installAdmin($user, $workspace),
         ));
     }
 

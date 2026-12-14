@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\Admin\Impersonation;
 use App\Support\Extensions\Extensions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,8 @@ final class Edition
     {
         return self::selfHosted() && $user !== null
             && $workspace->owner_id === $user->id && $user->can('manageSettings', $workspace)
-            && ($user->is_admin || $user->id === User::query()->min('id'));
+            && ($user->is_admin || $user->id === User::query()->min('id'))
+            && (! app()->bound('request') || ! Impersonation::active(request()));
     }
 
     public static function withoutBilling(): bool

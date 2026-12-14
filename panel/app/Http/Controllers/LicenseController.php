@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Activity;
 use App\Models\Workspace;
-use App\Support\Admin\Impersonation;
 use App\Support\Audit\AuditContext;
 use App\Support\Audit\Audited;
 use App\Support\Edition;
@@ -128,10 +127,6 @@ class LicenseController extends Controller
 
     private function authorizeInstallAdmin(Request $request, Workspace $workspace): void
     {
-        abort_unless(
-            Edition::installAdmin($request->user(), $workspace)
-            && ! Impersonation::active($request),
-            404,
-        );
+        abort_unless(Edition::installAdmin($request->user(), $workspace), 404);
     }
 }
