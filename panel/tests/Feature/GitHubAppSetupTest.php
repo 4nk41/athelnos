@@ -209,6 +209,20 @@ test('GitHub’s manifest code is turned into the app’s settings when the stat
     expect(DB::table('activities')->where('action', 'github.app_set_up')->where('workspace_id', $workspace->id)->exists())->toBeTrue();
 });
 
+test('array query values on the manifest callback redirect cleanly and save nothing', function () {
+    selfHostedForGitHub();
+    $workspace = Workspace::factory()->create();
+    $state = Crypt::encryptString((string) json_encode(['workspace' => $workspace->id, 'user' => $workspace->owner_id, 'at' => now()->getTimestamp()]));
+    $created = 'https://'.config('app.domain').'/github/app/created';
+
+    $this->actingAs($workspace->owner)->get('/github/app/created?'.http_build_query(['state' => ['x']]))
+        ->assertRedirect(route('workspaces.index'));
+    $this->actingAs($workspace->owner)->withSession(['github_app_manifest_state' => $state])
+        ->get($created.'?'.http_build_query(['state' => $state, 'code' => ['abc']]))
+        ->assertRedirect($workspace->url().'/settings/github/app');
+    expect(GitHubAppSetting::query()->count())->toBe(0);
+});
+
 test('GITHUB_APP_* in .env wins, and the page won’t change it', function () {
     selfHostedForGitHub();
     $workspace = Workspace::factory()->create();

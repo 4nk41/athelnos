@@ -78,6 +78,7 @@ class PublicStatusController extends Controller
             ?? WorkspaceStatusPage::query()->where('slug', $slug)->with('workspace')->first();
         abort_if($page === null || ! $page->live() || ! $page->public, 404);
         self::abortUnlessServedHere($request, $page);
+        abort_unless(extension_loaded('gd'), 404);
 
         $report = self::report($page, $request);
         $address = preg_replace('#^https?://#', '', self::link($page));

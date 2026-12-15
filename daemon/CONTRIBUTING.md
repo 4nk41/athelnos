@@ -5,7 +5,7 @@ The AthelnOS daemon is the per-server agent for the private, self-hosted AthelnO
 ## Before you write code
 
 - **Small fixes** (typos, docs, an obvious bug with a clear fix, a new fixture for a parser): just open a pull request.
-- **Anything bigger**: open an issue in [this repository](https://github.com/4nk41/athelnos-daemon) first and wait for a maintainer to agree on the approach.
+- **Anything bigger**: open an issue in [this repository](https://github.com/4nk41/athelnos) first and wait for a maintainer to agree on the approach.
 - **Always an issue first** for anything that changes what the daemon is allowed to do: a new or wider capability in `crates/daemon-capability`, new paths it can touch, new network destinations, new commands it runs, or changes to self-update, enrolment, certificates or the protocol.
 - **Security problems**: never in public. Report them privately to the maintainers.
 

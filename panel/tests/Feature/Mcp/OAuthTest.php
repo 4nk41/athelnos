@@ -106,6 +106,69 @@ test('registration only takes safe redirect URIs', function () {
         ->assertJsonPath('client_name', 'Cursor');
 });
 
+test('array values in OAuth requests get OAuth errors, not server errors', function () {
+    $workspace = Workspace::factory()->create();
+    $owner = $workspace->owner;
+    [$verifier, $challenge] = pkce();
+    $client = oauthClient();
+
+    $this->postJson('/oauth/register', ['redirect_uris' => [['https://a.example/cb']]])
+        ->assertStatus(400)->assertJsonPath('error', 'invalid_redirect_uri');
+    $this->postJson('/oauth/register', ['redirect_uris' => ['https://a.example/cb'], 'grant_types' => [['authorization_code']]])
+        ->assertStatus(400)->assertJsonPath('error', 'invalid_client_metadata');
+    $this->postJson('/oauth/register', ['redirect_uris' => ['https://a.example/cb'], 'response_types' => [['code']]])
+        ->assertStatus(400)->assertJsonPath('error', 'invalid_client_metadata');
+    $this->postJson('/oauth/register', ['redirect_uris' => ['https://a.example/cb'], 'client_name' => ['x']])
+        ->assertStatus(400)->assertJsonPath('error', 'invalid_client_metadata');
+    $this->postJson('/oauth/register', ['redirect_uris' => ['https://a.example/cb'], 'client_uri' => ['x']])
+        ->assertStatus(400)->assertJsonPath('error', 'invalid_client_metadata');
+
+    $this->postJson('/oauth/token', ['grant_type' => 'authorization_code', 'client_id' => ['x']])
+        ->assertStatus(401)->assertJsonPath('error', 'invalid_client');
+    $this->postJson('/oauth/token', ['grant_type' => 'refresh_token', 'client_id' => ['x']])
+        ->assertStatus(401)->assertJsonPath('error', 'invalid_client');
+    $this->postJson('/oauth/token', ['grant_type' => 'authorization_code', 'client_id' => $client->client_id, 'code_verifier' => ['x']])
+        ->assertStatus(400)->assertJsonPath('error', 'invalid_request');
+    $this->postJson('/oauth/token', ['grant_type' => 'authorization_code', 'client_id' => $client->client_id, 'code_verifier' => $verifier, 'code' => ['x']])
+        ->assertStatus(400)->assertJsonPath('error', 'invalid_grant');
+
+    $code = approve($owner, authorizeRequest($owner, $client, $challenge, ['resource' => OAuth::resource($workspace)]));
+    $this->postJson('/oauth/token', ['grant_type' => 'authorization_code', 'code' => $code, 'client_id' => $client->client_id, 'code_verifier' => $verifier, 'redirect_uri' => ['x']])
+        ->assertStatus(400)->assertJsonPath('error', 'invalid_grant');
+
+    $code = approve($owner, authorizeRequest($owner, $client, $challenge, ['resource' => OAuth::resource($workspace)]));
+    $this->postJson('/oauth/token', ['grant_type' => 'authorization_code', 'code' => $code, 'client_id' => $client->client_id, 'code_verifier' => $verifier, 'redirect_uri' => $client->redirect_uris[0], 'resource' => ['x']])
+        ->assertStatus(400)->assertJsonPath('error', 'invalid_grant');
+
+    $code = approve($owner, authorizeRequest($owner, $client, $challenge, ['resource' => OAuth::resource($workspace)]));
+    $tokens = $this->postJson('/oauth/token', ['grant_type' => 'authorization_code', 'code' => $code, 'client_id' => $client->client_id, 'code_verifier' => $verifier, 'redirect_uri' => $client->redirect_uris[0]])->assertOk()->json();
+
+    $this->postJson('/oauth/token', ['grant_type' => 'refresh_token', 'client_id' => $client->client_id, 'refresh_token' => ['x']])
+        ->assertStatus(400)->assertJsonPath('error', 'invalid_grant');
+    $this->postJson('/oauth/token', ['grant_type' => 'refresh_token', 'client_id' => $client->client_id, 'refresh_token' => $tokens['refresh_token'], 'scope' => ['workspace:read']])
+        ->assertStatus(400)->assertJsonPath('error', 'invalid_request');
+    $this->postJson('/oauth/token', ['grant_type' => 'refresh_token', 'client_id' => $client->client_id, 'refresh_token' => $tokens['refresh_token']])->assertOk();
+
+    $this->postJson('/oauth/revoke', ['token' => ['x'], 'client_id' => ['y']])->assertOk();
+    $this->postJson('/oauth/revoke', ['token' => $tokens['refresh_token'], 'client_id' => $client->client_id])->assertOk();
+});
+
+test('array values on the authorize page show a problem or the read fallback, not a server error', function () {
+    $workspace = Workspace::factory()->create();
+    $owner = $workspace->owner;
+    $client = oauthClient(['https://a.example/cb']);
+    [, $challenge] = pkce();
+
+    $this->actingAs($owner)->get('/oauth/authorize?'.http_build_query(['client_id' => ['x']]))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page->has('problem'));
+    $this->actingAs($owner)->get('/oauth/authorize?'.http_build_query([
+        'client_id' => $client->client_id, 'redirect_uri' => $client->redirect_uris[0],
+        'response_type' => 'code', 'code_challenge' => ['x'], 'code_challenge_method' => 'S256', 'state' => 's',
+    ]))->assertOk()->assertInertia(fn (Assert $page) => $page->has('problem'));
+
+    authorizeRequest($owner, $client, $challenge, ['resource' => OAuth::resource($workspace), 'scope' => ['workspace:write']]);
+});
+
 test('the whole flow: consent, code with PKCE, MCP access, refresh rotation, revoke', function () {
     $workspace = Workspace::factory()->create(['name' => 'Acme']);
     $user = $workspace->owner;
@@ -186,6 +249,24 @@ test('the person chooses: read only by default without changes ticked, and no co
     $nonce = authorizeRequest($workspace->owner, $client, $challenge);
     $this->actingAs($workspace->owner)->post('/oauth/authorize', ['request' => $nonce, 'decision' => 'approve', 'workspace' => $workspace->id, 'write' => true, 'commands' => true])
         ->assertSessionHasErrors('commands');
+});
+
+test('a viewer can only approve read-only workspace scopes', function () {
+    $workspace = Workspace::factory()->create();
+    $viewer = User::factory()->create();
+    $workspace->members()->attach($viewer, ['role' => WorkspaceRole::Viewer->value]);
+    $client = oauthClient();
+    [, $challenge] = pkce();
+
+    $nonce = authorizeRequest($viewer, $client, $challenge, ['resource' => OAuth::resource($workspace)]);
+    $this->actingAs($viewer)->post('/oauth/authorize', ['request' => $nonce, 'decision' => 'approve', 'workspace' => $workspace->id, 'write' => true])
+        ->assertSessionHasErrors('write');
+    expect(McpOAuthCode::query()->count())->toBe(0);
+
+    $nonce = authorizeRequest($viewer, $client, $challenge, ['resource' => OAuth::resource($workspace)]);
+    approve($viewer, $nonce, ['workspace' => $workspace->id, 'write' => false]);
+
+    expect(McpOAuthCode::query()->sole()->scopes)->toBe([Scopes::READ]);
 });
 
 test('deny goes back with access_denied; bad clients and redirects never redirect', function () {

@@ -10,12 +10,9 @@ pub fn run(paths: Paths, to: Option<String>, check_only: bool) -> anyhow::Result
     let policy = Policy::from(&config.updates);
     let rt = runtime()?;
 
-    let url = format!(
-        "https://{}/api/daemon/releases/latest?channel={}&arch={}",
-        config.panel.host,
-        config.updates.channel,
-        std::env::consts::ARCH
-    );
+    let url = config
+        .panel
+        .release_feed_url(&config.updates.channel, std::env::consts::ARCH);
     let client = Client::new(
         daemon_identity::panel_trust(&paths)?,
         format!("athelnosd/{current} (update-check)"),

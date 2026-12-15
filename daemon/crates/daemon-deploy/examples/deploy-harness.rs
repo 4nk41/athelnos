@@ -159,6 +159,8 @@ fn log(path: &PathBuf, line: &str) {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // e2e fixtures are local git repositories; never set by the daemon.
+    std::env::set_var(daemon_deploy::git::ALLOW_LOCAL_REPOS_ENV, "1");
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) != Some("serve") {
         eprintln!("usage: deploy-harness serve --socket PATH");

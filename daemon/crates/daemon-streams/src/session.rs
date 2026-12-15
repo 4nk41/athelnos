@@ -11,6 +11,9 @@ use uuid::Uuid;
 use crate::pty::{self, Pty, PtyError, Size};
 use crate::{decode, frame};
 
+/// The most terminals one daemon keeps open at once.
+pub const MAX_SESSIONS: usize = 8;
+
 pub struct TerminalSession {
     pub id: Uuid,
     pub user: String,
@@ -79,6 +82,14 @@ impl Sessions {
         actor: &str,
         out: mpsc::Sender<StreamFrame>,
     ) -> Result<Arc<TerminalSession>, PtyError> {
+        let mut open = self.open.lock().unwrap_or_else(|p| p.into_inner());
+        if open.contains_key(&id) {
+            return Err(PtyError::DuplicateSession);
+        }
+        if open.len() >= MAX_SESSIONS {
+            return Err(PtyError::TooManySessions);
+        }
+
         let pty = Arc::new(pty::spawn(user, Size { rows: 24, cols: 80 })?);
         let (input_tx, mut input_rx) = mpsc::channel::<Vec<u8>>(64);
         let (resize_tx, mut resize_rx) = mpsc::channel::<Size>(8);
@@ -97,15 +108,17 @@ impl Sessions {
             close: close_tx,
             pty: Arc::clone(&pty),
         });
-        self.open
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .insert(id, Arc::clone(&session));
+        let master = match pty.async_master() {
+            Ok(master) => master,
+            Err(e) => {
+                pty.terminate();
+                return Err(PtyError::Os(e.to_string()));
+            }
+        };
+        open.insert(id, Arc::clone(&session));
+        drop(open);
         info!(session = %id, user, actor, "terminal opened");
 
-        let master = pty
-            .async_master()
-            .map_err(|e| PtyError::Os(e.to_string()))?;
         let idle = self.idle_timeout;
 
         tokio::spawn(async move {
@@ -199,6 +212,32 @@ mod tests {
         assert_eq!(sessions.count(), 0);
         assert!(sessions.get(Uuid::new_v4()).is_none());
         assert!(sessions.take(Uuid::new_v4()).is_none());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn duplicate_sessions_and_the_session_cap_are_refused() {
+        let sessions = Sessions::new(Duration::from_secs(60), false);
+        let (tx, _rx) = mpsc::channel(64);
+        let first = Uuid::new_v4();
+
+        sessions.open(first, "root", "test", tx.clone()).unwrap();
+        assert!(matches!(
+            sessions.open(first, "root", "test", tx.clone()),
+            Err(PtyError::DuplicateSession)
+        ));
+        assert_eq!(sessions.count(), 1);
+
+        for _ in 1..MAX_SESSIONS {
+            sessions
+                .open(Uuid::new_v4(), "root", "test", tx.clone())
+                .unwrap();
+        }
+        assert_eq!(sessions.count(), MAX_SESSIONS);
+        assert!(matches!(
+            sessions.open(Uuid::new_v4(), "root", "test", tx),
+            Err(PtyError::TooManySessions)
+        ));
     }
 
     #[cfg(not(target_os = "linux"))]

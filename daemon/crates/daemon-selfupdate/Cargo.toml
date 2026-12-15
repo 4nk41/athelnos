@@ -8,6 +8,7 @@ description = "Signed, policy-gated self-update with automatic rollback: the way
 [dependencies]
 daemon-core.workspace = true
 daemon-http.workspace = true
+url.workspace = true
 thiserror.workspace = true
 serde.workspace = true
 serde_json.workspace = true

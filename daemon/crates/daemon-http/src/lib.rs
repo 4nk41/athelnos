@@ -15,20 +15,23 @@ use url::Url;
 pub enum HttpError {
     #[error("{0} is not a valid https URL")]
     Url(String),
-    #[error("could not resolve {host}: {source} (check DNS on this machine)")]
+    #[error("could not resolve {host} (check DNS on this machine)")]
     Dns {
         host: String,
+        #[source]
         source: std::io::Error,
     },
-    #[error("could not reach {host} on port {port}: {source} (check outbound firewall rules)")]
+    #[error("could not reach {host} on port {port} (check outbound firewall rules)")]
     Connect {
         host: String,
         port: u16,
+        #[source]
         source: std::io::Error,
     },
-    #[error("TLS handshake with {host} failed: {source}")]
+    #[error("TLS handshake with {host} failed")]
     Tls {
         host: String,
+        #[source]
         source: std::io::Error,
     },
     #[error("timed out talking to {0}")]
@@ -37,7 +40,7 @@ pub enum HttpError {
     Malformed(String),
     #[error("response from {host} exceeded {limit} bytes")]
     TooLarge { host: String, limit: usize },
-    #[error("io: {0}")]
+    #[error(transparent)]
     Io(#[from] std::io::Error),
 }
 

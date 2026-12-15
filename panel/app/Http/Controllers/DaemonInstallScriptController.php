@@ -29,6 +29,6 @@ class DaemonInstallScriptController extends Controller
 
     private static function safe(mixed $url): string
     {
-        return is_string($url) && preg_match('#^https?://[A-Za-z0-9.\-:\[\]/_~%]+$#', $url) === 1 ? rtrim($url, '/') : '';
+        return is_string($url) && preg_match('#^https://[A-Za-z0-9.\-:\[\]/_~%]+$#', $url) === 1 ? rtrim($url, '/') : '';
     }
 }

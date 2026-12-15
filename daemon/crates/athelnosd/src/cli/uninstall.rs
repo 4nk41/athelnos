@@ -1,6 +1,6 @@
 use daemon_audit::{Actor, AuditLog, Entry, Outcome};
 use daemon_core::Paths;
-use daemon_uninstall::{plan, remove_artifact, remove_own, Manifest, Report};
+use daemon_uninstall::{plan, remove_artifact, remove_own, Artifact, Manifest, Report};
 
 use super::require_root;
 
@@ -43,7 +43,9 @@ pub fn disconnect(paths: Paths, yes: bool) -> anyhow::Result<()> {
         });
     }
 
-    run_tool("systemctl", &["disable", "--now", super::enrol::UNIT_NAME]);
+    if !paths.is_rooted() {
+        run_tool("systemctl", &["disable", "--now", super::enrol::UNIT_NAME]);
+    }
 
     for file in [
         paths.private_key(),
@@ -99,9 +101,14 @@ pub fn run(paths: Paths, yes: bool, plan_only: bool) -> anyhow::Result<()> {
         failed: Vec::new(),
     };
 
-    run_tool("systemctl", &["disable", "--now", super::enrol::UNIT_NAME]);
+    if !paths.is_rooted() {
+        run_tool("systemctl", &["disable", "--now", super::enrol::UNIT_NAME]);
+    }
 
     for artifact in &manifest.created {
+        if paths.is_rooted() && matches!(artifact, Artifact::SystemdUnit { .. }) {
+            continue;
+        }
         match remove_artifact(artifact, &run_tool) {
             Ok(label) => report.removed.push(label),
             Err(label) => report.failed.push(label),
@@ -116,7 +123,9 @@ pub fn run(paths: Paths, yes: bool, plan_only: bool) -> anyhow::Result<()> {
                 .push(format!("systemd unit {}", unit.display())),
             Err(e) => report.failed.push(format!("{}: {e}", unit.display())),
         }
-        run_tool("systemctl", &["daemon-reload"]);
+        if !paths.is_rooted() {
+            run_tool("systemctl", &["daemon-reload"]);
+        }
     }
 
     for result in remove_own(&paths) {

@@ -1,7 +1,7 @@
 # Installed by `athelnosd enrol`; kept here for reference and packaging.
 [Unit]
 Description=AthelnOS daemon
-Documentation=https://github.com/4nk41/athelnos-daemon
+Documentation=https://github.com/4nk41/athelnos
 After=network-online.target
 Wants=network-online.target
 

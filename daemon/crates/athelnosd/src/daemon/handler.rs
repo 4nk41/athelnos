@@ -525,7 +525,7 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
                 .await
                 .map_err(|e| Failure::new("repair", e.to_string()));
             if let Ok(repaired) = &result {
-                let short = &repaired.new_id[..repaired.new_id.len().min(12)];
+                let short = daemon_core::short(&repaired.new_id, 12);
                 let _ = Registry::new(&app.state).rekey(
                     &managed.key,
                     &format!("docker:{short}"),
@@ -549,7 +549,7 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
                 Some("restart: unless-stopped"),
             );
             let repaired = result?;
-            let short = &repaired.new_id[..repaired.new_id.len().min(12)];
+            let short = daemon_core::short(&repaired.new_id, 12);
             Ok(json!({
                 "service": format!("docker:{short}"),
                 "previous": managed.key,
@@ -875,7 +875,7 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
                 result
                     .as_ref()
                     .ok()
-                    .map(|r| format!("commit {}", &r.commit[..7.min(r.commit.len())]))
+                    .map(|r| format!("commit {}", daemon_core::short(&r.commit, 7)))
                     .as_deref(),
             );
             Ok(serde_json::to_value(result?).unwrap_or(Value::Null))
@@ -1038,7 +1038,7 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
                 result
                     .as_ref()
                     .ok()
-                    .map(|r| format!("commit {}", &r.commit[..7.min(r.commit.len())]))
+                    .map(|r| format!("commit {}", daemon_core::short(&r.commit, 7)))
                     .as_deref(),
             );
             let result = result?;
@@ -1160,7 +1160,7 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
                 result
                     .as_ref()
                     .ok()
-                    .map(|r| format!("commit {}", &r.commit[..7.min(r.commit.len())]))
+                    .map(|r| format!("commit {}", daemon_core::short(&r.commit, 7)))
                     .as_deref(),
             );
             Ok(serde_json::to_value(result?).unwrap_or(Value::Null))
@@ -1449,8 +1449,8 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
                 .map_err(|e| Failure::new("recreate", e.to_string()));
             grant.finish(&result.as_ref().map(|_| ()), Some(&pulled.reference));
             let updated = result?;
-            let short = &updated.new_id[..updated.new_id.len().min(12)];
-            let old_short = &updated.old_id[..updated.old_id.len().min(12)];
+            let short = daemon_core::short(&updated.new_id, 12);
+            let old_short = daemon_core::short(&updated.old_id, 12);
             if Registry::new(&app.state)
                 .rekey(
                     &format!("docker:{old_short}"),
@@ -1492,7 +1492,12 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
 
         Job::Snapshots { service } => {
             let managed = managed(&app, &service).await?;
-            Ok(json!({"snapshots": app.snapshotter.list(&managed.name)}))
+            let grant = authorize(Operation::Data(DataOp::Snapshots {
+                service: managed.name.clone(),
+            }))?;
+            let snapshots = app.snapshotter.list(&managed.name);
+            grant.finish::<String>(&Ok(()), Some(&format!("{} snapshots", snapshots.len())));
+            Ok(json!({"snapshots": snapshots}))
         }
 
         Job::Backup { service, reason } => {
@@ -1907,12 +1912,20 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
                 )
             })?;
             let fix = daemon_deploy::timing::plan_fix(found, &places)?;
+            let op = if apply {
+                DeployOp::WriteProxyConfig {
+                    service: format!("traffic-timing:{site}"),
+                }
+            } else {
+                DeployOp::PreviewTraffic {
+                    service: format!("traffic-timing:{site}"),
+                }
+            };
+            let grant = authorize(Operation::Deploy(op))?;
             if !apply {
+                grant.finish::<String>(&Ok(()), Some("preview only"));
                 return Ok(fix.describe(false));
             }
-            let grant = authorize(Operation::Deploy(DeployOp::WriteProxyConfig {
-                service: format!("traffic-timing:{site}"),
-            }))?;
             let mut cancel = ctx.cancel.clone();
             let result =
                 daemon_deploy::timing::apply_fix(&fix, &places, &mut cancel, &ctx.progress).await;
@@ -1942,12 +1955,20 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
                     daemon_deploy::logging::plan_remove(found, &places)?
                 }
             };
+            let op = if apply {
+                DeployOp::WriteProxyConfig {
+                    service: format!("traffic-logging:{site}"),
+                }
+            } else {
+                DeployOp::PreviewTraffic {
+                    service: format!("traffic-logging:{site}"),
+                }
+            };
+            let grant = authorize(Operation::Deploy(op))?;
             if !apply {
+                grant.finish::<String>(&Ok(()), Some("preview only"));
                 return Ok(fix.describe(false));
             }
-            let grant = authorize(Operation::Deploy(DeployOp::WriteProxyConfig {
-                service: format!("traffic-logging:{site}"),
-            }))?;
             let mut cancel = ctx.cancel.clone();
             let result =
                 daemon_deploy::timing::apply_fix(&fix, &places, &mut cancel, &ctx.progress).await;
@@ -1987,17 +2008,17 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
         }
 
         Job::Adopt { service, dry_run } => {
-            if dry_run {
-                return Ok(serde_json::to_value(
-                    app.importer
-                        .preview(&service)
-                        .map_err(|e| Failure::new("adopt", e.to_string()))?,
-                )
-                .unwrap_or(Value::Null));
-            }
             let grant = authorize(Operation::Service(ServiceOp::Adopt {
                 service: service.clone(),
             }))?;
+            if dry_run {
+                let result = app
+                    .importer
+                    .preview(&service)
+                    .map_err(|e| Failure::new("adopt", e.to_string()));
+                grant.finish(&result.as_ref().map(|_| ()), Some("preview only"));
+                return Ok(serde_json::to_value(result?).unwrap_or(Value::Null));
+            }
             let result = app
                 .importer
                 .adopt(&service, daemon_state::State::now())
@@ -2065,8 +2086,13 @@ async fn handle(app: Arc<App>, ctx: JobContext) -> Result<Value, Failure> {
                 }),
             };
             let grant = authorize(op)?;
-            let result = LogTail::start(session, &parsed, 200, app.stream_sender())
-                .map_err(|e| Failure::new("logs", e.to_string()));
+            let result = {
+                let files = app.files.read().unwrap_or_else(|p| p.into_inner());
+                checked_log_source(&files, &parsed).and_then(|source| {
+                    LogTail::start(session, &source, 200, app.stream_sender())
+                        .map_err(|e| Failure::new("logs", e.to_string()))
+                })
+            };
             grant.finish(
                 &result.as_ref().map(|_| ()),
                 Some(&format!("session {session}")),
@@ -2100,6 +2126,56 @@ fn timing_places(app: &App, proxy: &daemon_deploy::proxy::Proxy) -> daemon_deplo
 /// The most log files that can be set by hand.
 const MAX_MANUAL: usize = 20;
 
+/// A file log source has to resolve inside the permitted roots and stay a
+/// readable log, even when the named path is a symlink.
+fn checked_log_source(files: &daemon_files::Files, parsed: &Source) -> Result<Source, Failure> {
+    let Source::File(path) = parsed else {
+        return Ok(parsed.clone());
+    };
+    let requested = Path::new(path);
+    let real = files
+        .resolve(requested)
+        .map_err(|e| Failure::new("logs", e.to_string()))?;
+    if !std::fs::metadata(&real).is_ok_and(|m| m.is_file()) {
+        return Err(Failure::new(
+            "logs",
+            format!("{} is not a regular file", requested.display()),
+        ));
+    }
+    if daemon_capability::policy::is_forbidden_read(&real) {
+        return Err(Failure::new(
+            "logs",
+            format!("{} is never readable by AthelnOS", requested.display()),
+        ));
+    }
+    Ok(Source::File(real.to_string_lossy().into_owned()))
+}
+
+fn manual_log_path(input: &str) -> Result<PathBuf, Failure> {
+    let requested = PathBuf::from(input.trim());
+    let refuse = |message: String| Failure::new("traffic", message);
+    if !requested.is_absolute() {
+        return Err(refuse(format!(
+            "{} isn't a log file AthelnOS can read",
+            requested.display()
+        )));
+    }
+    let real = std::fs::canonicalize(&requested).map_err(|_| {
+        refuse(format!("there's no file at {}", requested.display()))
+            .with_next_step("Check the path, and that the app has written to it at least once.")
+    })?;
+    if !std::fs::metadata(&real).is_ok_and(|m| m.is_file())
+        || !daemon_capability::roots::mountable_root(&real)
+        || daemon_capability::policy::is_forbidden_read(&real)
+    {
+        return Err(refuse(format!(
+            "{} isn't a log file AthelnOS can read",
+            requested.display()
+        )));
+    }
+    Ok(real)
+}
+
 /// Adds or removes a log file set by hand. Only ever read, like the web
 /// servers' own logs.
 fn set_manual(
@@ -2116,20 +2192,7 @@ fn set_manual(
             if name.is_empty() || name.len() > 60 {
                 return Err(refuse("give the log a name of up to 60 characters".into()));
             }
-            let path = PathBuf::from(path.unwrap_or_default().trim());
-            let forbidden = ["/proc", "/sys", "/dev", "/run/secrets"];
-            if !path.is_absolute() || forbidden.iter().any(|f| path.starts_with(f)) {
-                return Err(refuse(format!(
-                    "{} isn't a log file AthelnOS can read",
-                    path.display()
-                )));
-            }
-            if !std::fs::metadata(&path).is_ok_and(|m| m.is_file()) {
-                return Err(refuse(format!("there's no file at {}", path.display()))
-                    .with_next_step(
-                        "Check the path, and that the app has written to it at least once.",
-                    ));
-            }
+            let path = manual_log_path(path.unwrap_or_default())?;
             let key = daemon_deploy::existing::manual_key(name);
             list.retain(|m| m.key != key);
             if list.len() >= MAX_MANUAL {
@@ -2162,7 +2225,7 @@ fn set_manual(
 
 #[cfg(test)]
 mod secret_tests {
-    use super::deploy_secrets;
+    use super::*;
 
     #[test]
     fn deploy_secrets_cover_registry_passwords_and_the_repo_token() {
@@ -2415,5 +2478,67 @@ mod secret_tests {
         for value in ["production", "npm_abc", "22"] {
             assert!(all.iter().any(|s| s == value), "{value}");
         }
+    }
+
+    #[test]
+    fn file_logs_stay_inside_roots_and_skip_forbidden_files() {
+        use std::os::unix::fs::symlink;
+
+        let dir = tempfile::tempdir().unwrap();
+        let base = std::fs::canonicalize(dir.path()).unwrap();
+        let root = base.join("app");
+        let outside = base.join("outside");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(root.join("access.log"), "ok\n").unwrap();
+        std::fs::write(outside.join("secret.log"), "secret\n").unwrap();
+        std::fs::write(root.join("shadow.log"), "secret\n").unwrap();
+        symlink(outside.join("secret.log"), root.join("escape.log")).unwrap();
+        let files =
+            daemon_files::Files::new(daemon_capability::roots::PermittedRoots::new(
+                [root.clone()],
+            ));
+        let source = |path: PathBuf| Source::File(path.display().to_string());
+
+        let good = checked_log_source(&files, &source(root.join("access.log"))).unwrap();
+        assert_eq!(good, source(root.join("access.log")));
+        assert!(checked_log_source(&files, &source(root.join("escape.log"))).is_err());
+        assert!(checked_log_source(&files, &source(root.join("shadow.log"))).is_err());
+        assert!(checked_log_source(&files, &source(root.join("missing.log"))).is_err());
+        assert!(checked_log_source(&files, &source(root.clone())).is_err());
+    }
+
+    #[test]
+    fn manual_log_files_are_canonical_regular_and_not_sensitive() {
+        use std::os::unix::fs::symlink;
+
+        let dir = tempfile::tempdir().unwrap();
+        let base = std::fs::canonicalize(dir.path()).unwrap();
+        let log = base.join("access.log");
+        std::fs::write(&log, "ok\n").unwrap();
+        assert_eq!(manual_log_path(log.to_str().unwrap()).unwrap(), log);
+        assert!(manual_log_path("logs/access.log").is_err());
+        assert!(manual_log_path(base.to_str().unwrap()).is_err());
+
+        let key = base.join("server.key");
+        std::fs::write(&key, "secret\n").unwrap();
+        assert!(manual_log_path(key.to_str().unwrap()).is_err());
+        symlink(&key, base.join("link.log")).unwrap();
+        assert!(manual_log_path(base.join("link.log").to_str().unwrap()).is_err());
+        symlink(&log, base.join("alias.log")).unwrap();
+        assert_eq!(
+            manual_log_path(base.join("alias.log").to_str().unwrap()).unwrap(),
+            log
+        );
+        if Path::new("/etc/passwd").is_file() {
+            symlink("/etc/passwd", base.join("etc.log")).unwrap();
+            assert!(manual_log_path(base.join("etc.log").to_str().unwrap()).is_err());
+        }
+        assert!(daemon_capability::roots::mountable_root(Path::new(
+            "/var/log/nginx/access.log"
+        )));
+        assert!(!daemon_capability::policy::is_forbidden_read(Path::new(
+            "/var/log/nginx/access.log"
+        )));
     }
 }

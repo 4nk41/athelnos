@@ -438,6 +438,12 @@ test('the monitors page points to the fleet status page', function () {
             ->where('statusPage.url', rtrim((string) config('app.url'), '/').'/status/acme'));
 });
 
+test('the panel declares GD as an install requirement for status images', function () {
+    $composer = json_decode((string) file_get_contents(base_path('composer.json')), true, 512, JSON_THROW_ON_ERROR);
+
+    expect($composer['require']['ext-gd'] ?? null)->toBe('*');
+});
+
 test('a public page has a link preview with a picture of its status; a private one has none', function () {
     [$workspace, $machine] = statusMachine();
     $this->actingAs($workspace->owner)->put(statusSettings($workspace, $machine).'/status-page', statusPayload());

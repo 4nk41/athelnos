@@ -297,7 +297,7 @@ pub async fn clone(
     };
 
     // AthelnOS made it, so it can be started, stopped and removed like one.
-    let key = format!("docker:{}", &id[..id.len().min(12)]);
+    let key = format!("docker:{}", daemon_core::short(&id, 12));
     let _ = Registry::new(&app.state).upsert(ManagedService {
         key: key.clone(),
         name: name.clone(),

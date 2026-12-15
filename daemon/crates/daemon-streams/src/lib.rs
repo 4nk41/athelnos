@@ -3,7 +3,7 @@ pub mod pty;
 pub mod session;
 
 pub use logs::LogTail;
-pub use session::{Sessions, TerminalSession};
+pub use session::{Sessions, TerminalSession, MAX_SESSIONS};
 
 use daemon_protocol::{StreamFrame, StreamKind};
 use uuid::Uuid;

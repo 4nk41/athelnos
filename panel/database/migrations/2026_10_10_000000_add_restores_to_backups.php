@@ -32,6 +32,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('backups', function (Blueprint $table) {
+            $table->dropIndex(['restore_job_id']);
             $table->dropColumn(['snapshot', 'restore_job_id', 'restore_state', 'restore_error', 'restored_at']);
         });
     }

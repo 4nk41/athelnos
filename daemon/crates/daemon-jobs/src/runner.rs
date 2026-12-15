@@ -1,11 +1,13 @@
 use std::collections::HashMap;
 use std::future::Future;
+use std::panic::AssertUnwindSafe;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use daemon_protocol::{Command, Job, JobState, JobUpdate, PanelMode};
 use daemon_state::{JobStatus, State};
+use futures_util::FutureExt;
 use tokio::sync::{mpsc, watch};
 use tracing::{info, warn};
 use uuid::Uuid;
@@ -189,18 +191,29 @@ impl Runner {
         info!(job = %id, kind, "job started");
 
         tokio::spawn(async move {
-            let mut task = handler.handle(ctx);
+            let mut task =
+                Box::pin(AssertUnwindSafe(async move { handler.handle(ctx).await }).catch_unwind());
             let completed = tokio::select! {
                 result = &mut task => Some(result),
                 _ = tokio::time::sleep(timeout) => None,
             };
 
             let (status, result, error) = match completed {
-                Some(Ok(value)) => (JobState::Succeeded, Some(value), None),
-                Some(Err(failure)) if failure.phase == "cancelled" => {
+                Some(Ok(Ok(value))) => (JobState::Succeeded, Some(value), None),
+                Some(Ok(Err(failure))) if failure.phase == "cancelled" => {
                     (JobState::Cancelled, None, Some(failure))
                 }
-                Some(Err(failure)) => (JobState::Failed, None, Some(failure)),
+                Some(Ok(Err(failure))) => (JobState::Failed, None, Some(failure)),
+                Some(Err(_)) => (
+                    JobState::Failed,
+                    None,
+                    Some(
+                        Failure::new("panic", "the job handler panicked")
+                            .with_next_step(
+                                "Report this as a daemon bug; the job was stopped and recorded as failed.",
+                            ),
+                    ),
+                ),
                 None => {
                     // The deadline passed. Ask the handler to stop and give
                     // it a bounded window to kill its helper processes and
@@ -671,6 +684,38 @@ mod tests {
         let replay = rx.recv().await.unwrap();
         assert_eq!(replay.state, JobState::Succeeded);
         assert_eq!(replay.result, Some(serde_json::json!({"done": true})));
+    }
+
+    #[tokio::test]
+    async fn a_panicking_handler_becomes_a_closed_failed_job() {
+        struct PanicHandler;
+
+        impl Handler for PanicHandler {
+            fn handle(&self, _ctx: JobContext) -> HandlerFuture {
+                Box::pin(async {
+                    panic!("handler exploded");
+                })
+            }
+        }
+
+        let state = Arc::new(State::in_memory().unwrap());
+        let (tx, mut rx) = mpsc::channel(64);
+        let runner = Runner::new(
+            Arc::clone(&state),
+            Arc::new(PanicHandler),
+            tx,
+            Duration::from_secs(5),
+        );
+        let id = Uuid::new_v4();
+
+        runner.submit(id, command(Job::Discover)).await;
+        let updates = collect_until_terminal(&mut rx).await;
+        let last = updates.last().unwrap();
+
+        assert_eq!(last.state, JobState::Failed);
+        assert_eq!(last.error.as_ref().unwrap().phase, "panic");
+        assert_eq!(state.job(id).unwrap().unwrap().status, JobStatus::Failed);
+        assert_eq!(runner.running_count(), 0);
     }
 
     #[tokio::test]

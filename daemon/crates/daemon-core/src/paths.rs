@@ -7,6 +7,8 @@ pub struct Paths {
     pub state_dir: PathBuf,
     pub log_dir: PathBuf,
     pub run_dir: PathBuf,
+    /// The sandbox root when `--root` selected one; `None` on a host.
+    pub root: Option<PathBuf>,
 }
 
 impl Default for Paths {
@@ -17,6 +19,7 @@ impl Default for Paths {
             state_dir: PathBuf::from("/var/lib/athelnos"),
             log_dir: PathBuf::from("/var/log/athelnos"),
             run_dir: PathBuf::from("/run/athelnos"),
+            root: None,
         }
     }
 }
@@ -32,7 +35,16 @@ impl Paths {
             state_dir: rebase(&defaults.state_dir),
             log_dir: rebase(&defaults.log_dir),
             run_dir: rebase(&defaults.run_dir),
+            root: Some(root.to_path_buf()),
         }
+    }
+
+    pub fn root(&self) -> Option<&Path> {
+        self.root.as_deref()
+    }
+
+    pub fn is_rooted(&self) -> bool {
+        self.root.is_some()
     }
 
     pub fn config_file(&self) -> PathBuf {
@@ -95,7 +107,10 @@ impl Paths {
     }
 
     pub fn systemd_unit(&self) -> PathBuf {
-        PathBuf::from("/etc/systemd/system/athelnosd.service")
+        match &self.root {
+            Some(root) => root.join("etc/systemd/system/athelnosd.service"),
+            None => PathBuf::from("/etc/systemd/system/athelnosd.service"),
+        }
     }
 
     pub fn owned_directories(&self) -> Vec<(PathBuf, u32)> {
@@ -134,6 +149,17 @@ mod tests {
             paths.binary,
             PathBuf::from("/tmp/sandbox/usr/local/bin/athelnosd")
         );
+        assert_eq!(
+            paths.systemd_unit(),
+            PathBuf::from("/tmp/sandbox/etc/systemd/system/athelnosd.service")
+        );
+        assert!(paths.is_rooted());
+        assert_eq!(paths.root(), Some(Path::new("/tmp/sandbox")));
+        assert_eq!(
+            Paths::default().systemd_unit(),
+            PathBuf::from("/etc/systemd/system/athelnosd.service")
+        );
+        assert!(!Paths::default().is_rooted());
     }
 
     #[test]

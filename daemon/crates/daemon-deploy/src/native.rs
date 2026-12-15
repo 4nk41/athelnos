@@ -123,7 +123,15 @@ pub async fn release(
     user: &AppUser,
     reload: Reloader<'_>,
 ) -> Result<ReleaseResult, Failure> {
-    release_with(&ctx.progress, ctx.cancel.clone(), spec, user, reload).await
+    release_with(
+        &ctx.progress,
+        ctx.cancel.clone(),
+        spec,
+        user,
+        reload,
+        git::local_repos_allowed(),
+    )
+    .await
 }
 
 async fn release_with(
@@ -132,11 +140,12 @@ async fn release_with(
     spec: &ReleaseSpec,
     user: &AppUser,
     reload: Reloader<'_>,
+    allow_local: bool,
 ) -> Result<ReleaseResult, Failure> {
     let path = PathBuf::from(&spec.path);
 
     progress.phase("prepare", Some(5)).await;
-    validate(spec, &path)?;
+    validate(spec, &path, allow_local)?;
     let _running = Running::claim(&path).ok_or_else(|| {
         Failure::new(
             "prepare",
@@ -247,7 +256,7 @@ async fn release_with(
     }
 }
 
-fn validate(spec: &ReleaseSpec, path: &Path) -> Result<(), Failure> {
+fn validate(spec: &ReleaseSpec, path: &Path, allow_local: bool) -> Result<(), Failure> {
     if !git::valid_commit(&spec.commit) {
         return Err(Failure::new(
             "prepare",
@@ -257,7 +266,7 @@ fn validate(spec: &ReleaseSpec, path: &Path) -> Result<(), Failure> {
             ),
         ));
     }
-    if !git::valid_repo(&spec.repo) {
+    if !git::valid_repo_with(&spec.repo, allow_local) {
         return Err(Failure::new(
             "prepare",
             format!(
@@ -517,7 +526,7 @@ fn settle(outcome: ChildOutcome, phase: &str, what: &str) -> Result<Vec<String>,
 }
 
 pub(crate) fn short(commit: &str) -> &str {
-    &commit[..7.min(commit.len())]
+    daemon_core::short(commit, 7)
 }
 
 #[cfg(test)]
@@ -636,6 +645,7 @@ mod tests {
             &spec(&app, &upstream, &two, &built),
             &user,
             &reload,
+            true,
         )
         .await
         .unwrap();
@@ -658,6 +668,7 @@ mod tests {
             &spec(&app, &upstream, &three, &failing),
             &user,
             &reload,
+            true,
         )
         .await
         .unwrap_err();
@@ -684,6 +695,7 @@ mod tests {
             &spec(&app, &upstream, &three, &built),
             &user,
             &reload,
+            true,
         )
         .await
         .unwrap_err();
@@ -695,7 +707,7 @@ mod tests {
 
         let mut discard = spec(&app, &upstream, &three, &built);
         discard.discard_changes = true;
-        release_with(&progress, cancel, &discard, &user, &reload)
+        release_with(&progress, cancel, &discard, &user, &reload, true)
             .await
             .unwrap();
         assert_eq!(

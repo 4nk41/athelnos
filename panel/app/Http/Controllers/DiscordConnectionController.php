@@ -71,7 +71,8 @@ class DiscordConnectionController extends Controller
             return redirect()->away($back);
         };
 
-        $code = (string) $request->query('code');
+        $code = $request->query('code');
+        $code = is_string($code) ? $code : '';
         if ($request->query('error') !== null || $code === '') {
             return $fail(__('Discord didn’t add the bot, so nothing changed.'));
         }
@@ -179,9 +180,9 @@ class DiscordConnectionController extends Controller
 
     private function workspaceFromState(Request $request): ?Workspace
     {
-        $given = (string) $request->query('state');
-        $kept = (string) $request->session()->pull('discord_connect_state');
-        if ($given === '' || ! hash_equals($kept, $given)) {
+        $given = $request->query('state');
+        $kept = $request->session()->pull('discord_connect_state');
+        if (! is_string($given) || ! is_string($kept) || $given === '' || ! hash_equals($kept, $given)) {
             return null;
         }
         try {

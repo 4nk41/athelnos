@@ -20,19 +20,24 @@ class OAuthRegistrationController extends Controller
             return $this->fail('invalid_redirect_uri', 'Send redirect_uris: one to ten URLs.');
         }
         foreach ($uris as $uri) {
-            if (! OAuth::redirectAllowed($uri)) {
+            if (! is_string($uri) || ! OAuth::redirectAllowed($uri)) {
                 return $this->fail('invalid_redirect_uri', 'Redirect URIs must be HTTPS, HTTP to localhost, or an app’s own scheme, without a fragment.');
             }
         }
         $grants = $data['grant_types'] ?? ['authorization_code', 'refresh_token'];
-        if (! is_array($grants) || array_diff($grants, ['authorization_code', 'refresh_token']) !== []) {
+        if (! is_array($grants) || array_filter($grants, fn ($grant) => ! is_string($grant) || ! in_array($grant, ['authorization_code', 'refresh_token'], true)) !== []) {
             return $this->fail('invalid_client_metadata', 'Only authorization_code and refresh_token grants are supported.');
         }
         $responses = $data['response_types'] ?? ['code'];
-        if (! is_array($responses) || array_diff($responses, ['code']) !== []) {
+        if (! is_array($responses) || array_filter($responses, fn ($response) => $response !== 'code') !== []) {
             return $this->fail('invalid_client_metadata', 'Only the code response type is supported.');
         }
 
+        foreach (['client_name', 'client_uri', 'software_id'] as $field) {
+            if (($data[$field] ?? null) !== null && ! is_string($data[$field])) {
+                return $this->fail('invalid_client_metadata', "Send {$field} as text.");
+            }
+        }
         $name = trim(preg_replace('/[\p{Cc}\p{Cf}]+/u', '', (string) ($data['client_name'] ?? '')) ?? '');
         $clientUri = is_string($data['client_uri'] ?? null) && str_starts_with($data['client_uri'], 'https://') ? Str::limit($data['client_uri'], 290, '') : null;
 

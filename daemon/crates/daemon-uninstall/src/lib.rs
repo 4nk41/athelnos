@@ -270,6 +270,25 @@ mod tests {
     }
 
     #[test]
+    fn a_rooted_plan_uses_the_sandbox_unit_path() {
+        let manifest = Manifest {
+            created: vec![Artifact::SystemdUnit {
+                name: "athelnosd.service".into(),
+            }],
+        };
+        let rooted = Paths::under(Path::new("/tmp/sandbox"));
+        let report = plan(&rooted, &manifest, &[]);
+
+        assert!(report
+            .removed
+            .contains(&"systemd unit /tmp/sandbox/etc/systemd/system/athelnosd.service".into()));
+        assert!(report
+            .removed
+            .iter()
+            .all(|r| !r.starts_with("systemd unit /etc/systemd/system/")));
+    }
+
+    #[test]
     fn removes_only_the_line_it_added() {
         let dir = tempfile::tempdir().unwrap();
         let caddyfile = dir.path().join("Caddyfile");

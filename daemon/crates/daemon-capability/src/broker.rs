@@ -3,7 +3,7 @@ use std::sync::{Arc, RwLock};
 use daemon_audit::{Actor, AuditLog, Entry, Outcome};
 use thiserror::Error;
 
-use crate::ops::{MachineOp, Operation, ServiceOp};
+use crate::ops::{DataOp, MachineOp, Operation, ServiceOp};
 use crate::policy::{self, Check, Created, Refusal};
 use crate::roots::PermittedRoots;
 
@@ -220,7 +220,8 @@ impl Broker {
                     _ => false,
                 },
                 Check::ManagedUser => match op {
-                    Operation::Machine(MachineOp::ManageSshKeys { user }) => {
+                    Operation::Machine(MachineOp::ManageSshKeys { user })
+                    | Operation::Data(DataOp::OpenTerminal { user }) => {
                         !policy::manages_user(user, &state.created.users)
                     }
                     _ => false,
@@ -249,7 +250,7 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
-    use crate::ops::DataOp;
+    use crate::ops::{DataOp, DeployOp};
 
     fn broker(dir: &std::path::Path) -> Broker {
         let audit = Arc::new(AuditLog::open(&dir.join("actions.log")).unwrap());
@@ -648,5 +649,62 @@ mod tests {
                 .reason,
             Refusal::UnmanagedUser
         );
+    }
+
+    #[test]
+    fn terminals_need_confirmation_and_a_managed_user() {
+        let dir = tempfile::tempdir().unwrap();
+        let broker = broker(dir.path());
+        broker.record_created_user("athelnos".into());
+        let open = |user: &str| Operation::Data(DataOp::OpenTerminal { user: user.into() });
+
+        assert_eq!(
+            broker
+                .authorize(request(open("athelnos"), false))
+                .unwrap_err()
+                .reason,
+            Refusal::NeedsConfirmation
+        );
+        assert_eq!(
+            broker
+                .authorize(request(open("root"), true))
+                .unwrap_err()
+                .reason,
+            Refusal::UnmanagedUser
+        );
+        assert!(broker.authorize(request(open("athelnos"), true)).is_ok());
+    }
+
+    #[test]
+    fn read_only_previews_and_snapshot_listing_are_audited_to_completion() {
+        let dir = tempfile::tempdir().unwrap();
+        let broker = broker(dir.path());
+        broker.set_read_only(true);
+
+        let grant = broker
+            .authorize(request(
+                Operation::Data(DataOp::Snapshots {
+                    service: "athelnos-app".into(),
+                }),
+                false,
+            ))
+            .unwrap();
+        grant.finish::<String>(&Ok(()), Some("0 snapshots"));
+        let preview = broker
+            .authorize(request(
+                Operation::Deploy(DeployOp::PreviewTraffic {
+                    service: "traffic-timing:shop.test".into(),
+                }),
+                false,
+            ))
+            .unwrap();
+        preview.finish::<String>(&Ok(()), Some("preview only"));
+
+        let lines = log_lines(dir.path());
+        assert_eq!(lines.len(), 4);
+        assert!(lines[0].contains("backup.list") && lines[0].contains("started"));
+        assert!(lines[1].contains("backup.list") && lines[1].contains("ok"));
+        assert!(lines[2].contains("deploy.preview") && lines[2].contains("started"));
+        assert!(lines[3].contains("deploy.preview") && lines[3].contains("ok"));
     }
 }

@@ -26,8 +26,8 @@ class OAuthTokenController extends Controller
     // RFC 7009: always 200, so it can't reveal which tokens exist.
     public function revoke(Request $request): JsonResponse
     {
-        $secret = (string) $request->input('token', '');
-        $client = McpOAuthClient::query()->where('client_id', (string) $request->input('client_id', ''))->first();
+        $secret = $this->text($request, 'token');
+        $client = McpOAuthClient::query()->where('client_id', $this->text($request, 'client_id'))->first();
         if ($secret !== '' && $client !== null) {
             $hash = McpToken::hash($secret);
             McpToken::query()->active()
@@ -49,11 +49,11 @@ class OAuthTokenController extends Controller
 
     private function exchange(Request $request): JsonResponse
     {
-        $client = McpOAuthClient::query()->where('client_id', (string) $request->input('client_id'))->first();
+        $client = McpOAuthClient::query()->where('client_id', $this->text($request, 'client_id'))->first();
         if ($client === null) {
             return $this->fail('invalid_client', 'Unknown client_id.', 401);
         }
-        $verifier = (string) $request->input('code_verifier', '');
+        $verifier = $this->text($request, 'code_verifier');
         if (preg_match('/^[A-Za-z0-9\-._~]{43,128}$/', $verifier) !== 1) {
             return $this->fail('invalid_request', 'Send the PKCE code_verifier.');
         }
@@ -62,7 +62,7 @@ class OAuthTokenController extends Controller
         $refresh = McpToken::secret('refresh');
         $token = DB::transaction(function () use ($request, $client, $verifier, $access, $refresh): ?McpToken {
             $code = McpOAuthCode::query()->lockForUpdate()
-                ->where('code_hash', hash('sha256', (string) $request->input('code', '')))
+                ->where('code_hash', hash('sha256', $this->text($request, 'code')))
                 ->first();
             if ($code === null || $code->mcp_oauth_client_id !== $client->id || ! hash_equals($code->code_challenge, self::challenge($verifier))) {
                 return null;
@@ -76,8 +76,8 @@ class OAuthTokenController extends Controller
             }
 
             $valid = $code->expires_at->isFuture()
-                && hash_equals($code->redirect_uri, (string) $request->input('redirect_uri', $code->redirect_uri_sent ? '' : $code->redirect_uri))
-                && (! $request->filled('resource') || rtrim((string) $request->input('resource'), '/') === rtrim($code->resource, '/'));
+                && hash_equals($code->redirect_uri, $this->text($request, 'redirect_uri', $code->redirect_uri_sent ? '' : $code->redirect_uri))
+                && (! $request->filled('resource') || rtrim($this->text($request, 'resource'), '/') === rtrim($code->resource, '/'));
             if (! $valid) {
                 return null;
             }
@@ -115,16 +115,20 @@ class OAuthTokenController extends Controller
 
     private function refresh(Request $request): JsonResponse
     {
-        $client = McpOAuthClient::query()->where('client_id', (string) $request->input('client_id'))->first();
+        $client = McpOAuthClient::query()->where('client_id', $this->text($request, 'client_id'))->first();
         if ($client === null) {
             return $this->fail('invalid_client', 'Unknown client_id.', 401);
+        }
+        $scope = $request->input('scope');
+        if ($scope !== null && ! is_string($scope)) {
+            return $this->fail('invalid_request', 'Send scope as a space-separated list.');
         }
 
         $access = McpToken::secret('access');
         $refresh = McpToken::secret('refresh');
-        $token = DB::transaction(function () use ($request, $client, $access, $refresh) {
+        $token = DB::transaction(function () use ($request, $client, $scope, $access, $refresh) {
             $token = McpToken::query()->active()->lockForUpdate()
-                ->where('refresh_hash', McpToken::hash((string) $request->input('refresh_token', '')))
+                ->where('refresh_hash', McpToken::hash($this->text($request, 'refresh_token')))
                 ->where('mcp_oauth_client_id', $client->id)
                 ->first();
             if ($token === null || $token->refresh_expires_at === null || $token->refresh_expires_at->isPast()) {
@@ -138,7 +142,7 @@ class OAuthTokenController extends Controller
             if ($token->workspace_id !== null && $token->workspace->signInRefusal($token->user) !== null) {
                 return null;
             }
-            $asked = self::scopes($token->audience, (string) $request->input('scope'));
+            $asked = self::scopes($token->audience, is_string($scope) ? $scope : '');
             if ($asked === null) {
                 return null;
             }
@@ -179,6 +183,13 @@ class OAuthTokenController extends Controller
     private static function scopes(?string $audience, string|array|null $scopes): ?array
     {
         return app(Extensions::class)->oauthAudience($audience ?? McpToken::WORKSPACE)?->normalise($scopes);
+    }
+
+    private function text(Request $request, string $key, string $default = ''): string
+    {
+        $value = $request->input($key, $default);
+
+        return is_string($value) ? $value : '';
     }
 
     public static function challenge(string $verifier): string

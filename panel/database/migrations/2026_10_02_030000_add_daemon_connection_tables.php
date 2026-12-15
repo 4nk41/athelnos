@@ -34,6 +34,8 @@ return new class extends Migration
     {
         Schema::dropIfExists('daemon_enrolments');
         Schema::table('machines', function (Blueprint $table) {
+            $table->dropUnique(['uid']);
+            $table->dropUnique(['certificate_serial']);
             $table->dropColumn(['uid', 'certificate_serial', 'daemon_version', 'last_seen_at', 'disconnected_at', 'facts', 'inventory', 'inventory_scanned_at']);
         });
     }

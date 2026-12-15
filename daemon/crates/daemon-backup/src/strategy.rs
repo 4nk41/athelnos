@@ -166,15 +166,16 @@ fn database_image(image: &str) -> Option<DatabaseImage> {
     }
 }
 
-/// A container's mounts worth backing up: host paths, without sockets or
-/// the system's own directories.
+/// A container's mounts worth backing up: host paths, without sockets,
+/// system locations or the daemon's own secrets.
 pub fn backup_paths<'a>(mounts: impl Iterator<Item = &'a str>) -> Vec<PathBuf> {
     let mut paths: Vec<PathBuf> = mounts
         .map(str::trim)
-        .filter(|p| p.starts_with('/'))
-        .filter(|p| !p.ends_with(".sock"))
-        .filter(|p| !["/", "/proc", "/sys", "/dev", "/run", "/var/run", "/etc"].contains(p))
+        .filter(|p| p.starts_with('/') && !p.ends_with(".sock"))
         .map(PathBuf::from)
+        .map(|p| daemon_capability::roots::normalize(&p))
+        .filter(|p| daemon_capability::roots::mountable_root(p))
+        .filter(|p| !daemon_capability::policy::is_forbidden_read(p))
         .collect();
     paths.sort();
     paths.dedup();
@@ -241,6 +242,24 @@ mod tests {
             None
         );
         assert_eq!(Strategy::method_for(&container, &[], None), None);
+        assert_eq!(
+            backup_paths(
+                [
+                    "/srv/app",
+                    "/var/lib/athelnos/volumes/8f2c/data",
+                    "/etc/shadow",
+                    "/root/.ssh",
+                    "/var/lib/athelnos/keys",
+                    "/proc/self",
+                    "/srv/../etc/nginx",
+                ]
+                .into_iter()
+            ),
+            vec![
+                PathBuf::from("/srv/app"),
+                PathBuf::from("/var/lib/athelnos/volumes/8f2c/data")
+            ]
+        );
         assert_eq!(
             Strategy::method_for(&container, &["/v"], Some("postgres:16-alpine")),
             Some("pg_dumpall")

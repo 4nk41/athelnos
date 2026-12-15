@@ -107,7 +107,7 @@ async fn docker_samples(
 
             service_sample(ServiceUsage {
                 ts: now,
-                key: format!("docker:{}", &row.id[..row.id.len().min(12)]),
+                key: format!("docker:{}", daemon_core::short(&row.id, 12)),
                 cpu_percent,
                 mem_used,
                 mem_limit,

@@ -356,6 +356,15 @@ test('disconnecting PagerDuty resolves the alerts AthelnOS left open', function 
     expect($pagerduty->open)->toBe([])->and(Integration::query()->count())->toBe(0);
 });
 
+test('an array team query on Linear options is a validation error', function () {
+    FakeLinear::install();
+    $workspace = Workspace::factory()->create();
+    $integration = irAccount($workspace, 'linear');
+
+    $this->actingAs($workspace->owner)->getJson($workspace->url("/integrations/{$integration->id}/options?team[]=x"))
+        ->assertUnprocessable()->assertJsonValidationErrors('team');
+});
+
 test('Linear connects with a personal API key it checks with Linear', function () {
     $linear = FakeLinear::install();
     $workspace = Workspace::factory()->create();

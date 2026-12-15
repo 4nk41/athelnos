@@ -10,11 +10,61 @@ use super::{require_root, runtime};
 pub const UNIT_NAME: &str = "athelnosd.service";
 
 pub fn unit_file(binary: &Path) -> String {
+    unit_file_for_root(binary, None)
+}
+
+pub fn unit_file_for_root(binary: &Path, root: Option<&Path>) -> String {
+    let docs = if daemon_core::links::DOCS_URL.is_empty() {
+        daemon_core::links::REPOSITORY_URL
+    } else {
+        daemon_core::links::DOCS_URL
+    };
+    let invoke = match root {
+        Some(root) => format!("{} --root {} run", binary.display(), root.display()),
+        None => format!("{} run", binary.display()),
+    };
     format!(
-        "[Unit]\nDescription=AthelnOS daemon\nDocumentation={}\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=simple\nExecStart={} run\nRestart=always\nRestartSec=5\nTimeoutStopSec=90\nKillMode=mixed\nLimitNOFILE=65536\nEnvironment=ATHELNOS_LOG=info\n\n[Install]\nWantedBy=multi-user.target\n",
-        daemon_core::links::DOCS_URL,
-        binary.display()
+        "[Unit]\nDescription=AthelnOS daemon\nDocumentation={}\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=simple\nExecStart={}\nRestart=always\nRestartSec=5\nTimeoutStopSec=90\nKillMode=mixed\nLimitNOFILE=65536\nEnvironment=ATHELNOS_LOG=info\n\n[Install]\nWantedBy=multi-user.target\n",
+        docs,
+        invoke
     )
+}
+
+fn validate_args(panel: &str, token: &str) -> anyhow::Result<()> {
+    let parsed = url::Url::parse(panel)
+        .map_err(|_| anyhow::anyhow!("--panel must be a valid https:// URL (got {panel})"))?;
+    if parsed.scheme() != "https" || parsed.host_str().is_none() {
+        anyhow::bail!("--panel must be an https:// URL (got {panel})");
+    }
+    if token.trim().is_empty() {
+        anyhow::bail!("--token must not be empty; copy the full install command from the panel");
+    }
+    Ok(())
+}
+
+fn ensure_binary(paths: &Paths, source: &Path) -> anyhow::Result<()> {
+    if paths.binary.is_file() {
+        return Ok(());
+    }
+    if paths.binary.exists() {
+        anyhow::bail!("{} exists but is not a file", paths.binary.display());
+    }
+    if let Some(parent) = paths.binary.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| {
+            anyhow::anyhow!(
+                "could not create the binary directory {}: {e}",
+                parent.display()
+            )
+        })?;
+    }
+    std::fs::copy(source, &paths.binary).map_err(|e| {
+        anyhow::anyhow!(
+            "could not install the daemon binary at {}: {e}",
+            paths.binary.display()
+        )
+    })?;
+    set_mode(&paths.binary, 0o755);
+    Ok(())
 }
 
 pub fn run(
@@ -24,6 +74,7 @@ pub fn run(
     panel_ca: Option<&Path>,
     dry_run: bool,
 ) -> anyhow::Result<()> {
+    validate_args(panel, token)?;
     require_root("enrolment")?;
 
     // Read first, so a wrong file stops here with nothing changed.
@@ -144,8 +195,22 @@ pub fn run(
     config.save(&paths.config_file())?;
     println!("  enrolled as machine {}", answer.machine_id);
 
+    if paths.is_rooted() {
+        let source = std::env::current_exe().map_err(|e| {
+            anyhow::anyhow!("could not find the running athelnosd binary to install: {e}")
+        })?;
+        ensure_binary(&paths, &source)?;
+    }
     let unit_path = paths.systemd_unit();
-    std::fs::write(&unit_path, unit_file(&paths.binary))?;
+    if let Some(parent) = unit_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let unit_contents = if paths.is_rooted() {
+        unit_file_for_root(&paths.binary, paths.root())
+    } else {
+        unit_file(&paths.binary)
+    };
+    std::fs::write(&unit_path, unit_contents)?;
     Manifest::record(
         &paths.manifest_file(),
         Artifact::SystemdUnit {
@@ -153,9 +218,16 @@ pub fn run(
         },
     )?;
 
-    run_quiet("systemctl", &["daemon-reload"])?;
-    run_quiet("systemctl", &["enable", "--now", UNIT_NAME])?;
-    println!("  {UNIT_NAME} enabled and started");
+    if paths.is_rooted() {
+        println!(
+            "  {UNIT_NAME} written to {} (not started under --root)",
+            unit_path.display()
+        );
+    } else {
+        run_quiet("systemctl", &["daemon-reload"])?;
+        run_quiet("systemctl", &["enable", "--now", UNIT_NAME])?;
+        println!("  {UNIT_NAME} enabled and started");
+    }
 
     println!();
     println!("Done. The machine will show as connected in the panel within a few seconds,");
@@ -203,4 +275,71 @@ fn free_bytes(dir: &Path) -> Option<u64> {
 
     (unsafe { libc::statvfs(c_path.as_ptr(), &mut stat) } == 0)
         .then(|| stat.f_bavail as u64 * stat.f_frsize as u64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rooted_unit_rebases_its_path_and_passes_the_root() {
+        let paths = Paths::under(Path::new("/tmp/sandbox"));
+        let unit = unit_file_for_root(&paths.binary, paths.root());
+
+        assert!(
+            unit.contains("ExecStart=/tmp/sandbox/usr/local/bin/athelnosd --root /tmp/sandbox run")
+        );
+        if daemon_core::links::DOCS_URL.is_empty() {
+            assert!(unit.contains("Documentation=https://github.com/4nk41/athelnos\n"));
+        }
+        assert_eq!(
+            paths.systemd_unit(),
+            Path::new("/tmp/sandbox/etc/systemd/system/athelnosd.service")
+        );
+        assert!(!unit_file(&paths.binary).contains("--root"));
+    }
+
+    #[test]
+    fn bad_panel_urls_and_empty_tokens_are_refused_before_any_state() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = Paths::under(dir.path());
+
+        for (panel, token) in [
+            ("http://panel.example", "token"),
+            ("not a url", "token"),
+            ("https://", "token"),
+            ("https://panel.example", "  "),
+        ] {
+            assert!(validate_args(panel, token).is_err(), "{panel:?} {token:?}");
+            assert!(run(paths.clone(), token, panel, None, false).is_err());
+            assert!(!paths.config_dir.exists());
+            assert!(!paths.state_dir.exists());
+        }
+        assert!(validate_args("https://panel.example:8443", "token").is_ok());
+    }
+
+    #[test]
+    fn a_rooted_enrol_installs_the_binary_at_the_rebased_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = Paths::under(dir.path());
+        let source = dir.path().join("source-athelnosd");
+        std::fs::write(&source, b"fake daemon").unwrap();
+
+        ensure_binary(&paths, &source).unwrap();
+
+        assert_eq!(std::fs::read(&paths.binary).unwrap(), b"fake daemon");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                std::fs::metadata(&paths.binary)
+                    .unwrap()
+                    .permissions()
+                    .mode()
+                    & 0o777,
+                0o755
+            );
+        }
+        ensure_binary(&paths, &source).unwrap();
+    }
 }

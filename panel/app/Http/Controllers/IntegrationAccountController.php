@@ -245,12 +245,17 @@ class IntegrationAccountController extends Controller
     {
         abort_unless($integration->workspace_id === $workspace->id, 404);
         Gate::authorize($integration->provider()->ability(), $workspace);
+        $data = $request->validate([
+            'choices' => ['nullable', 'array'],
+            'choices.*' => ['string'],
+            'confirm' => ['nullable', 'string'],
+        ]);
         $provider = $integration->provider();
         $chosen = array_values(array_intersect(
             array_column($provider->disconnectChoices($integration), 'key'),
-            array_map('strval', (array) $request->input('choices', [])),
+            array_values($data['choices'] ?? []),
         ));
-        if (($this->dependents($integration) !== [] || $chosen !== []) && $request->string('confirm')->trim()->toString() !== $integration->label) {
+        if (($this->dependents($integration) !== [] || $chosen !== []) && trim((string) ($data['confirm'] ?? '')) !== $integration->label) {
             throw ValidationException::withMessages(['confirm' => __('Type :name to disconnect it.', ['name' => $integration->label])]);
         }
 

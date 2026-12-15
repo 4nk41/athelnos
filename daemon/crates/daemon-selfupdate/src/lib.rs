@@ -17,9 +17,9 @@ pub enum UpdateError {
     ChecksumMismatch,
     #[error("the release signature did not verify; the binary was not installed")]
     BadSignature,
-    #[error("{0}")]
+    #[error(transparent)]
     Network(#[from] daemon_http::HttpError),
-    #[error("{0}")]
+    #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error("{0}")]
     Refused(String),

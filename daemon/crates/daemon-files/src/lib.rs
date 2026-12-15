@@ -274,7 +274,7 @@ impl Files {
             let mut file = dir.create_new(&temp, 0o600).map_err(io)?;
             file.write_all(content).map_err(io)?;
             file.sync_all().map_err(io)?;
-            let mode = mode.or(existing.map(|s| s.permissions())).unwrap_or(0o644);
+            let mode = mode.or(existing.map(|s| s.permissions())).unwrap_or(0o644) & 0o777;
             file.set_permissions(fs::Permissions::from_mode(mode))
                 .map_err(io)?;
             if let Some(stat) = existing {
@@ -357,7 +357,7 @@ impl Files {
     pub fn chmod(&self, path: &Path, mode: u32) -> Result<()> {
         let real = self.resolve(path)?;
         let (dir, name) = self.parent_of(path, &real)?;
-        dir.chmod(&name, mode & 0o7777)
+        dir.chmod(&name, mode & 0o777)
             .map_err(|source| FileError::Io { path: real, source })
     }
 
@@ -515,6 +515,25 @@ mod tests {
             .write(&root.join("fresh.txt"), b"x", Some(0o600))
             .unwrap()
             .is_none());
+    }
+
+    #[test]
+    fn writes_and_chmods_drop_special_permission_bits() {
+        let (_dir, files, root) = sandbox();
+        let path = root.join("script");
+        fs::write(&path, b"old").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o4755)).unwrap();
+
+        files.write(&path, b"new", None).unwrap();
+        assert_eq!(mode_of(&path), 0o755);
+        files.chmod(&path, 0o6755).unwrap();
+        assert_eq!(mode_of(&path), 0o755);
+
+        let fresh = root.join("fresh");
+        files.write(&fresh, b"x", Some(0o2755)).unwrap();
+        assert_eq!(mode_of(&fresh), 0o755);
+        files.chmod(&fresh, 0o4777).unwrap();
+        assert_eq!(mode_of(&fresh), 0o777);
     }
 
     #[test]

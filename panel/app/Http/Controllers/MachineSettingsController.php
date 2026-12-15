@@ -390,7 +390,7 @@ class MachineSettingsController extends Controller
                 'available' => $release?->version,
                 'notesUrl' => $release?->notes_url,
                 'compareUrl' => $release !== null && preg_match('/^v?\d+\.\d+\.\d+/', (string) $machine->daemon_version) === 1
-                    ? 'https://github.com/4nk41/athelnos-daemon/compare/v'.ltrim((string) $machine->daemon_version, 'v').'...'.$release->version
+                    ? 'https://github.com/4nk41/athelnos/compare/v'.ltrim((string) $machine->daemon_version, 'v').'...'.$release->version
                     : null,
                 'pinned' => $policy->updates === 'pinned' ? $policy->pinned_version : null,
                 'online' => $machine->isOnline(),

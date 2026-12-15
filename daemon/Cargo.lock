@@ -224,6 +224,7 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "url",
  "uuid",
 ]
 
@@ -477,6 +478,7 @@ dependencies = [
 name = "daemon-backup"
 version = "0.1.0"
 dependencies = [
+ "daemon-capability",
  "daemon-core",
  "daemon-files",
  "daemon-http",
@@ -656,6 +658,7 @@ dependencies = [
  "daemon-core",
  "daemon-protocol",
  "daemon-state",
+ "futures-util",
  "serde",
  "serde_json",
  "tempfile",
@@ -715,6 +718,7 @@ dependencies = [
  "time",
  "tokio",
  "tracing",
+ "url",
 ]
 
 [[package]]

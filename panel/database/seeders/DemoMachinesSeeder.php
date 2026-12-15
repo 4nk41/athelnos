@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Enums\BillingInterval;
 use App\Enums\MachineEnvironment;
 use App\Enums\Plan;
+use App\Models\Machine;
 use App\Models\Workspace;
 use Illuminate\Database\Seeder;
 
@@ -17,18 +18,20 @@ class DemoMachinesSeeder extends Seeder
                 $workspace->choosePlan(Plan::Business, $workspace->billing_interval ?? BillingInterval::Monthly);
             }
 
-            foreach ($this->machines() as [$name, $ip, $environment, $provider, $services, $memory, $cpu, $backupMinutesAgo]) {
-                $workspace->machines()->create([
-                    'name' => $name,
-                    'ip_address' => $ip,
-                    'environment' => $environment,
-                    'provider' => $provider,
-                    'services_count' => $services,
-                    'memory_used_mb' => $memory,
-                    'cpu_percent' => $cpu,
-                    'last_backup_at' => now()->subMinutes($backupMinutesAgo),
-                ]);
-            }
+            Machine::withoutEvents(function () use ($workspace) {
+                foreach ($this->machines() as [$name, $ip, $environment, $provider, $services, $memory, $cpu, $backupMinutesAgo]) {
+                    $workspace->machines()->create([
+                        'name' => $name,
+                        'ip_address' => $ip,
+                        'environment' => $environment,
+                        'provider' => $provider,
+                        'services_count' => $services,
+                        'memory_used_mb' => $memory,
+                        'cpu_percent' => $cpu,
+                        'last_backup_at' => now()->subMinutes($backupMinutesAgo),
+                    ]);
+                }
+            });
         });
     }
 

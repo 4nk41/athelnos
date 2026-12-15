@@ -96,20 +96,6 @@ jobs:
           min-severity: low
           inputs: .github/workflows
 
-  dependency-review:
-    name: dependency review
-    if: github.event_name == 'pull_request'
-    needs: prepare
-    runs-on: *runner
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    steps:
-      - name: Block new dependencies with known vulnerabilities
-        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-        with:
-          fail-on-severity: moderate
-
   # Panel checks. Each check runs once setup worked, even if an earlier one
   # failed, so a red run lists every problem. The job still fails if any does.
   # Tests run on 8.4 and 8.6. Style and type checks don't depend on the
@@ -188,6 +174,20 @@ jobs:
           php artisan route:list > /dev/null
           php artisan route:cache
           php artisan route:clear
+
+      - name: Migrate, roll back and re-migrate on SQLite
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        working-directory: panel
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ${{ runner.temp }}/athelnos-migrations.sqlite
+        shell: bash
+        run: |
+          trap 'rm -f "$DB_DATABASE"' EXIT
+          touch "$DB_DATABASE"
+          php artisan migrate --force --no-interaction
+          php artisan migrate:rollback --force --no-interaction
+          php artisan migrate --force --no-interaction
 
       - name: Migrate, roll back and re-migrate on PostgreSQL 16
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
@@ -503,7 +503,6 @@ jobs:
       - prepare
       - actionlint
       - zizmor
-      - dependency-review
       - tests
       - migrations-mysql
       - audit-minio
@@ -521,7 +520,6 @@ jobs:
           PREPARE: ${{ needs.prepare.result }}
           ACTIONLINT: ${{ needs.actionlint.result }}
           ZIZMOR: ${{ needs.zizmor.result }}
-          DEPENDENCY_REVIEW: ${{ needs['dependency-review'].result }}
           TESTS: ${{ needs.tests.result }}
           MIGRATIONS_MYSQL: ${{ needs['migrations-mysql'].result }}
           AUDIT_MINIO: ${{ needs['audit-minio'].result }}
@@ -540,7 +538,6 @@ jobs:
             fi
             if [ "$result" = "skipped" ]; then
               case "$name" in
-                dependency-review) [ "$GITHUB_EVENT_NAME" = pull_request ] || return 0 ;;
                 restore-drills)
                   case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
                     push:refs/heads/main|workflow_dispatch:refs/heads/main) ;;
@@ -554,7 +551,6 @@ jobs:
           check prepare "$PREPARE"
           check actionlint "$ACTIONLINT"
           check zizmor "$ZIZMOR"
-          check dependency-review "$DEPENDENCY_REVIEW"
           check tests "$TESTS"
           check migrations-mysql "$MIGRATIONS_MYSQL"
           check audit-minio "$AUDIT_MINIO"

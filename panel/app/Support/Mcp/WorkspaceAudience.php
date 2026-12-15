@@ -70,7 +70,8 @@ final class WorkspaceAudience extends OAuthAudience
             return OAuthPage::problem($refusals->first().' Sign out, sign in that way, then connect again.');
         }
 
-        $requested = Scopes::normalise((string) $request->query('scope', implode(' ', Scopes::ALL)));
+        $scope = $request->query('scope');
+        $requested = Scopes::normalise(is_string($scope) ? $scope : implode(' ', Scopes::ALL));
 
         return new OAuthConsent(
             pending: [
@@ -115,6 +116,9 @@ final class WorkspaceAudience extends OAuthAudience
 
         $scopes = [Scopes::READ];
         if (($choices['write'] ?? false) && in_array(Scopes::WRITE, $pending['scopes'], true)) {
+            if (! $workspace->allows($user, WorkspacePermission::ManageMachines)) {
+                return back()->withErrors(['write' => 'Your role can only approve read-only access.']);
+            }
             $scopes[] = Scopes::WRITE;
             if (($choices['commands'] ?? false) && in_array(Scopes::COMMANDS, $pending['scopes'], true)) {
                 if (! $user->hasEnabledTwoFactorAuthentication()) {

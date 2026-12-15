@@ -122,7 +122,8 @@ class GitHubAppSetupController extends Controller
 
     public function created(Request $request): RedirectResponse
     {
-        $state = (string) $request->query('state');
+        $state = $request->query('state');
+        $state = is_string($state) ? $state : '';
         $expected = $request->session()->pull(self::STATE_KEY);
         $workspace = is_string($expected) && $state !== '' && hash_equals($expected, $state) ? $this->workspaceFromState($request, $state) : null;
         if ($workspace === null) {
@@ -131,7 +132,8 @@ class GitHubAppSetupController extends Controller
         $back = $workspace->url().'/settings/github/app';
         abort_if(GitHubApp::fromEnvironment(), 409, 'This install’s GitHub App is set in .env.');
 
-        $app = $this->github->convertManifest((string) $request->query('code'));
+        $code = $request->query('code');
+        $app = $this->github->convertManifest(is_string($code) ? $code : '');
         if ($app === null) {
             Inertia::flash('toast', ['type' => 'error', 'message' => 'GitHub made the app but wouldn’t hand over its keys here. The link only works once, within an hour. Delete the app on GitHub and try again, or set it up by hand.']);
 

@@ -194,8 +194,37 @@ test('the workspace’s GitHub connection is off limits while viewing as someone
     $this->get('/github/setup?installation_id=2&setup_action=install')->assertForbidden();
     $this->deleteJson(auditHost($workspace).'/settings/github/'.$installation->id)
         ->assertForbidden()
-        ->assertJsonPath('message', 'You’re viewing as this person, so their GitHub connection is off limits.');
+        ->assertJsonPath('message', 'You’re viewing as this person, so their connected accounts are off limits.');
     expect($workspace->githubInstallations()->count())->toBe(1);
+});
+
+test('chat links, metrics tokens, deploy hooks, webhook rotation and integration connects are off limits while viewing as someone', function () {
+    $workspace = Workspace::factory()->create();
+    $machine = Machine::factory()->for($workspace)->create();
+    $slack = $workspace->integrations()->create([
+        'provider' => 'slack', 'label' => 'Slack', 'credentials' => [], 'fingerprint' => str_repeat('a', 64),
+    ]);
+    $grafana = $workspace->integrations()->create([
+        'provider' => 'grafana', 'label' => 'Grafana', 'credentials' => ['token' => 'secret'], 'fingerprint' => str_repeat('b', 64),
+    ]);
+    $workflow = $workspace->workflows()->create([
+        'name' => 'Flow', 'graph' => ['nodes' => [], 'edges' => []], 'enabled' => true,
+        'run_as' => $workspace->owner_id, 'trigger' => 'webhook',
+    ]);
+    viewAsOwner($workspace);
+    $base = auditHost($workspace);
+
+    $this->postJson($base.'/settings/chat-accounts/discord')->assertForbidden();
+    $this->deleteJson($base.'/settings/chat-accounts/discord')->assertForbidden();
+    $this->postJson($base.'/integrations/'.$slack->id.'/slack/link/'.str_repeat('c', 40))->assertForbidden();
+    $this->postJson($base.'/integrations/'.$grafana->id.'/grafana/tokens', ['name' => 'Metrics'])->assertForbidden();
+    $this->postJson($base.'/machines/'.$machine->id.'/apps/web/hook')->assertForbidden();
+    $this->postJson($base.'/workflows/'.$workflow->id.'/webhook')->assertForbidden();
+    $this->postJson($base.'/integrations/connect/hetzner', [])->assertForbidden();
+    $this->get($base.'/integrations/oauth/hetzner')->assertForbidden();
+    $this->get($base.'/integrations/discord/install')->assertForbidden();
+    $this->get('/integrations/oauth/hetzner/callback')->assertForbidden();
+    $this->get('/discord/callback')->assertForbidden();
 });
 
 test('what staff add or remove while viewing as someone reads as added or removed', function () {

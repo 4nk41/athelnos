@@ -33,7 +33,8 @@ class AgentTaskController extends Controller
     {
         $this->enabled();
         $list = AgentTask::query()->where('workspace_id', $workspace->id)->with(['machine:id,name', 'user:id,name'])->latest('updated_at')->limit(200)->get();
-        $from = $request->string('from')->toString();
+        $data = $request->validate(['from' => ['nullable', 'string']]);
+        $from = (string) ($data['from'] ?? '');
         $context = $from !== '' && Gate::allows('manageMachines', $workspace) ? AgentContext::resolve($workspace, $from) : null;
 
         return Inertia::render('workspace/Agents', [

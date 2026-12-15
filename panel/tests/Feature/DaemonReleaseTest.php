@@ -67,6 +67,12 @@ test('the installer can read the signature of the exact version it downloads', f
     $this->getJson('/api/daemon/releases/latest?arch=arm64&version=v0.1.0')->assertNotFound();
 });
 
+test('array query values on latest get a clean not found', function () {
+    $this->getJson('/api/daemon/releases/latest?arch[]=x')->assertNotFound();
+    $this->getJson('/api/daemon/releases/latest?arch=x86_64&channel[]=stable')->assertNotFound();
+    $this->getJson('/api/daemon/releases/latest?arch=x86_64&version[]=v0.1.0')->assertNotFound();
+});
+
 test('versions order like semver, prereleases included', function () {
     expect(DaemonRelease::compare('v0.1.0-pre.2', 'v0.1.0-pre.1'))->toBe(1)
         ->and(DaemonRelease::compare('0.1.0-pre.10', '0.1.0-pre.9'))->toBe(1)

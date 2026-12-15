@@ -39,6 +39,9 @@ class AccountGuard
         'sessions.destroy',
         'sessions.destroy-others',
         'workspace.domains.go',
+        'workspace.settings.chat-accounts.code',
+        'workspace.settings.chat-accounts.destroy',
+        'workspace.integrations.slack.link.store',
     ];
 
     private const array KEYS = [
@@ -46,17 +49,25 @@ class AccountGuard
         'workspace.settings.api.keys.store',
         'workspace.settings.scim.tokens.store',
         'mcp.oauth.approve',
+        'workspace.integrations.grafana.tokens.store',
+        'workspace.apps.hook.store',
     ];
 
     private const array CONNECTIONS = [
         'workspace.github.connect',
         'github.setup',
         'workspace.github.destroy',
+        'workspace.integrations.connect',
+        'workspace.integrations.oauth',
+        'integrations.oauth.callback',
+        'workspace.integrations.discord.install',
+        'discord.callback',
     ];
 
     private const array WORKFLOWS = [
         'workspace.workflows.store',
         'workspace.workflows.update',
+        'workspace.workflows.webhook',
     ];
 
     public function handle(Request $request, Closure $next): Response
@@ -86,7 +97,7 @@ class AccountGuard
                 $offLimits !== null => $offLimits,
                 in_array($route, self::WORKFLOWS, true) => 'You’re viewing as this person, so saving workflows is off limits. They’d go on running as them.',
                 in_array($route, self::KEYS, true) => 'You’re viewing as this person, so keys and apps that act as them are off limits.',
-                in_array($route, self::CONNECTIONS, true) => 'You’re viewing as this person, so their GitHub connection is off limits.',
+                in_array($route, self::CONNECTIONS, true) => 'You’re viewing as this person, so their connected accounts are off limits.',
                 $route === 'workspace.domains.go' => 'You’re viewing as this person, so their own domain is off limits: it would sign you in there as them, outside View as.',
                 default => 'You’re viewing as this person, so their sign-in settings are off limits.',
             };

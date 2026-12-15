@@ -588,7 +588,7 @@ class Workspace extends Model
                 // How many machines this workspace has, not the install total.
                 'machineCount' => $machineCount,
                 // The install's total belongs to whoever runs the install.
-                'machineLimit' => Edition::installAdmin($viewer, $this) && ! Impersonation::active(request()) ? $quota->limit() : null,
+                'machineLimit' => Edition::installAdmin($viewer, $this) ? $quota->limit() : null,
                 // Waiting commands hold places too, so this matches a real connect.
                 'canAddMachine' => $quota->canReserve(),
                 'contract' => $billing['contract'],

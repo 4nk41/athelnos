@@ -63,7 +63,7 @@ class PanelReleases
     {
         $source = rtrim((string) config('athelnos.brand.source_url'), '/');
 
-        return $source !== '' ? $source : 'https://github.com/4nk41/athelnos-panel';
+        return $source !== '' ? $source : 'https://github.com/4nk41/athelnos';
     }
 
     public static function script(): string

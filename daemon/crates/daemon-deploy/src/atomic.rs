@@ -170,7 +170,7 @@ impl Layout {
     /// A new release's folder: one that doesn't exist yet, so a build can
     /// never land in (or clean up) a release that's already there.
     fn fresh(&self, commit: &str) -> PathBuf {
-        let short = &commit[..12.min(commit.len())];
+        let short = daemon_core::short(commit, 12);
         let mut when = now();
         loop {
             let dir = self.releases.join(format!("{when}-{short}"));

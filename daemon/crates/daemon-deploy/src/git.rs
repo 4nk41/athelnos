@@ -120,7 +120,7 @@ fn token_header(repo: &str, token: &str) -> (String, String) {
 /// reach SSH hosts, never to ask anything, and the token for HTTPS ones.
 /// A repository on this machine (`file://`, for tests) may have submodules
 /// on it too, which git refuses by default for remote ones.
-pub(crate) fn git_env(repo: &str, auth: Auth<'_>) -> Vec<(String, String)> {
+pub(crate) fn git_env_with(repo: &str, auth: Auth<'_>, allow_local: bool) -> Vec<(String, String)> {
     let mut env = vec![
         ("GIT_SSH_COMMAND".to_string(), ssh_command(auth.deploy_key)),
         ("GIT_TERMINAL_PROMPT".to_string(), "0".to_string()),
@@ -134,7 +134,7 @@ pub(crate) fn git_env(repo: &str, auth: Auth<'_>) -> Vec<(String, String)> {
             config.push(token_header(repo, token));
         }
     }
-    if repo.starts_with("file://") {
+    if allow_local && repo.starts_with("file://") {
         config.push(("protocol.file.allow".to_string(), "always".to_string()));
     }
     if !config.is_empty() {
@@ -155,13 +155,23 @@ pub fn valid_commit(sha: &str) -> bool {
     (7..=64).contains(&sha.len()) && sha.chars().all(|c| c.is_ascii_hexdigit())
 }
 
+pub const ALLOW_LOCAL_REPOS_ENV: &str = "ATHELNOS_ALLOW_LOCAL_REPOS";
+
+pub(crate) fn local_repos_allowed() -> bool {
+    std::env::var_os(ALLOW_LOCAL_REPOS_ENV).is_some_and(|v| v == "1")
+}
+
 pub fn valid_repo(url: &str) -> bool {
+    valid_repo_with(url, local_repos_allowed())
+}
+
+pub(crate) fn valid_repo_with(url: &str, allow_local: bool) -> bool {
     !url.contains(char::is_whitespace)
         && !url.starts_with('-')
         && (url.starts_with("https://")
             || url.starts_with("ssh://")
             || url.starts_with("git@")
-            || url.starts_with("file://"))
+            || allow_local && url.starts_with("file://"))
 }
 
 /// How git reaches an SSH repository: with the service's deploy key when
@@ -296,7 +306,17 @@ pub async fn resolve_ref(
     auth: Auth<'_>,
     cancel: &mut watch::Receiver<bool>,
 ) -> Result<ResolvedRef, Failure> {
-    if !valid_repo(repo) {
+    resolve_ref_with(repo, git_ref, auth, cancel, local_repos_allowed()).await
+}
+
+async fn resolve_ref_with(
+    repo: &str,
+    git_ref: Option<&str>,
+    auth: Auth<'_>,
+    cancel: &mut watch::Receiver<bool>,
+    allow_local: bool,
+) -> Result<ResolvedRef, Failure> {
+    if !valid_repo_with(repo, allow_local) {
         return Err(Failure::new(
             "resolve",
             format!("{repo:?} is not a repository URL AthelnOS will fetch from"),
@@ -318,7 +338,7 @@ pub async fn resolve_ref(
         }
     }
 
-    let env = git_env(repo, auth);
+    let env = git_env_with(repo, auth, allow_local);
     let env: Vec<(&str, &str)> = env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
     // `--` ends the options, so neither the URL nor the name can be one.
     // git only lists an annotated tag's commit (`v1^{}`) when asked for it
@@ -389,6 +409,32 @@ pub async fn fetch(
     cancel: &mut watch::Receiver<bool>,
     progress: &Progress,
 ) -> Result<(), Failure> {
+    fetch_with(
+        repo,
+        commit,
+        workspace,
+        auth,
+        options,
+        timeout,
+        cancel,
+        progress,
+        local_repos_allowed(),
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn fetch_with(
+    repo: &str,
+    commit: &str,
+    workspace: &Path,
+    auth: Auth<'_>,
+    options: FetchOptions,
+    timeout: Duration,
+    cancel: &mut watch::Receiver<bool>,
+    progress: &Progress,
+    allow_local: bool,
+) -> Result<(), Failure> {
     if !valid_commit(commit) {
         return Err(Failure::new(
             "fetch",
@@ -396,7 +442,7 @@ pub async fn fetch(
         ));
     }
 
-    if !valid_repo(repo) {
+    if !valid_repo_with(repo, allow_local) {
         return Err(Failure::new(
             "fetch",
             format!("{repo:?} is not a repository URL AthelnOS will fetch from"),
@@ -410,7 +456,7 @@ pub async fn fetch(
     // through git's environment (git 2.31+), so it's never in the remote
     // URL, .git/config or the job's output. Submodules and LFS are fetched
     // by child gits that inherit it.
-    let env = git_env(repo, auth);
+    let env = git_env_with(repo, auth, allow_local);
     let env: Vec<(&str, &str)> = env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
     let has_token = auth.token.is_some_and(|t| !t.is_empty());
     let git = Git {
@@ -689,6 +735,11 @@ mod tests {
         assert!(valid_repo("https://github.com/athelnos/app.git"));
         assert!(!valid_repo("--upload-pack=evil"));
         assert!(!valid_repo("ftp://x"));
+        assert!(!valid_repo_with("file:///tmp/repo", false));
+        assert!(valid_repo_with("file:///tmp/repo", true));
+        if !local_repos_allowed() {
+            assert!(!valid_repo("file:///tmp/repo"));
+        }
     }
 
     #[test]
@@ -833,28 +884,35 @@ mod tests {
 
         let repo = format!("file://{}", dir.path().display());
         let (_tx, mut cancel) = watch::channel(false);
-        let branch = resolve_ref(&repo, Some("trunk"), Auth::default(), &mut cancel)
+        let branch = resolve_ref_with(&repo, Some("trunk"), Auth::default(), &mut cancel, true)
             .await
             .unwrap();
         assert_eq!(
             (branch.commit.as_str(), branch.git_ref.as_str()),
             (head, "refs/heads/trunk")
         );
-        let tag = resolve_ref(&repo, Some("v1"), Auth::default(), &mut cancel)
+        let tag = resolve_ref_with(&repo, Some("v1"), Auth::default(), &mut cancel, true)
             .await
             .unwrap();
         assert_eq!(
             (tag.commit.as_str(), tag.git_ref.as_str()),
             (head, "refs/tags/v1")
         );
-        let default = resolve_ref(&repo, None, Auth::default(), &mut cancel)
+        let default = resolve_ref_with(&repo, None, Auth::default(), &mut cancel, true)
             .await
             .unwrap();
         assert_eq!(default.commit, head);
-        let missing = resolve_ref(&repo, Some("nope"), Auth::default(), &mut cancel)
+        let missing = resolve_ref_with(&repo, Some("nope"), Auth::default(), &mut cancel, true)
             .await
             .unwrap_err();
         assert_eq!(missing.message, "no branch or tag called nope");
+
+        if !local_repos_allowed() {
+            let refused = resolve_ref(&repo, None, Auth::default(), &mut cancel)
+                .await
+                .unwrap_err();
+            assert!(refused.message.contains("not a repository URL"));
+        }
     }
 
     fn sh(dir: &Path, script: &str) -> String {
@@ -910,7 +968,7 @@ mod tests {
         let (_tx, mut cancel) = watch::channel(false);
 
         let with = root.join("with");
-        fetch(
+        fetch_with(
             &repo,
             &commit,
             &with,
@@ -919,6 +977,7 @@ mod tests {
             Duration::from_secs(60),
             &mut cancel,
             &progress(),
+            true,
         )
         .await
         .unwrap();
@@ -935,7 +994,7 @@ mod tests {
         assert!(!config.contains("extraheader") && !config.contains("protocol"));
 
         let without = root.join("without");
-        fetch(
+        fetch_with(
             &repo,
             &commit,
             &without,
@@ -947,6 +1006,7 @@ mod tests {
             Duration::from_secs(60),
             &mut cancel,
             &progress(),
+            true,
         )
         .await
         .unwrap();
@@ -1007,12 +1067,13 @@ mod tests {
 
     #[test]
     fn fetch_settings_go_through_the_environment_only() {
-        let env = git_env(
+        let env = git_env_with(
             "https://gitlab.com/acme/app.git",
             Auth {
                 deploy_key: None,
                 token: Some("glpat-secret"),
             },
+            true,
         );
         let get = |k: &str| {
             env.iter()
@@ -1029,17 +1090,42 @@ mod tests {
         assert_eq!(get("GIT_TERMINAL_PROMPT"), Some("0"));
 
         // A token is for HTTPS hosts; an SSH address doesn't get it.
-        let ssh = git_env(
+        let ssh = git_env_with(
             "git@github.com:acme/app.git",
             Auth {
                 deploy_key: Some(Path::new("/var/lib/athelnos/keys/web")),
                 token: Some("ghs_x"),
             },
+            true,
         );
         assert!(ssh.iter().all(|(k, _)| k != "GIT_CONFIG_COUNT"));
         assert!(ssh
             .iter()
             .any(|(k, v)| k == "GIT_SSH_COMMAND" && v.contains("/var/lib/athelnos/keys/web")));
+    }
+
+    #[tokio::test]
+    async fn production_fetch_refuses_file_repositories() {
+        if local_repos_allowed() {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let repo = format!("file://{}", dir.path().display());
+        let mut cancel = watch::channel(false).1;
+        let failure = fetch(
+            &repo,
+            &"a".repeat(40),
+            &dir.path().join("workspace"),
+            Auth::default(),
+            FetchOptions::default(),
+            Duration::from_secs(5),
+            &mut cancel,
+            &progress(),
+        )
+        .await
+        .unwrap_err();
+        assert!(failure.message.contains("not a repository URL"));
+        assert!(!dir.path().join("workspace").exists());
     }
 
     #[test]

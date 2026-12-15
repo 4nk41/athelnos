@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
@@ -168,8 +168,7 @@ fn cmd_verify(args: &[String]) -> Result<()> {
 
     let payload_text =
         str::from_utf8(&parsed.payload).context("license payload is not valid UTF-8")?;
-    let value: Value =
-        serde_json::from_str(payload_text).context("license payload is not valid JSON")?;
+    let value = parse_payload(payload_text)?;
     validate_payload(&value, install_id, unix_now()?)?;
 
     println!(
@@ -187,13 +186,98 @@ fn cmd_inspect(args: &[String]) -> Result<()> {
 
     let payload_text =
         str::from_utf8(&parsed.payload).context("license payload is not valid UTF-8")?;
-    let value: Value =
-        serde_json::from_str(payload_text).context("license payload is not valid JSON")?;
+    let value = parse_payload(payload_text)?;
 
     println!(
         "{}",
         serde_json::to_string(&value).context("serialize license payload")?
     );
+    Ok(())
+}
+
+fn parse_payload(payload_text: &str) -> Result<Value> {
+    reject_duplicate_json_keys(payload_text)?;
+    serde_json::from_str(payload_text).context("license payload is not valid JSON")
+}
+
+struct JsonFrame {
+    is_object: bool,
+    keys: BTreeSet<String>,
+    expect_key: bool,
+}
+
+fn reject_duplicate_json_keys(json: &str) -> Result<()> {
+    let bytes = json.as_bytes();
+    let mut frames: Vec<JsonFrame> = Vec::new();
+    let mut index = 0;
+
+    while index < bytes.len() {
+        match bytes[index] {
+            b'"' => {
+                let start = index;
+                index += 1;
+                while index < bytes.len() {
+                    match bytes[index] {
+                        b'\\' => index = (index + 2).min(bytes.len()),
+                        b'"' => {
+                            index += 1;
+                            break;
+                        }
+                        _ => index += 1,
+                    }
+                }
+
+                if let Some(frame) = frames.last_mut() {
+                    if frame.is_object && frame.expect_key {
+                        let key: String = serde_json::from_str(&json[start..index])
+                            .context("license payload key is not a valid JSON string")?;
+                        if !frame.keys.insert(key) {
+                            bail!("license payload contains duplicate JSON key");
+                        }
+                        frame.expect_key = false;
+                    }
+                }
+            }
+            b'{' => {
+                frames.push(JsonFrame {
+                    is_object: true,
+                    keys: BTreeSet::new(),
+                    expect_key: true,
+                });
+                index += 1;
+            }
+            b'[' => {
+                frames.push(JsonFrame {
+                    is_object: false,
+                    keys: BTreeSet::new(),
+                    expect_key: false,
+                });
+                index += 1;
+            }
+            b'}' | b']' => {
+                frames.pop();
+                index += 1;
+            }
+            b',' => {
+                if let Some(frame) = frames.last_mut() {
+                    if frame.is_object {
+                        frame.expect_key = true;
+                    }
+                }
+                index += 1;
+            }
+            b':' => {
+                if let Some(frame) = frames.last_mut() {
+                    if frame.is_object {
+                        frame.expect_key = false;
+                    }
+                }
+                index += 1;
+            }
+            _ => index += 1,
+        }
+    }
+
     Ok(())
 }
 

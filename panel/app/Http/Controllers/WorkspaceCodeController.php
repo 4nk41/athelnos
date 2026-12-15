@@ -33,9 +33,11 @@ class WorkspaceCodeController extends Controller
 
     public function setup(Request $request, Workspace $workspace): Response
     {
+        $data = $request->validate(['project' => ['nullable', 'string']]);
+
         return Inertia::render('workspace/code/SetUpCode', [
             'workspace' => $workspace->toPageProps(),
-            ...CodeScreens::setup($workspace, $request->string('project')->toString() ?: null),
+            ...CodeScreens::setup($workspace, ($data['project'] ?? '') ?: null),
         ]);
     }
 
@@ -68,6 +70,7 @@ class WorkspaceCodeController extends Controller
     public function repository(Request $request, Workspace $workspace, GitHubApp $github): RedirectResponse
     {
         Gate::authorize('manageMachines', $workspace);
+        $request->validate(['folder' => ['nullable', 'string', 'max:200']]);
         $request->merge(['folder' => CodeRepository::folder((string) $request->input('folder', ''))]);
         $data = $request->validate([
             'repo' => ['required', 'string', 'max:140', 'regex:'.CodeRepository::REPO_PATTERN],

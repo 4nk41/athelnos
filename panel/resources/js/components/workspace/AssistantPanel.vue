@@ -591,7 +591,7 @@ const focusRing =
                         <div
                             class="assistant-prose text-[13px]/[1.6] text-(--ds-text-secondary)"
                             @click="onProseClick"
-                            v-html="renderMarkdown(item.text)"
+                            v-html="renderMarkdown(item.text, true)"
                         />
                         <!-- eslint-enable vue/no-v-html -->
                         <div

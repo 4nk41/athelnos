@@ -2,7 +2,14 @@ use std::path::{Path, PathBuf};
 
 use crate::ops::{DataOp, MachineOp, Operation, ServiceOp};
 
-const FORBIDDEN_READS: &[&str] = &["/etc/shadow", "/etc/gshadow", "/etc/sudoers"];
+const FORBIDDEN_READS: &[&str] = &[
+    "/etc/shadow",
+    "/etc/gshadow",
+    "/etc/sudoers",
+    "/etc/sudoers.d",
+    "/var/lib/athelnos/keys",
+    "/var/lib/athelnos/state.db",
+];
 
 const KEY_DIRS: &[&str] = &[
     ".ssh",
@@ -16,19 +23,41 @@ fn looks_like_private_key(path: &Path) -> bool {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
     let lower = name.to_ascii_lowercase();
 
-    lower == "id_rsa"
-        || lower == "id_ed25519"
-        || lower == "id_ecdsa"
-        || lower == "id_dsa"
-        || lower.ends_with(".key")
-        || lower.ends_with(".pem") && lower.contains("priv")
-        || lower == "privkey.pem"
+    matches!(
+        lower.as_str(),
+        "id_rsa" | "id_ed25519" | "id_ecdsa" | "id_dsa" | "privkey.pem"
+    )
 }
 
 pub fn is_forbidden_read(path: &Path) -> bool {
     let normalized = crate::roots::normalize(path);
 
-    if FORBIDDEN_READS.iter().any(|f| normalized == Path::new(f)) {
+    if FORBIDDEN_READS.iter().any(|f| {
+        let forbidden = Path::new(f);
+        normalized == forbidden || normalized.starts_with(forbidden)
+    }) {
+        return true;
+    }
+
+    let name = normalized
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let private_keys = normalized.components().any(|component| {
+        component
+            .as_os_str()
+            .to_string_lossy()
+            .to_ascii_lowercase()
+            .starts_with("private-keys")
+    });
+    if name.starts_with("ssh_host_")
+        || name.starts_with("shadow")
+        || name.starts_with("gshadow")
+        || name.ends_with(".key")
+        || name.ends_with(".pem")
+        || private_keys
+    {
         return true;
     }
 
@@ -45,7 +74,7 @@ pub fn is_forbidden_read(path: &Path) -> bool {
             })
     });
 
-    in_key_dir && looks_like_private_key(&normalized) || normalized.starts_with("/etc/shadow")
+    in_key_dir && looks_like_private_key(&normalized)
 }
 
 pub fn allowed_on_adopted(op: &ServiceOp) -> bool {
@@ -117,8 +146,8 @@ pub fn checks_for(op: &Operation) -> Vec<Check> {
         Operation::Service(ServiceOp::Remove { .. } | ServiceOp::Repair { .. }) => {
             checks.push(Check::CreatedOrAdopted)
         }
-        Operation::Machine(MachineOp::ManageSshKeys { .. }) => checks.push(Check::ManagedUser),
-        Operation::Data(DataOp::OpenTerminal { .. }) => checks.push(Check::ReadOnlyMode),
+        Operation::Machine(MachineOp::ManageSshKeys { .. })
+        | Operation::Data(DataOp::OpenTerminal { .. }) => checks.push(Check::ManagedUser),
         _ => {}
     }
 
@@ -149,14 +178,27 @@ mod tests {
 
     #[test]
     fn never_reads_shadow_or_ssh_private_keys() {
-        assert!(is_forbidden_read(Path::new("/etc/shadow")));
-        assert!(is_forbidden_read(Path::new("/srv/app/../../etc/shadow")));
-        assert!(is_forbidden_read(Path::new("/root/.ssh/id_ed25519")));
-        assert!(is_forbidden_read(Path::new("/home/deploy/.ssh/id_rsa")));
-        assert!(is_forbidden_read(Path::new("/etc/ssl/private/server.key")));
-        assert!(is_forbidden_read(Path::new(
-            "/etc/letsencrypt/live/example.com/privkey.pem"
-        )));
+        for path in [
+            "/etc/shadow",
+            "/srv/app/../../etc/shadow",
+            "/etc/shadow-",
+            "/etc/shadow.bak",
+            "/etc/gshadow-",
+            "/etc/gshadow.bak",
+            "/root/.ssh/id_ed25519",
+            "/home/deploy/.ssh/id_rsa",
+            "/etc/ssh/ssh_host_ed25519_key",
+            "/etc/sudoers.d/admin",
+            "/etc/ssl/private/server.key",
+            "/etc/letsencrypt/live/example.com/privkey.pem",
+            "/home/deploy/.gnupg/private-keys-v1.d/ABC",
+            "/etc/ssl/certs/server.pem",
+            "/srv/app/client.key",
+            "/var/lib/athelnos/keys/web",
+            "/var/lib/athelnos/state.db",
+        ] {
+            assert!(is_forbidden_read(Path::new(path)), "{path}");
+        }
     }
 
     #[test]
@@ -166,6 +208,9 @@ mod tests {
         assert!(!is_forbidden_read(Path::new("/etc/nginx/nginx.conf")));
         assert!(!is_forbidden_read(Path::new(
             "/srv/app/storage/app.key.txt"
+        )));
+        assert!(!is_forbidden_read(Path::new(
+            "/var/lib/athelnos/volumes/8f2c/data"
         )));
     }
 

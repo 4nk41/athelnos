@@ -226,6 +226,20 @@ test('Slack connects through OAuth v2, keeps the bot token encrypted, and connec
     expect($page->getContent())->not->toContain(FakeSlack::TOKEN);
 });
 
+test('array query values on the Slack callback redirect cleanly and connect nothing', function () {
+    FakeSlack::install();
+    $workspace = Workspace::factory()->create();
+
+    $this->actingAs($workspace->owner)->get('/integrations/oauth/slack/callback?'.http_build_query(['state' => ['x']]))
+        ->assertRedirect(route('workspaces.index'));
+
+    $go = $this->actingAs($workspace->owner)->get($workspace->url('/integrations/oauth/slack'))->assertRedirect();
+    parse_str((string) parse_url((string) $go->headers->get('Location'), PHP_URL_QUERY), $query);
+    $this->actingAs($workspace->owner)->get('/integrations/oauth/slack/callback?'.http_build_query(['code' => ['x'], 'state' => $query['state']]))
+        ->assertRedirect($workspace->url('/integrations'));
+    expect(Integration::query()->count())->toBe(0);
+});
+
 test('the account page lists the channels the app can see, and saving picks one per purpose', function () {
     $slack = FakeSlack::install();
     $workspace = Workspace::factory()->create();

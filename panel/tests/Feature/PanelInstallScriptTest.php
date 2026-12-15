@@ -5,7 +5,7 @@ test('the panel installer is served at a short address', function () {
 
     expect($script)->toBe(file_get_contents(base_path('docker/self-hosted/install.sh')))
         ->toStartWith("#!/usr/bin/env bash\n")
-        ->toContain('git clone https://github.com/4nk41/athelnos-panel.git')
+        ->toContain('git clone https://github.com/4nk41/athelnos.git')
         ->toContain('sudo bash docker/self-hosted/install.sh')
         ->not->toContain('panel.sh | sudo bash')
         ->not->toContain('athelnos.com');

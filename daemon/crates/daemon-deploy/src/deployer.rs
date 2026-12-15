@@ -320,7 +320,7 @@ impl Deployer {
 
     fn env_file(&self, service: &str, commit: &str) -> PathBuf {
         self.app_dir(service)
-            .join(format!("{}.env", &commit[..commit.len().min(12)]))
+            .join(format!("{}.env", daemon_core::short(commit, 12)))
     }
 
     pub async fn deploy_key(&self, service: &str, progress: &Progress) -> Result<String, Failure> {
@@ -453,6 +453,17 @@ impl Deployer {
         let job_ends = until + (ctx.timeout - budget);
         let service = spec.service.clone();
         let commit = spec.commit.clone();
+
+        // The release is named for its commit, so every build method needs one.
+        if !git::valid_commit(&commit) {
+            return Err(Failure::new(
+                "prepare",
+                format!(
+                    "{:?} can't name a release: it has to be 7 to 64 hex characters",
+                    spec.commit
+                ),
+            ));
+        }
 
         let _lock = lock_app(&service, until, &mut cancel, progress).await?;
 
@@ -630,7 +641,7 @@ impl Deployer {
 
         match previous {
             Some(prev) => {
-                let short = &prev.commit[..7.min(prev.commit.len())];
+                let short = daemon_core::short(&prev.commit, 7);
                 let running = if prev.is_compose() {
                     compose_running(&prev.container).await
                 } else {
@@ -678,7 +689,7 @@ impl Deployer {
                 progress
                     .line(format!(
                         "pointing the proxy back at release {}",
-                        &prev.commit[..7.min(prev.commit.len())]
+                        daemon_core::short(&prev.commit, 7)
                     ))
                     .await;
                 proxy
@@ -737,7 +748,7 @@ impl Deployer {
             self.drop_compose_backup(service);
             let line = match previous {
                 Some(prev) if !prev.is_compose() => {
-                    let short = &prev.commit[..7.min(prev.commit.len())];
+                    let short = daemon_core::short(&prev.commit, 7);
                     match container::state(&prev.container).await {
                         Ok((status, _)) if status == "running" => {
                             format!("{service} is still live on release {short}")
@@ -750,7 +761,7 @@ impl Deployer {
             progress.line(line).await;
             return;
         };
-        let short = &prev.commit[..7.min(prev.commit.len())];
+        let short = daemon_core::short(&prev.commit, 7);
         progress
             .line(format!("putting back the Compose files of release {short}"))
             .await;
@@ -787,6 +798,15 @@ impl Deployer {
             .clone()
             .or_else(|| spec.compose_file.clone())
             .unwrap_or_else(|| "compose.yaml".into());
+        if let Err(failure) = compose_file_in_repository(&dir, &file) {
+            progress
+                .line(format!(
+                    "couldn't start release {short} again ({}), so {service} may be down",
+                    failure.message
+                ))
+                .await;
+            return;
+        }
         let (_tx, mut cancel) = never();
         let up = container::compose_up(
             &dir,
@@ -945,6 +965,15 @@ impl Deployer {
         let commit = &spec.commit;
         let step_timeout = left(until);
         let method = BuildMethod::of(spec)?;
+        if !spec.repo.is_empty() && !git::valid_repo(&spec.repo) {
+            return Err(Failure::new(
+                "prepare",
+                format!(
+                    "{:?} is not a repository URL AthelnOS will fetch from",
+                    spec.repo
+                ),
+            ));
+        }
         let build = spec.build.clone().unwrap_or_default();
         // Settings that can't work are refused before anything is fetched.
         container::plan_env(&spec.env)?;
@@ -993,7 +1022,7 @@ impl Deployer {
             progress
                 .line(format!(
                     "image for {} is already built with the same files; skipping the build",
-                    &commit[..7.min(commit.len())]
+                    daemon_core::short(commit, 7)
                 ))
                 .await;
         } else if method == BuildMethod::Image {
@@ -1109,7 +1138,7 @@ impl Deployer {
             progress
                 .line(format!(
                     "{} is live already: starting it again beside itself as {name}, so it keeps serving until the swap",
-                    &commit[..7.min(commit.len())]
+                    daemon_core::short(commit, 7)
                 ))
                 .await;
         }
@@ -1493,6 +1522,7 @@ impl Deployer {
         let progress = &ctx.progress;
         let service = &spec.service;
         let commit = &spec.commit;
+        compose_file_in_repository(workspace, compose)?;
 
         progress.phase("env", Some(25)).await;
         let project = format!("athelnos-{}", git::sanitise(service));
@@ -1706,10 +1736,7 @@ impl Deployer {
         if current.as_ref().is_some_and(|c| c.commit == release.commit) {
             return Err(Failure::new(
                 "rollback",
-                format!(
-                    "{} is already live",
-                    &release.commit[..7.min(release.commit.len())]
-                ),
+                format!("{} is already live", daemon_core::short(&release.commit, 7)),
             ));
         }
 
@@ -2231,7 +2258,7 @@ fn build_context(
             format!(
                 "{} isn't in the repository at {}",
                 base_dir.display(),
-                &commit[..7.min(commit.len())]
+                daemon_core::short(commit, 7)
             ),
         )
         .with_next_step("Check the app's folder, or push the commit that adds it.")
@@ -2325,6 +2352,31 @@ fn dockerfile_in_repository(
     dockerfile: Option<&str>,
 ) -> Result<(), Failure> {
     let name = dockerfile.filter(|d| !d.is_empty()).unwrap_or("Dockerfile");
+    file_in_repository(
+        workspace,
+        context,
+        name,
+        "Point the app at a Dockerfile that is a file in the repository.",
+    )
+}
+
+/// A Compose file is read by docker as root too, so it gets the same
+/// repository containment as the Dockerfile it may build.
+fn compose_file_in_repository(workspace: &Path, compose: &str) -> Result<(), Failure> {
+    file_in_repository(
+        workspace,
+        workspace,
+        compose,
+        "Point the app at a Compose file that is a file in the repository.",
+    )
+}
+
+fn file_in_repository(
+    workspace: &Path,
+    context: &Path,
+    name: &str,
+    next_step: &str,
+) -> Result<(), Failure> {
     // One that isn't there at all gets the build's own, fuller error.
     let Ok(real) = context.join(name).canonicalize() else {
         return Ok(());
@@ -2337,7 +2389,7 @@ fn dockerfile_in_repository(
             "build",
             format!("{name} leads outside the repository, or isn't a file"),
         )
-        .with_next_step("Point the app at a Dockerfile that is a file in the repository."));
+        .with_next_step(next_step));
     }
     Ok(())
 }
@@ -2460,6 +2512,31 @@ mod tests {
     }
 
     #[test]
+    fn a_compose_file_outside_the_repository_is_refused() {
+        let root = tempfile::tempdir().unwrap();
+        let outside = root.path().join("outside");
+        let repo = root.path().join("repo");
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::create_dir_all(repo.join("docker")).unwrap();
+        std::fs::write(outside.join("secret"), "services: {}\n").unwrap();
+        std::fs::write(repo.join("compose.yaml"), "services: {}\n").unwrap();
+        std::fs::write(repo.join("docker/compose.yaml"), "services: {}\n").unwrap();
+        std::os::unix::fs::symlink("compose.yaml", repo.join("compose.prod")).unwrap();
+        std::os::unix::fs::symlink(outside.join("secret"), repo.join("compose.x")).unwrap();
+
+        assert!(compose_file_in_repository(&repo, "compose.yaml").is_ok());
+        assert!(compose_file_in_repository(&repo, "docker/compose.yaml").is_ok());
+        assert!(compose_file_in_repository(&repo, "compose.prod").is_ok());
+        assert!(compose_file_in_repository(&repo, "missing.yaml").is_ok());
+        assert!(compose_file_in_repository(&repo, "compose.x").is_err());
+        assert!(
+            compose_file_in_repository(&repo, outside.join("secret").to_str().unwrap()).is_err()
+        );
+        assert!(compose_file_in_repository(&repo, "../outside/secret").is_err());
+        assert!(compose_file_in_repository(&repo, "docker").is_err());
+    }
+
+    #[test]
     fn build_fingerprints_are_stable_and_follow_every_input() {
         let spec: DeploySpec = serde_json::from_value(serde_json::json!({
             "service": "web",
@@ -2553,6 +2630,62 @@ mod tests {
             changed.build = Some(build);
             assert!(seen.insert(build_fingerprint(&changed)), "{changed:?}");
         }
+    }
+
+    #[tokio::test]
+    async fn invalid_commits_are_refused_before_a_release_slot_is_chosen() {
+        let long = "a".repeat(65);
+        for commit in ["", "abc", "ééééééé", long.as_str(), "not-hex!"] {
+            assert!(!git::valid_commit(commit), "{commit:?}");
+        }
+        assert_eq!(daemon_core::short("ééééééé", 7), "ééé");
+        assert_eq!(daemon_core::short("abcdef", 7), "abcdef");
+
+        let dir = tempfile::tempdir().unwrap();
+        let state = Arc::new(State::in_memory().unwrap());
+        let deployer = Deployer {
+            paths: Paths::under(dir.path()),
+            state: Arc::clone(&state),
+            proxy: std::sync::RwLock::new(Proxy::default()),
+            build_limits: BuildLimits {
+                cpu_percent: 100,
+                memory_mb: 512,
+            },
+        };
+        let (tx, _rx) = tokio::sync::mpsc::channel(8);
+        let id = uuid::Uuid::new_v4();
+        let ctx = JobContext {
+            id,
+            command: daemon_protocol::Command {
+                actor: daemon_protocol::Actor {
+                    kind: daemon_protocol::ActorKind::User,
+                    name: "test".into(),
+                    id: None,
+                    via: None,
+                    client: None,
+                    tool: None,
+                    call: None,
+                },
+                confirmed: true,
+                timeout_secs: None,
+                job: daemon_protocol::Job::Discover,
+            },
+            progress: Progress::new(id, Arc::clone(&state), tx, Vec::new()),
+            cancel: watch::channel(false).1,
+            timeout: Duration::from_secs(60),
+        };
+        let spec: DeploySpec = serde_json::from_value(serde_json::json!({
+            "service": "web",
+            "repo": "https://github.com/acme/shop.git",
+            "commit": "ééééééé",
+            "files": {".athelnos/Dockerfile": "FROM scratch\n"},
+        }))
+        .unwrap();
+        let failure = deployer.deploy(&ctx, &spec).await.unwrap_err();
+        assert_eq!(failure.phase, "prepare");
+        assert!(failure.message.contains("can't name a release"));
+        assert!(ReleaseLedger::new(&state).current("web").is_none());
+        assert!(!deployer.paths.jobs_dir().join(id.to_string()).exists());
     }
 
     #[test]
@@ -2871,6 +3004,37 @@ mod tests {
         let failure = replace_dir(&workspace, Path::new("")).unwrap_err();
 
         assert!(failure.message.contains("not inside a folder"));
+    }
+
+    #[tokio::test]
+    async fn a_deployer_refuses_local_file_repositories_in_production() {
+        if git::local_repos_allowed() {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let deployer = Deployer {
+            paths: Paths::under(dir.path()),
+            state: Arc::new(State::in_memory().unwrap()),
+            proxy: std::sync::RwLock::new(Proxy::default()),
+            build_limits: BuildLimits {
+                cpu_percent: 100,
+                memory_mb: 512,
+            },
+        };
+        let mut cancel = watch::channel(false).1;
+        let repo = format!("file://{}", dir.path().display());
+
+        let resolve = deployer
+            .resolve_ref("web", &repo, None, None, &mut cancel)
+            .await
+            .unwrap_err();
+        assert!(resolve.message.contains("not a repository URL"));
+
+        let inspect = deployer
+            .inspect_repo("job", Some("web"), &repo, None, None, None, &mut cancel)
+            .await
+            .unwrap_err();
+        assert!(inspect.message.contains("not a repository URL"));
     }
 
     #[test]

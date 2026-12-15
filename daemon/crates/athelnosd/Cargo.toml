@@ -44,3 +44,4 @@ base64.workspace = true
 libc.workspace = true
 daemon-network.workspace = true
 tempfile.workspace = true
+url.workspace = true

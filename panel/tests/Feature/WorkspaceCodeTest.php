@@ -587,6 +587,17 @@ test('review changes asks for GitHub and a repository before reading anything', 
     Http::assertNothingSent();
 });
 
+test('array query values on code setup and repository selection are validation errors', function () {
+    [$workspace] = codeWorkspace();
+    $url = $workspace->url('/code/repository');
+
+    $this->actingAs($workspace->owner)->getJson($workspace->url('/code/setup?project[]=x'))
+        ->assertUnprocessable()->assertJsonValidationErrors('project');
+    $this->actingAs($workspace->owner)->putJson($url, ['repo' => 'northwind/infra', 'folder' => ['x']])
+        ->assertUnprocessable()->assertJsonValidationErrors('folder');
+    expect($workspace->fresh()->code_repository)->toBeNull();
+});
+
 test('set up code reads the project’s repository, branch and commit from its last deploy', function () {
     [$workspace, $web] = codeWorkspace();
     $web->forceFill(['app_settings' => ['web' => ['deploy_on_push' => true, 'push_branch' => 'release']]])->save();

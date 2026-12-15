@@ -13,9 +13,10 @@ pub enum DriverError {
     NoCommonVersion { daemon: Vec<u16>, panel: u16 },
     #[error("envelope is v{0} but this driver speaks v{1}")]
     WrongMajor(u16, u16),
-    #[error("{kind:?} payload did not parse: {source}")]
+    #[error("{kind:?} payload did not parse")]
     Payload {
         kind: Kind,
+        #[source]
         source: serde_json::Error,
     },
     #[error("unexpected {0:?} message for this direction")]

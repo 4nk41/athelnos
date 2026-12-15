@@ -11,16 +11,17 @@
         "self-hosted",
         "laravel"
     ],
-    "homepage": "https://github.com/4nk41/athelnos-panel",
+    "homepage": "https://github.com/4nk41/athelnos",
     "license": "proprietary",
     "support": {
-        "issues": "https://github.com/4nk41/athelnos-panel/issues",
-        "source": "https://github.com/4nk41/athelnos-panel",
-        "docs": "https://github.com/4nk41/athelnos-panel/blob/main/docs/self-hosting.md",
-        "security": "https://github.com/4nk41/athelnos-panel/security/policy"
+        "issues": "https://github.com/4nk41/athelnos/issues",
+        "source": "https://github.com/4nk41/athelnos",
+        "docs": "https://github.com/4nk41/athelnos/blob/main/panel/docs/self-hosting.md",
+        "security": "https://github.com/4nk41/athelnos/security/policy"
     },
     "require": {
         "php": "^8.3",
+        "ext-gd": "*",
         "ext-sodium": "*",
         "barryvdh/laravel-dompdf": "^3.1",
         "firebase/php-jwt": "^7.0",
@@ -91,6 +92,7 @@
         ],
         "ci:check": [
             "Composer\\Config::disableProcessTimeout",
+            "npm run build",
             "npm run check",
             "npm run types:check",
             "@test"

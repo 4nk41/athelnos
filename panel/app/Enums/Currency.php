@@ -45,7 +45,8 @@ enum Currency: string
 
     public static function forVisitor(Request $request): self
     {
-        $picked = self::tryFrom(strtoupper((string) $request->query('currency')));
+        $currency = $request->query('currency');
+        $picked = is_string($currency) ? self::tryFrom(strtoupper($currency)) : null;
 
         return $picked ?? self::forCountry($request->attributes->get(TrustCloudflare::COUNTRY));
     }
