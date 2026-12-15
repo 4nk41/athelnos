@@ -153,15 +153,20 @@ fn base_payload(install_id: &str, now: u64) -> Value {
     })
 }
 
-fn sign_token(signing_key: &SigningKey, kid: &str, payload: &Value) -> String {
-    let payload_bytes = serde_json::to_vec(payload).unwrap();
-    let payload_segment = URL_SAFE_NO_PAD.encode(&payload_bytes);
+fn sign_payload_text(signing_key: &SigningKey, kid: &str, payload: &str) -> String {
+    let payload_segment = URL_SAFE_NO_PAD.encode(payload.as_bytes());
     let signing_input = format!("ATHELNOS1.{kid}.{payload_segment}");
     let signature = signing_key.sign(signing_input.as_bytes());
     format!(
-        "{signing_input}.{}",
+        "{}.{}",
+        signing_input,
         URL_SAFE_NO_PAD.encode(signature.to_bytes())
     )
+}
+
+fn sign_token(signing_key: &SigningKey, kid: &str, payload: &Value) -> String {
+    let payload = serde_json::to_string(payload).unwrap();
+    sign_payload_text(signing_key, kid, &payload)
 }
 
 #[test]
@@ -524,6 +529,27 @@ fn verify_rejects_tokens_with_invalid_payloads() {
     for payload in variants {
         let token = sign_token(&signing_key, "operator-1", &payload);
         run_fail(&mut verify(&public_hex, INSTALL, &token, &[]));
+    }
+}
+
+#[test]
+fn verify_and_inspect_reject_duplicate_json_keys() {
+    let signing_key = SigningKey::generate(&mut OsRng);
+    let public_hex = hex::encode(signing_key.verifying_key().to_bytes());
+    let timestamp = now();
+    let base = serde_json::to_string(&base_payload(INSTALL, timestamp)).unwrap();
+    let without_brace = &base[..base.len() - 1];
+
+    for raw in [
+        format!("{without_brace},\"seats\":999}}"),
+        format!("{without_brace},\"se\\u0061ts\":999}}"),
+    ] {
+        let token = sign_payload_text(&signing_key, "operator-1", &raw);
+        let output = run_fail(&mut verify(&public_hex, INSTALL, &token, &[]));
+        assert!(String::from_utf8_lossy(&output.stderr).contains("duplicate JSON key"));
+
+        let output = run_fail(&mut inspect(&token));
+        assert!(String::from_utf8_lossy(&output.stderr).contains("duplicate JSON key"));
     }
 }
 

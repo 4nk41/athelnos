@@ -88,6 +88,10 @@ final class LicenseVerifier
      */
     private function claims(string $payload, int $now): ?array
     {
+        if (self::hasDuplicateKeys($payload)) {
+            return null;
+        }
+
         try {
             $decoded = json_decode($payload, false, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
@@ -165,6 +169,75 @@ final class LicenseVerifier
             'expiresAt' => $exp,
             'expired' => $exp !== null && $exp <= $now,
         ];
+    }
+
+    private static function hasDuplicateKeys(string $json): bool
+    {
+        $length = strlen($json);
+        $index = 0;
+        /** @var list<array{object: bool, keys: array<string, true>, expectKey: bool}> $stack */
+        $stack = [];
+
+        while ($index < $length) {
+            $char = $json[$index];
+
+            if ($char === '"') {
+                $start = $index++;
+                while ($index < $length) {
+                    if ($json[$index] === '\\') {
+                        $index += 2;
+
+                        continue;
+                    }
+                    if ($json[$index] === '"') {
+                        $index++;
+                        break;
+                    }
+                    $index++;
+                }
+
+                $top = count($stack) - 1;
+                if ($top >= 0 && $stack[$top]['object'] && $stack[$top]['expectKey']) {
+                    $key = json_decode(substr($json, $start, $index - $start));
+                    if (! is_string($key) || array_key_exists($key, $stack[$top]['keys'])) {
+                        return true;
+                    }
+                    $stack[$top]['keys'][$key] = true;
+                    $stack[$top]['expectKey'] = false;
+                }
+
+                continue;
+            }
+
+            switch ($char) {
+                case '{':
+                    $stack[] = ['object' => true, 'keys' => [], 'expectKey' => true];
+                    break;
+                case '[':
+                    $stack[] = ['object' => false, 'keys' => [], 'expectKey' => false];
+                    break;
+                case '}':
+                case ']':
+                    array_pop($stack);
+                    break;
+                case ',':
+                    $top = count($stack) - 1;
+                    if ($top >= 0 && $stack[$top]['object']) {
+                        $stack[$top]['expectKey'] = true;
+                    }
+                    break;
+                case ':':
+                    $top = count($stack) - 1;
+                    if ($top >= 0 && $stack[$top]['object']) {
+                        $stack[$top]['expectKey'] = false;
+                    }
+                    break;
+            }
+
+            $index++;
+        }
+
+        return false;
     }
 
     private function base64UrlDecode(string $value): ?string

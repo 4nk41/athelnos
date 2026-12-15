@@ -409,6 +409,26 @@ test('payload schema defects are rejected', function () {
     }
 });
 
+test('duplicate JSON keys are rejected before they can collapse', function () {
+    $signer = offlineLicenseSigner();
+    $repository = offlineLicenseRepository($signer['keys']);
+    $base = json_encode(offlineLicenseClaims(), JSON_THROW_ON_ERROR);
+    $withoutBrace = substr($base, 0, -1);
+
+    foreach ([
+        $withoutBrace.',"seats":999}',
+        $withoutBrace.',"se\\u0061ts":999}',
+    ] as $payload) {
+        try {
+            $repository->replace(offlineLicenseRawToken($payload, $signer['secret']));
+            $this->fail('Expected duplicate JSON keys to be rejected.');
+        } catch (InvalidArgumentException) {
+        }
+
+        expect($repository->status()->state)->toBe(LicenseStatus::FREE);
+    }
+});
+
 test('seat, expiry and customer boundaries are accepted', function () {
     $signer = offlineLicenseSigner();
     $repository = offlineLicenseRepository($signer['keys']);
