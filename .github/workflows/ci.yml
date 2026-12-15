@@ -189,6 +189,20 @@ jobs:
           php artisan route:cache
           php artisan route:clear
 
+      - name: Migrate, roll back and re-migrate on SQLite
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        working-directory: panel
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ${{ runner.temp }}/athelnos-migrations.sqlite
+        shell: bash
+        run: |
+          trap 'rm -f "$DB_DATABASE"' EXIT
+          touch "$DB_DATABASE"
+          php artisan migrate --force --no-interaction
+          php artisan migrate:rollback --force --no-interaction
+          php artisan migrate --force --no-interaction
+
       - name: Migrate, roll back and re-migrate on PostgreSQL 16
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         working-directory: panel

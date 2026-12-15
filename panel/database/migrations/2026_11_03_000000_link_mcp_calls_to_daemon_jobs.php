@@ -18,7 +18,13 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('mcp_tool_calls', fn (Blueprint $table) => $table->dropColumn('call_id'));
-        Schema::table('daemon_jobs', fn (Blueprint $table) => $table->dropColumn('mcp_call_id'));
+        Schema::table('mcp_tool_calls', function (Blueprint $table) {
+            $table->dropIndex(['call_id']);
+            $table->dropColumn('call_id');
+        });
+        Schema::table('daemon_jobs', function (Blueprint $table) {
+            $table->dropIndex(['mcp_call_id']);
+            $table->dropColumn('mcp_call_id');
+        });
     }
 };
