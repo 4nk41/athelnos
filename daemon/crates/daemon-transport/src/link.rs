@@ -17,11 +17,12 @@ use crate::{
 
 #[derive(Debug, Error)]
 pub enum LinkError {
-    #[error("{0}")]
+    #[error(transparent)]
     Tls(#[from] tls::TlsError),
-    #[error("could not connect to {url}: {source} (the daemon only dials out on 443; check outbound firewall rules and DNS)")]
+    #[error("could not connect to {url} (the daemon only dials out to the configured panel endpoint; check outbound firewall rules and DNS)")]
     Connect {
         url: String,
+        #[source]
         source: Box<tokio_tungstenite::tungstenite::Error>,
     },
     #[error("the panel did not answer the connection within {0:?}")]
@@ -32,7 +33,7 @@ pub enum LinkError {
     HandshakeClosed,
     #[error("the panel's handshake reply was not understood: {0}")]
     HandshakeMalformed(String),
-    #[error("{0}")]
+    #[error(transparent)]
     Protocol(#[from] daemon_protocol::DriverError),
     #[error("the connection was lost: {0}")]
     Lost(String),
@@ -245,5 +246,24 @@ impl Link {
             tx: out_tx,
             rx: in_rx,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn connect_error_names_the_configured_endpoint_once() {
+        let error = LinkError::Connect {
+            url: "wss://panel.example:18281/daemon/control".into(),
+            source: Box::new(tokio_tungstenite::tungstenite::Error::ConnectionClosed),
+        };
+        let text = error.to_string();
+
+        assert!(text.contains("wss://panel.example:18281/daemon/control"));
+        assert!(!text.contains("443"));
+        assert!(!text.contains("Connection closed normally"));
+        assert!(std::error::Error::source(&error).is_some());
     }
 }

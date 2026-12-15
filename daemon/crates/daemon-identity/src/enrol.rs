@@ -8,12 +8,12 @@ use crate::keys::{Identity, KeyMaterial};
 
 #[derive(Debug, Error)]
 pub enum EnrolError {
-    #[error("{0}")]
+    #[error(transparent)]
     Network(#[from] HttpError),
-    #[error("{0}. If the panel is on its own certificate (like on a home network), copy the full install command from the panel again: it checks that certificate first")]
-    Untrusted(HttpError),
-    #[error("{0}. The panel's certificate isn't signed by the CA this machine was given (--panel-ca); copy the install command from the panel again")]
-    NotPinnedCa(HttpError),
+    #[error("could not trust the panel's certificate. If the panel is on its own certificate (like on a home network), copy the full install command from the panel again: it checks that certificate first")]
+    Untrusted(#[source] HttpError),
+    #[error("the panel's certificate isn't signed by the CA this machine was given (--panel-ca); copy the install command from the panel again")]
+    NotPinnedCa(#[source] HttpError),
     #[error(
         "the enrolment token has expired; create a new one in the panel (tokens last 15 minutes)"
     )]
@@ -30,7 +30,7 @@ pub enum EnrolError {
     Unexpected { status: u16, body: String },
     #[error("the panel's answer was missing {0}")]
     Incomplete(&'static str),
-    #[error("{0}")]
+    #[error(transparent)]
     Identity(#[from] crate::keys::IdentityError),
 }
 
@@ -198,5 +198,28 @@ mod tests {
         assert!(matches!(refusal(410), EnrolError::TokenExpired));
         assert!(matches!(refusal(409), EnrolError::TokenUsed));
         assert!(matches!(refusal(404), EnrolError::TokenInvalid));
+    }
+
+    #[test]
+    fn network_errors_do_not_repeat_their_cause() {
+        let error = EnrolError::Network(HttpError::Connect {
+            host: "panel.example".into(),
+            port: 18281,
+            source: std::io::Error::new(std::io::ErrorKind::ConnectionRefused, "refused"),
+        });
+        let mut messages = vec![error.to_string()];
+        let mut cause = std::error::Error::source(&error);
+        while let Some(current) = cause {
+            messages.push(current.to_string());
+            cause = current.source();
+        }
+        assert_eq!(
+            messages,
+            vec![
+                "could not reach panel.example on port 18281 (check outbound firewall rules)"
+                    .to_string(),
+                "refused".to_string()
+            ]
+        );
     }
 }

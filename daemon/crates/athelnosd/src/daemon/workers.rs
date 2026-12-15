@@ -372,12 +372,9 @@ async fn update_checks(app: Arc<App>) {
             (
                 config.updates.automatic,
                 config.updates.check_interval_secs.max(15 * 60),
-                format!(
-                    "https://{}/api/daemon/releases/latest?channel={}&arch={}",
-                    config.panel.host,
-                    config.updates.channel,
-                    std::env::consts::ARCH
-                ),
+                config
+                    .panel
+                    .release_feed_url(&config.updates.channel, std::env::consts::ARCH),
             )
         };
 

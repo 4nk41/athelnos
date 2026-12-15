@@ -11,14 +11,16 @@ pub enum IdentityError {
     Generate(String),
     #[error("could not build the certificate request: {0}")]
     Csr(String),
-    #[error("could not read {path}: {source}")]
+    #[error("could not read {path}")]
     Read {
         path: String,
+        #[source]
         source: std::io::Error,
     },
-    #[error("could not write {path}: {source}")]
+    #[error("could not write {path}")]
     Write {
         path: String,
+        #[source]
         source: std::io::Error,
     },
     #[error("{path} does not contain a usable {what}")]

@@ -2,6 +2,7 @@ use std::path::Path;
 
 use daemon_http::{Client, Trust};
 use tracing::info;
+use url::Url;
 
 use crate::policy::Candidate;
 use crate::rollback::Marker;
@@ -23,8 +24,8 @@ pub async fn install(
     panel_trust: impl FnOnce() -> Result<Trust, daemon_http::HttpError>,
     egress_ok: impl Fn(&str) -> bool,
 ) -> Result<Installed, UpdateError> {
-    let host = url::host(&candidate.url)
-        .ok_or_else(|| UpdateError::Refused(format!("{} is not a URL", candidate.url)))?;
+    let host = host(&candidate.url)
+        .ok_or_else(|| UpdateError::Refused(format!("{} is not an https URL", candidate.url)))?;
 
     if !egress_ok(&host) {
         return Err(UpdateError::Refused(format!(
@@ -114,13 +115,12 @@ fn artifact_trust(host: &str, panel_host: &str) -> ArtifactTrust {
     }
 }
 
-mod url {
-    pub fn host(url: &str) -> Option<String> {
-        let rest = url.strip_prefix("https://")?;
-        let end = rest.find(['/', ':', '?']).unwrap_or(rest.len());
-        let host = &rest[..end];
-        (!host.is_empty()).then(|| host.to_string())
+fn host(url: &str) -> Option<String> {
+    let parsed = Url::parse(url).ok()?;
+    if parsed.scheme() != "https" {
+        return None;
     }
+    parsed.host_str().map(str::to_string)
 }
 
 #[cfg(test)]
@@ -128,13 +128,54 @@ mod tests {
     use super::*;
 
     #[test]
-    fn extracts_hosts_from_https_urls_only() {
+    fn extracts_hosts_from_https_urls_only_and_ignores_userinfo() {
         assert_eq!(
-            super::url::host("https://releases.example.com/v1.2.0/athelnosd-linux-amd64")
-                .as_deref(),
+            host("https://releases.example.com/v1.2.0/athelnosd-linux-amd64").as_deref(),
             Some("releases.example.com")
         );
-        assert_eq!(super::url::host("http://insecure/x"), None);
+        assert_eq!(host("http://insecure/x"), None);
+        assert_eq!(
+            host("https://panel.example:secret@evil.example/athelnosd").as_deref(),
+            Some("evil.example")
+        );
+        assert_eq!(
+            host("https://allowed.example:8443@evil.example/athelnosd").as_deref(),
+            Some("evil.example")
+        );
+    }
+
+    #[tokio::test]
+    async fn userinfo_cannot_mask_the_release_host() {
+        let candidate = Candidate {
+            version: "1.2.3".into(),
+            url: "https://panel.example:secret@evil.example/athelnosd".into(),
+            sha256: String::new(),
+            signature: String::new(),
+            channel: "stable".into(),
+            min_from: None,
+            notes_url: None,
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let trust_asked = std::cell::Cell::new(false);
+
+        let refused = super::install(
+            &dir.path().join("athelnosd"),
+            dir.path(),
+            "1.2.2",
+            &candidate,
+            "panel.example",
+            || -> Result<Trust, daemon_http::HttpError> {
+                trust_asked.set(true);
+                Ok(Trust::WebPki)
+            },
+            |host| host == "panel.example",
+        )
+        .await
+        .unwrap_err();
+
+        assert!(matches!(refused, UpdateError::Refused(_)), "{refused}");
+        assert!(refused.to_string().contains("evil.example"));
+        assert!(!trust_asked.get(), "trust was resolved for a refused host");
     }
 
     #[test]

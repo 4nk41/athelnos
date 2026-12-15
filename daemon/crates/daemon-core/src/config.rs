@@ -8,19 +8,22 @@ pub const CONFIG_VERSION: u32 = 1;
 
 #[derive(Debug, Error)]
 pub enum ConfigError {
-    #[error("could not read {path}: {source}")]
+    #[error("could not read {path}")]
     Read {
         path: PathBuf,
+        #[source]
         source: std::io::Error,
     },
-    #[error("could not write {path}: {source}")]
+    #[error("could not write {path}")]
     Write {
         path: PathBuf,
+        #[source]
         source: std::io::Error,
     },
-    #[error("{path} is not valid TOML: {source}")]
+    #[error("{path} is not valid TOML")]
     Parse {
         path: PathBuf,
+        #[source]
         source: toml::de::Error,
     },
     #[error("config version {found} is newer than this daemon understands ({supported}); update the daemon")]
@@ -103,6 +106,26 @@ pub struct PanelConfig {
     pub host: String,
     #[serde(default = "default_port")]
     pub port: u16,
+}
+
+impl PanelConfig {
+    /// The panel origin without a trailing slash; the default HTTPS port is
+    /// omitted and a custom `panel.port` is kept.
+    pub fn base_url(&self) -> String {
+        if self.port == default_port() {
+            format!("https://{}", self.host)
+        } else {
+            format!("https://{}:{}", self.host, self.port)
+        }
+    }
+
+    /// The panel endpoint that advertises the release this daemon may run.
+    pub fn release_feed_url(&self, channel: &str, arch: &str) -> String {
+        format!(
+            "{}/api/daemon/releases/latest?channel={channel}&arch={arch}",
+            self.base_url()
+        )
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -571,6 +594,46 @@ mod tests {
             (config.panel.host.as_str(), config.panel.port),
             ("api.athelnos.com", 443)
         );
+    }
+
+    #[test]
+    fn panel_urls_keep_a_custom_port() {
+        let custom = Config::new("127.0.0.1:9", "mch_1").panel;
+        assert_eq!(custom.base_url(), "https://127.0.0.1:9");
+        assert_eq!(
+            custom.release_feed_url("stable", "x86_64"),
+            "https://127.0.0.1:9/api/daemon/releases/latest?channel=stable&arch=x86_64"
+        );
+
+        let default = Config::new("api.athelnos.com", "mch_1").panel;
+        assert_eq!(default.base_url(), "https://api.athelnos.com");
+        assert_eq!(
+            default.release_feed_url("canary", "aarch64"),
+            "https://api.athelnos.com/api/daemon/releases/latest?channel=canary&arch=aarch64"
+        );
+    }
+
+    #[test]
+    fn config_errors_do_not_repeat_their_source() {
+        let dir = tempfile::tempdir().unwrap();
+        let missing = dir.path().join("missing.toml");
+        let error = Config::load(&missing).unwrap_err();
+        let cause = std::error::Error::source(&error).unwrap().to_string();
+        assert_eq!(
+            error.to_string(),
+            format!("could not read {}", missing.display())
+        );
+        assert!(!error.to_string().contains(&cause));
+
+        let invalid = dir.path().join("invalid.toml");
+        std::fs::write(&invalid, "not toml = [").unwrap();
+        let error = Config::load(&invalid).unwrap_err();
+        let cause = std::error::Error::source(&error).unwrap().to_string();
+        assert_eq!(
+            error.to_string(),
+            format!("{} is not valid TOML", invalid.display())
+        );
+        assert!(!error.to_string().contains(&cause));
     }
 
     #[test]
