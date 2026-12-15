@@ -395,7 +395,7 @@ const showDiagnosis = ref(true);
 const showEvidence = ref(false);
 const explanation = computed(() =>
     props.selected?.explanation
-        ? renderMarkdown(props.selected.explanation)
+        ? renderMarkdown(props.selected.explanation, true)
         : '',
 );
 

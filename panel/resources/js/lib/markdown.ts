@@ -1,15 +1,39 @@
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 
-function allowed(href: string): boolean {
+function isLoopbackHost(hostname: string): boolean {
+    const host = hostname.replace(/^\[|\]$/g, '');
+    return (
+        host === 'localhost' ||
+        host.endsWith('.localhost') ||
+        host === '::1' ||
+        /^127(?:\.\d{1,3}){3}$/.test(host)
+    );
+}
+
+function contentHosts(hostname: string): string[] {
+    if (hostname.startsWith('[') || /^\d+(?:\.\d+){3}$/.test(hostname)) {
+        return [];
+    }
+
+    const labels = hostname.split('.');
+    const bases =
+        labels.length > 2 ? [hostname, labels.slice(1).join('.')] : [hostname];
+
+    return bases.flatMap((base) => [`docs.${base}`, `status.${base}`]);
+}
+
+export function allowed(href: string): boolean {
     try {
         const url = new URL(href, window.location.href);
         if (url.protocol === 'mailto:') return true;
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+        if (url.origin === window.location.origin) return true;
+        if (isLoopbackHost(url.hostname)) return true;
 
-        const site = window.location.hostname.split('.').slice(-2).join('.');
         return (
             url.protocol === 'https:' &&
-            [site, `docs.${site}`, `status.${site}`].includes(url.hostname)
+            contentHosts(window.location.hostname).includes(url.hostname)
         );
     } catch {
         return false;
@@ -46,6 +70,16 @@ if (DOMPurify.isSupported)
         }
     });
 
+export function forbiddenAttributes(untrusted = false): string[] {
+    return [
+        'style',
+        'srcset',
+        'background',
+        'poster',
+        ...(untrusted ? ['class', 'id', 'name'] : []),
+    ];
+}
+
 /**
  * Untrusted text (an agent's summary of what it saw on a machine) also loses
  * class and id, so its HTML can't borrow the page's own styles to draw a
@@ -79,13 +113,7 @@ export function renderMarkdown(markdown: string, untrusted = false): string {
                 'button',
                 'style',
             ],
-            FORBID_ATTR: [
-                'style',
-                'srcset',
-                'background',
-                'poster',
-                ...(untrusted ? ['class', 'id', 'name'] : []),
-            ],
+            FORBID_ATTR: forbiddenAttributes(untrusted),
         },
     );
 }
