@@ -25,7 +25,7 @@ env:
 jobs:
   prepare:
     name: Validate the main build
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 5
     outputs:
       source_ref: ${{ steps.validate.outputs.source_ref }}
@@ -57,7 +57,7 @@ jobs:
   handoff:
     name: Build and package linux/amd64
     needs: prepare
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 90
     environment: self-hosted-image
     permissions:
