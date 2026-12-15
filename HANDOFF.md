@@ -21,10 +21,54 @@ The integration base `4f41ecfc7a939599b6000e7775819bc4ca1c746b` has the original
 
 The legacy tag points to the original panel tree, not the integration tree. The registry name stays the same so existing installations can upgrade without changing the configured image path. No new image has been published. A future tagged publication must verify the renamed repository can write to the existing private package, without changing package settings from this checkout.
 
+## Release handoff contract
+
+Main builds use `.github/workflows/release-handoff.yml`, dispatched from `main` with `source_ref` equal to the full `GITHUB_SHA`. It builds only `linux/amd64` and publishes:
+
+- image: `ghcr.io/4nk41/athelnos-panel:<full-commit-sha>`
+- manifest artifact: `release-manifest-<full-commit-sha>` containing `release.json`
+- image artifact: `release-image-amd64-<full-commit-sha>` containing `release-image-amd64.tar.gz`
+
+The tag is the immutable source commit. These builds never use the `latest` tag. The image archive is the uncompressed `docker save` archive, then gzip-compressed for the downloadable artifact.
+
+`release.json` records:
+
+| Field | Meaning |
+| --- | --- |
+| `source.commit` | Full commit SHA the image was built from. |
+| `image.reference` | Registry image reference tagged with that SHA. |
+| `image.digest` | SHA-256 digest of the published image. |
+| `image.compressed_size_bytes` | Size of the gzip-compressed image archive. |
+| `image.uncompressed_size_bytes` | Size of the uncompressed image archive. |
+| `env_example.baseline_ref` / `baseline_commit` | Release tag or commit used for the configuration diff. On an initial handoff this is the latest `v*` tag. |
+| `env_example.added` / `changed` / `removed` | Documented `.env.example` keys added, changed (with before and after values), or removed since that baseline. Commented example keys are included. |
+| `athelnosd.update_required` | True when the baseline has no daemon tree or the daemon tree differs; the reason, current version and both trees are recorded. |
+
+The workflow resolves the baseline from `baseline_ref` when supplied, otherwise the latest `v*` tag. Use `scripts/release-manifest.py` for any handoff outside the workflow; it reads the Git refs and validates the SHA tag, digest and size inputs.
+
+### Admin install and upgrade
+
+`admin` owns the host. The manifest is a handoff, not deployment authorization.
+
+For a fresh install, use the exact SHA rather than `latest`:
+
+```sh
+sudo bash panel/docker/self-hosted/install.sh \
+  --version=<full-commit-sha> --domain=<panel-domain> --email=<email>
+```
+
+For an existing install, upgrade to the exact SHA; the command backs up first and keeps the existing `.env`:
+
+```sh
+athelnos-panel upgrade <full-commit-sha>
+```
+
+Before the upgrade, compare `image.digest` with the published image and verify the downloaded artifact against its recorded sizes. After the upgrade, read `env_example` and apply only the new operator keys the host needs. Never copy `.env.example` over `.env`: that would replace `APP_KEY`, database passwords and the daemon gateway secret. Changed entries are default changes, not instructions to overwrite live values. If `athelnosd.update_required` is true, update the daemon using the panel or the daemon installer after the panel is healthy. Keep `.env` backups with the upgrade backup.
+
 ## Unified workflows
 
 - `.github/workflows/ci.yml` runs the existing panel and daemon checks from their component directories. `ci-ok` summarizes the required results. The PostgreSQL, MySQL and Redis restore matrix checks out once, records the commit and both subtree IDs, and runs the same daemon drill with the original isolation and cleanup assertions.
-- `.github/workflows/self-hosted-image.yml` builds amd64 and arm64 from `panel/` and an archive of `daemon/` from the same commit. A manual build on `main` requires `source_ref` equal to the workflow SHA, and cannot publish. A future approved tag run retains the existing image destination.
+- `.github/workflows/self-hosted-image.yml` builds amd64 and arm64 from `panel/` and an archive of `daemon/` from the same commit. It runs on an approved `vX.Y.Z` tag push and retains the existing image destination. Main builds use the Release handoff workflow instead.
 - Component-level workflows such as the standalone daemon release workflow are retained as reference but do not run from nested `.github/workflows/` directories. They were not migrated as part of this CI and container-image change.
 
 

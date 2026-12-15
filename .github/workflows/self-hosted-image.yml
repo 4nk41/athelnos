@@ -1,12 +1,6 @@
 name: Self-hosted image
 
 on:
-    workflow_dispatch:
-        inputs:
-            source_ref:
-                description: 'Full commit SHA to build; must equal GITHUB_SHA for a dispatch'
-                required: true
-                type: string
     push:
         tags:
             - 'v*'
@@ -37,30 +31,17 @@ jobs:
                   REF_NAME: ${{ github.ref_name }}
                   REF_TYPE: ${{ github.ref_type }}
                   EVENT_NAME: ${{ github.event_name }}
-                  SOURCE_REF: ${{ inputs.source_ref }}
               run: |
                   if [[ "$PRIVATE" != true || "$REPO" != "4nk41/athelnos" ]]; then
                       echo '::error::This workflow is for the private 4nk41/athelnos monorepo only.'
                       exit 1
                   fi
-                  if [[ "$EVENT_NAME" = workflow_dispatch ]]; then
-                      if [[ "$REF_TYPE" != branch || "$REF_NAME" != main ]]; then
-                          echo '::error::Dispatch from main only.'
-                          exit 1
-                      fi
-                      if [[ ! "$SOURCE_REF" =~ ^[0-9a-f]{40}$ || "$SOURCE_REF" != "$GITHUB_SHA" ]]; then
-                          echo '::error::source_ref must be the full lowercase GITHUB_SHA for a dispatch.'
-                          exit 1
-                      fi
-                      source_ref="$SOURCE_REF"
-                      version=0.0.0-ci
-                  elif [[ "$EVENT_NAME" = push && "$REF_TYPE" = tag && "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
-                      source_ref="$GITHUB_SHA"
-                      version="${REF_NAME#v}"
-                  else
-                      echo '::error::Dispatch on main for CI; publishing requires an approved vX.Y.Z tag push.'
+                  if [[ "$EVENT_NAME" != push || "$REF_TYPE" != tag || ! "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+                      echo '::error::Publishing requires an approved vX.Y.Z tag push.'
                       exit 1
                   fi
+                  source_ref="$GITHUB_SHA"
+                  version="${REF_NAME#v}"
                   {
                       printf 'version=%s\nsource_ref=%s\n' "$version" "$source_ref"
                   } >> "$GITHUB_OUTPUT"

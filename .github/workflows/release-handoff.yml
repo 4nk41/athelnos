@@ -1,0 +1,205 @@
+name: Release handoff
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: 'Full commit SHA on main to build; must equal GITHUB_SHA'
+        required: true
+        type: string
+      baseline_ref:
+        description: 'Optional prior release tag or commit for the manifest diff'
+        required: false
+        default: ''
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release-handoff-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/4nk41/athelnos-panel
+
+jobs:
+  prepare:
+    name: Validate the main build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      source_ref: ${{ steps.validate.outputs.source_ref }}
+    steps:
+      - name: Validate repository, ref and source pin
+        id: validate
+        env:
+          REPO: ${{ github.repository }}
+          PRIVATE: ${{ github.event.repository.private }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          EVENT_NAME: ${{ github.event_name }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+        run: |
+          if [[ "$PRIVATE" != true || "$REPO" != '4nk41/athelnos' ]]; then
+              echo '::error::Release handoff is for the private 4nk41/athelnos repository only.'
+              exit 1
+          fi
+          if [[ "$EVENT_NAME" != workflow_dispatch || "$REF_TYPE" != branch || "$REF_NAME" != main ]]; then
+              echo '::error::Release handoff must be dispatched from main.'
+              exit 1
+          fi
+          if [[ ! "$SOURCE_REF" =~ ^[0-9a-f]{40}$ || "$SOURCE_REF" != "$GITHUB_SHA" ]]; then
+              echo '::error::source_ref must be the full lowercase commit SHA of this main run.'
+              exit 1
+          fi
+          echo "source_ref=$SOURCE_REF" >> "$GITHUB_OUTPUT"
+
+  handoff:
+    name: Build and package linux/amd64
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: self-hosted-image
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout the monorepo with its tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify the source and resolve the baseline
+        shell: bash
+        env:
+          SOURCE_REF: ${{ needs.prepare.outputs.source_ref }}
+          BASELINE_INPUT: ${{ inputs.baseline_ref }}
+        run: |
+          test "$SOURCE_REF" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$SOURCE_REF"
+          git fetch --tags --force
+          baseline="$BASELINE_INPUT"
+          if [[ -z "$baseline" ]]; then
+              baseline="$(git tag --list 'v*' --sort=-version:refname | sed -n '1p')"
+          fi
+          if [[ -z "$baseline" ]]; then
+              echo '::error::No baseline release tag was found and baseline_ref was not supplied.'
+              exit 1
+          fi
+          git rev-parse --verify "${baseline}^{commit}" >/dev/null
+          echo "BASELINE_REF=$baseline" >> "$GITHUB_ENV"
+          echo "Using baseline $baseline ($(git rev-parse "${baseline}^{commit}"))"
+
+      - name: Extract the daemon build context
+        shell: bash
+        env:
+          SOURCE_REF: ${{ needs.prepare.outputs.source_ref }}
+        run: |
+          daemon_context="$RUNNER_TEMP/daemon-context"
+          mkdir "$daemon_context"
+          git archive "$SOURCE_REF:daemon" | tar -xf - -C "$daemon_context"
+          test -f "$daemon_context/Cargo.toml"
+          test -f "$daemon_context/Cargo.lock"
+          test -d "$daemon_context/crates"
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build and publish the immutable image
+        id: image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: panel
+          file: panel/docker/self-hosted/Dockerfile
+          build-contexts: daemon=${{ runner.temp }}/daemon-context
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ needs.prepare.outputs.source_ref }}
+          build-args: |
+            ATHELNOS_VERSION=0.0.0-main
+            DAEMON_VERSION=${{ needs.prepare.outputs.source_ref }}
+          provenance: false
+          sbom: false
+          labels: |
+            org.opencontainers.image.title=AthelnOS panel
+            org.opencontainers.image.description=The self-hosted AthelnOS panel
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.source_ref }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=proprietary
+            com.athelnos.gateway.revision=${{ needs.prepare.outputs.source_ref }}
+
+      - name: Verify the published image
+        shell: bash
+        env:
+          SOURCE_REF: ${{ needs.prepare.outputs.source_ref }}
+        run: |
+          docker pull "$IMAGE:$SOURCE_REF"
+          test "$(docker image inspect --format '{{.Architecture}}' "$IMAGE:$SOURCE_REF")" = amd64
+          test "$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$IMAGE:$SOURCE_REF")" = "$SOURCE_REF"
+          test "$(docker image inspect --format '{{ index .Config.Labels "com.athelnos.gateway.revision" }}' "$IMAGE:$SOURCE_REF")" = "$SOURCE_REF"
+          digest="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE:$SOURCE_REF" | awk -F@ -v image="$IMAGE" '$1 == image { print $2; exit }')"
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              digest="${{ steps.image.outputs.digest }}"
+          fi
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo '::error::Could not determine the published image digest.'
+              exit 1
+          fi
+          echo "IMAGE_DIGEST=$digest" >> "$GITHUB_ENV"
+
+      - name: Measure and archive the image
+        shell: bash
+        env:
+          SOURCE_REF: ${{ needs.prepare.outputs.source_ref }}
+        run: |
+          image_tar="$RUNNER_TEMP/release-image-amd64.tar"
+          docker image save "$IMAGE:$SOURCE_REF" -o "$image_tar"
+          gzip -9 -c "$image_tar" > "$image_tar.gz"
+          uncompressed="$(stat -c %s "$image_tar")"
+          compressed="$(stat -c %s "$image_tar.gz")"
+          echo "IMAGE_COMPRESSED_SIZE=$compressed" >> "$GITHUB_ENV"
+          echo "IMAGE_UNCOMPRESSED_SIZE=$uncompressed" >> "$GITHUB_ENV"
+
+      - name: Write the release manifest
+        shell: bash
+        env:
+          SOURCE_REF: ${{ needs.prepare.outputs.source_ref }}
+        run: |
+          python3 scripts/release-manifest.py \
+              --source-ref "$SOURCE_REF" \
+              --baseline-ref "$BASELINE_REF" \
+              --image-ref "$IMAGE:$SOURCE_REF" \
+              --image-digest "$IMAGE_DIGEST" \
+              --compressed-size "$IMAGE_COMPRESSED_SIZE" \
+              --uncompressed-size "$IMAGE_UNCOMPRESSED_SIZE" \
+              --output "$RUNNER_TEMP/release.json"
+          if grep -q ':latest' "$RUNNER_TEMP/release.json"; then
+              echo '::error::The release manifest must not use latest.'
+              exit 1
+          fi
+          jq -e '.image.platform == "linux/amd64" and .image.digest and .athelnosd.update_required != null' "$RUNNER_TEMP/release.json" >/dev/null
+
+      - name: Upload the manifest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-manifest-${{ needs.prepare.outputs.source_ref }}
+          path: ${{ runner.temp }}/release.json
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Upload the compressed image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-image-amd64-${{ needs.prepare.outputs.source_ref }}
+          path: ${{ runner.temp }}/release-image-amd64.tar.gz
+          retention-days: 30
+          if-no-files-found: error

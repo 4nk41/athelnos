@@ -3,6 +3,14 @@
 This repository is the AthelnOS daemon (`athelnosd`).
 Read `CONTRIBUTING.md` before changing anything that widens what the daemon may do.
 
+## Release handoff
+
+Main builds use the monorepo's `.github/workflows/release-handoff.yml`; the
+image is tagged with the full source commit SHA, never `latest`, and the
+workflow records whether this daemon tree requires an update in `release.json`.
+Follow [HANDOFF.md](../HANDOFF.md#release-handoff-contract) for the handoff
+contract. Do not deploy or edit a live host's configuration from this checkout.
+
 ## The stack
 
 - Rust workspace, edition 2021, `rust-version = "1.87"`, 25 crates under `crates/`.

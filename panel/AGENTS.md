@@ -5,6 +5,15 @@ first. This is a single-operator private repository: `coder` commits approved wo
 straight to `main`, with no pull-request requirement and no branch protection on
 the repository. Keep changes small and say if AI wrote a large part of it.
 
+## Release handoff
+
+Main builds use the monorepo's `.github/workflows/release-handoff.yml`, not a
+local image build. The image is tagged with the full source commit SHA and must
+never use `latest`; the workflow emits `release.json` plus the compressed image
+artifact. Follow the contract in [HANDOFF.md](../HANDOFF.md#release-handoff-contract),
+including the `.env.example` diff and daemon-update result. Do not copy
+`.env.example` over a live `.env`, and do not deploy from this checkout.
+
 ## The stack
 
 - Laravel 13 on PHP 8.4, Inertia 3. The pages are Vue 3
