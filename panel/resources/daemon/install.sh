@@ -79,20 +79,8 @@ fi
 
 command -v curl >/dev/null || fail "curl is required; install it and re-run."
 
-if [ "$VERSION" = "latest" ]; then
-  VERSION="$(curl -fsSL "$RELEASES/stable/VERSION" 2>/dev/null || true)"
-  [ -n "$VERSION" ] || fail "could not read the latest version from $RELEASES (check outbound HTTPS on port 443)."
-fi
-
-ASSET="athelnosd-${VERSION}-linux-${ARCH}"
-URL="$RELEASES/${VERSION}/${ASSET}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-
-say "machine:  $(hostname) ($(. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME" || echo Linux), $ARCH)"
-say "version:  $VERSION"
-say "download: $URL"
-echo
 
 # A panel on its own certificate: its CA has to match the command's
 # fingerprint, and is then the only one trusted for the panel.
@@ -109,9 +97,28 @@ if [ -n "$PANEL_CA_SHA256" ]; then
   say "panel certificate verified"
 fi
 
-curl -fsSL --retry 3 -o "$TMP/$ASSET" "$URL" \
+origin() { local url="${1#*://}"; printf '%s' "${url%%/*}"; }
+RELEASE_CURL=(curl -fsSL --retry 3)
+if [ -n "$PANEL_CA" ] && [ "$(origin "$RELEASES")" = "$(origin "$PANEL")" ]; then
+  RELEASE_CURL+=(--cacert "$PANEL_CA")
+fi
+
+if [ "$VERSION" = "latest" ]; then
+  VERSION="$("${RELEASE_CURL[@]}" "$RELEASES/stable/VERSION" 2>/dev/null || true)"
+  [ -n "$VERSION" ] || fail "could not read the latest version from $RELEASES (check outbound HTTPS on port 443)."
+fi
+
+ASSET="athelnosd-${VERSION}-linux-${ARCH}"
+URL="$RELEASES/${VERSION}/${ASSET}"
+
+say "machine:  $(hostname) ($(. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME" || echo Linux), $ARCH)"
+say "version:  $VERSION"
+say "download: $URL"
+echo
+
+"${RELEASE_CURL[@]}" -o "$TMP/$ASSET" "$URL" \
   || fail "could not download $URL. Check outbound HTTPS (port 443) and DNS on this machine."
-curl -fsSL --retry 3 -o "$TMP/SHA256SUMS" "$RELEASES/${VERSION}/SHA256SUMS" \
+"${RELEASE_CURL[@]}" -o "$TMP/SHA256SUMS" "$RELEASES/${VERSION}/SHA256SUMS" \
   || fail "could not download the checksum file for $VERSION."
 
 EXPECTED="$(grep " ${ASSET}\$" "$TMP/SHA256SUMS" | awk '{print $1}')"

@@ -15,6 +15,15 @@ test('the installer points at this panel and its release feed', function () {
         ->not->toContain('athelnos.com');
 });
 
+test('the installer trusts the panel CA for releases served by that panel', function () {
+    $script = $this->get('/install.sh')->assertOk()->getContent();
+
+    expect($script)
+        ->toContain('RELEASE_CURL+=(--cacert "$PANEL_CA")')
+        ->toContain('"${RELEASE_CURL[@]}" -o "$TMP/$ASSET" "$URL"')
+        ->toContain('"${RELEASE_CURL[@]}" -o "$TMP/SHA256SUMS"');
+});
+
 test('non-https installer addresses are left out and refused by the script', function () {
     config()->set('daemon.install_url', 'http://panel.example.com/install.sh');
     config()->set('daemon.panel_url', 'http://panel.example.com');
