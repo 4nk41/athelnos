@@ -12,7 +12,7 @@ beforeEach(function () {
         INSTALL_RELEASES => Http::response([
             'tag_name' => 'v1.9.0',
             'published_at' => '2026-11-18T09:58:29Z',
-            'html_url' => 'https://github.com/4nk41/athelnos-panel/releases/tag/v1.9.0',
+            'html_url' => 'https://github.com/4nk41/athelnos/releases/tag/v1.9.0',
             'body' => 'Faster deploys.',
             'draft' => false,
             'prerelease' => false,
@@ -87,7 +87,7 @@ test('it introduces itself with instructions, six tools and an install prompt', 
         ->assertJsonPath('result.messages.0.content.text', fn (string $text) => str_contains($text, 'root@203.0.113.10') && str_contains($text, 'plan_install'));
 
     $release = installTool('get_release');
-    expect($release['source'])->toBe('https://github.com/4nk41/athelnos-panel')
+    expect($release['source'])->toBe('https://github.com/4nk41/athelnos')
         ->and($release['image'])->toBe('ghcr.io/4nk41/athelnos-panel')
         ->and($release['install_script'])->toBe('https://athelnos.test/panel.sh')
         ->and($release['release']['version'])->toBe('1.9.0');

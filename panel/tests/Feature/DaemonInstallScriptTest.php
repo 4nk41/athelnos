@@ -15,6 +15,22 @@ test('the installer points at this panel and its release feed', function () {
         ->not->toContain('athelnos.com');
 });
 
+test('non-https installer addresses are left out and refused by the script', function () {
+    config()->set('daemon.install_url', 'http://panel.example.com/install.sh');
+    config()->set('daemon.panel_url', 'http://panel.example.com');
+    config()->set('daemon.releases_url', 'http://releases.example.com');
+
+    $script = $this->get('/install.sh')->assertOk()->getContent();
+
+    expect($script)
+        ->toContain('PANEL="${ATHELNOS_PANEL:-}"')
+        ->toContain('RELEASES="${ATHELNOS_RELEASES:-}"')
+        ->toContain('the panel address must use https://')
+        ->toContain('the release feed must use https://')
+        ->not->toContain('http://panel.example.com')
+        ->not->toContain('http://releases.example.com');
+});
+
 test('an address that could break out of the script is left out, so it asks for --panel', function () {
     config()->set('daemon.panel_url', 'https://x.example.com/"; rm -rf / #');
 

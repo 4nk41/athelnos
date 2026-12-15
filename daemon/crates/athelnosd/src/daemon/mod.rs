@@ -169,7 +169,7 @@ pub fn run(paths: Paths) -> anyhow::Result<()> {
 
         tokio::select! {
             _ = control => {}
-            _ = shutdown_signal() => {
+            _ = daemon_core::signals::shutdown_signal() => {
                 info!("shutdown requested; finishing running jobs");
                 app.set_stopping();
                 let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
@@ -184,16 +184,4 @@ pub fn run(paths: Paths) -> anyhow::Result<()> {
     });
 
     Ok(())
-}
-
-async fn shutdown_signal() {
-    use tokio::signal::unix::{signal, SignalKind};
-
-    let mut term = signal(SignalKind::terminate()).expect("SIGTERM handler");
-    let mut int = signal(SignalKind::interrupt()).expect("SIGINT handler");
-
-    tokio::select! {
-        _ = term.recv() => {}
-        _ = int.recv() => {}
-    }
 }

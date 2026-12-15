@@ -20,7 +20,7 @@
 # the athelnosd systemd unit. Remove everything with `athelnosd uninstall`.
 #
 # What the daemon can and can't do, and what leaves your server:
-# https://github.com/4nk41/athelnos-daemon
+# https://github.com/4nk41/athelnos
 
 set -euo pipefail
 
@@ -57,6 +57,15 @@ echo
 [ -d /run/systemd/system ] || fail "systemd was not found. The daemon needs systemd to stay running; other init systems are not supported yet."
 [ -n "$TOKEN" ] || fail "no enrolment token. Copy the full command from the panel: it ends with --token=…"
 [ -n "$PANEL" ] || fail "no panel address. Copy the full command from the panel, or add --panel=https://your-panel."
+case "$PANEL" in
+  https://*) ;;
+  *) fail "the panel address must use https:// (got $PANEL)." ;;
+esac
+[ -n "$RELEASES" ] || fail "no release feed. Copy the full command from the panel."
+case "$RELEASES" in
+  https://*) ;;
+  *) fail "the release feed must use https:// (got $RELEASES)." ;;
+esac
 
 case "$(uname -m)" in
   x86_64|amd64) ARCH=amd64 ;;

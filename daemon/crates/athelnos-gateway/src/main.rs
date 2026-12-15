@@ -64,7 +64,7 @@ async fn main() -> anyhow::Result<()> {
     );
 
     tokio::select! {
-        _ = tokio::signal::ctrl_c() => info!("shutting down"),
+        _ = daemon_core::signals::shutdown_signal() => info!("shutting down"),
         _ = run_listeners(daemons, internal, acceptor, context) => {}
     }
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Install AthelnOS on your own server, with Docker, from a checkout:
 #
-#   git clone https://github.com/4nk41/athelnos-panel.git
-#   cd athelnos-panel
+#   git clone https://github.com/4nk41/athelnos.git
+#   cd athelnos/panel
 #   sudo bash docker/self-hosted/install.sh
 #
 # It asks for the domain and your email, or takes them as options:

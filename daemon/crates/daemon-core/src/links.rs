@@ -1,3 +1,6 @@
+/// Canonical repository for source, issues and unit metadata.
+pub const REPOSITORY_URL: &str = "https://github.com/4nk41/athelnos";
+
 pub const DOCS_URL: &str = match option_env!("ATHELNOS_DOCS_URL") {
     Some(url) if !url.is_empty() => url,
     _ => "",

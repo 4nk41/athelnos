@@ -7,6 +7,7 @@ use futures_util::{SinkExt, StreamExt};
 use rustls::pki_types::ServerName;
 use thiserror::Error;
 use tokio::sync::mpsc;
+use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::Connector;
 use tracing::{debug, info, warn};
@@ -58,6 +59,14 @@ pub struct Link {
 
 pub type HeartbeatSource = Arc<dyn Fn() -> Heartbeat + Send + Sync>;
 
+fn websocket_config() -> WebSocketConfig {
+    WebSocketConfig {
+        max_message_size: Some(daemon_core::ws::MAX_MESSAGE_BYTES),
+        max_frame_size: Some(daemon_core::ws::MAX_FRAME_BYTES),
+        ..Default::default()
+    }
+}
+
 impl Link {
     pub async fn connect(
         url: &str,
@@ -84,7 +93,7 @@ impl Link {
             CONNECT_TIMEOUT,
             tokio_tungstenite::connect_async_tls_with_config(
                 url,
-                None,
+                Some(websocket_config()),
                 false,
                 Some(Connector::Rustls(tls_config)),
             ),
@@ -252,6 +261,19 @@ impl Link {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn websocket_limits_are_explicit() {
+        let config = websocket_config();
+        assert_eq!(
+            config.max_message_size,
+            Some(daemon_core::ws::MAX_MESSAGE_BYTES)
+        );
+        assert_eq!(
+            config.max_frame_size,
+            Some(daemon_core::ws::MAX_FRAME_BYTES)
+        );
+    }
 
     #[test]
     fn connect_error_names_the_configured_endpoint_once() {

@@ -14,13 +14,18 @@ pub fn unit_file(binary: &Path) -> String {
 }
 
 pub fn unit_file_for_root(binary: &Path, root: Option<&Path>) -> String {
+    let docs = if daemon_core::links::DOCS_URL.is_empty() {
+        daemon_core::links::REPOSITORY_URL
+    } else {
+        daemon_core::links::DOCS_URL
+    };
     let invoke = match root {
         Some(root) => format!("{} --root {} run", binary.display(), root.display()),
         None => format!("{} run", binary.display()),
     };
     format!(
         "[Unit]\nDescription=AthelnOS daemon\nDocumentation={}\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=simple\nExecStart={}\nRestart=always\nRestartSec=5\nTimeoutStopSec=90\nKillMode=mixed\nLimitNOFILE=65536\nEnvironment=ATHELNOS_LOG=info\n\n[Install]\nWantedBy=multi-user.target\n",
-        daemon_core::links::DOCS_URL,
+        docs,
         invoke
     )
 }
@@ -284,6 +289,9 @@ mod tests {
         assert!(
             unit.contains("ExecStart=/tmp/sandbox/usr/local/bin/athelnosd --root /tmp/sandbox run")
         );
+        if daemon_core::links::DOCS_URL.is_empty() {
+            assert!(unit.contains("Documentation=https://github.com/4nk41/athelnos\n"));
+        }
         assert_eq!(
             paths.systemd_unit(),
             Path::new("/tmp/sandbox/etc/systemd/system/athelnosd.service")

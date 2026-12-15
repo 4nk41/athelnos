@@ -14,7 +14,7 @@ function brandFooter(): string
 
 function unbranded(): void
 {
-    config()->set('athelnos.brand', array_fill_keys(['company', 'address', 'website', 'terms_url', 'privacy_url', 'agent_email'], null) + ['source_url' => 'https://github.com/4nk41/athelnos-panel']);
+    config()->set('athelnos.brand', array_fill_keys(['company', 'address', 'website', 'terms_url', 'privacy_url', 'agent_email'], null) + ['source_url' => 'https://github.com/4nk41/athelnos']);
     config()->set('app.name', 'AthelnOS');
     config()->set('app.url', 'https://panel.example.com');
     config()->set('app.domain', 'panel.example.com');
@@ -26,7 +26,7 @@ test('an install that names nobody shows no company or terms, and signs its emai
     unbranded();
 
     $this->get(route('login'))->assertInertia(fn (Assert $page) => $page
-        ->where('brand', ['company' => null, 'terms' => null, 'privacy' => null, 'source' => 'https://github.com/4nk41/athelnos-panel']));
+        ->where('brand', ['company' => null, 'terms' => null, 'privacy' => null, 'source' => 'https://github.com/4nk41/athelnos']));
 
     expect(brandFooter())->toContain('<a href="https://panel.example.com" style="color:#8A8A84; text-decoration:underline;">panel.example.com</a>')->toContain('&copy; '.now()->year.' AthelnOS</p>')
         ->not->toContain('AthelnOS Cloud Ltd')

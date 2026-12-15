@@ -25,6 +25,7 @@ const PING_INTERVAL: Duration = Duration::from_secs(20);
 const LIVENESS_TIMEOUT: Duration = Duration::from_secs(60);
 const FLUSH_INTERVAL: Duration = Duration::from_secs(1);
 const FLUSH_AT: usize = 200;
+const FLUSH_BYTES: usize = 8 * 1024 * 1024;
 const CONTROL_PATH: &str = "/daemon/control";
 
 #[derive(Clone, Copy)]
@@ -75,7 +76,13 @@ pub async fn serve(tcp: TcpStream, peer: SocketAddr, acceptor: TlsAcceptor, ctx:
         return;
     };
 
-    let socket = match tokio_tungstenite::accept_hdr_async(tls, control_path_only).await {
+    let socket = match tokio_tungstenite::accept_hdr_async_with_config(
+        tls,
+        control_path_only,
+        Some(crate::websocket_config()),
+    )
+    .await
+    {
         Ok(s) => s,
         Err(e) => {
             debug!(%peer, %serial, error = %e, "websocket upgrade refused");
@@ -208,6 +215,7 @@ pub async fn serve(tcp: TcpStream, peer: SocketAddr, acceptor: TlsAcceptor, ctx:
     });
 
     let mut pending: Vec<Envelope> = Vec::new();
+    let mut pending_bytes: usize = 0;
     let mut ping = tokio::time::interval(PING_INTERVAL);
     let mut flush = tokio::time::interval(FLUSH_INTERVAL);
     ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -259,16 +267,14 @@ pub async fn serve(tcp: TcpStream, peer: SocketAddr, acceptor: TlsAcceptor, ctx:
                 }
 
                 match env.kind {
-                    Kind::Stream => {
-                        match serde_json::from_value(env.payload) {
-                            Ok(frame) => {
-                                if !handle.route_stream(frame) {
-                                    debug!(%uid, "stream frame with no viewer attached");
-                                }
+                    Kind::Stream => match serde_json::from_value(env.payload) {
+                        Ok(frame) => {
+                            if !handle.route_stream(frame) {
+                                debug!(%uid, "stream frame with no viewer attached");
                             }
-                            Err(e) => warn!(%uid, error = %e, "malformed stream frame"),
                         }
-                    }
+                        Err(e) => warn!(%uid, error = %e, "malformed stream frame"),
+                    },
                     Kind::Hello | Kind::HelloAck | Kind::Command | Kind::Control => {
                         debug!(%uid, kind = ?env.kind, "ignoring a kind the daemon should not send");
                     }
@@ -277,9 +283,10 @@ pub async fn serve(tcp: TcpStream, peer: SocketAddr, acceptor: TlsAcceptor, ctx:
                     }
                     _ => {
                         pending.push(env);
+                        pending_bytes += text.len();
 
-                        if pending.len() >= FLUSH_AT {
-                            flush_pending(&batch_tx, &mut pending, &uid);
+                        if should_flush(pending.len(), pending_bytes) {
+                            flush_pending(&batch_tx, &mut pending, &mut pending_bytes, &uid);
                         }
                     }
                 }
@@ -292,7 +299,7 @@ pub async fn serve(tcp: TcpStream, peer: SocketAddr, acceptor: TlsAcceptor, ctx:
             }
             _ = flush.tick() => {
                 if !pending.is_empty() {
-                    flush_pending(&batch_tx, &mut pending, &uid);
+                    flush_pending(&batch_tx, &mut pending, &mut pending_bytes, &uid);
                 }
             }
             _ = ping.tick() => {
@@ -304,7 +311,7 @@ pub async fn serve(tcp: TcpStream, peer: SocketAddr, acceptor: TlsAcceptor, ctx:
     };
 
     if !pending.is_empty() {
-        flush_pending(&batch_tx, &mut pending, &uid);
+        flush_pending(&batch_tx, &mut pending, &mut pending_bytes, &uid);
     }
 
     drop(batch_tx);
@@ -368,8 +375,18 @@ where
     .await
 }
 
-fn flush_pending(tx: &mpsc::Sender<Vec<Envelope>>, pending: &mut Vec<Envelope>, uid: &str) {
+fn should_flush(pending: usize, bytes: usize) -> bool {
+    pending >= FLUSH_AT || bytes >= FLUSH_BYTES
+}
+
+fn flush_pending(
+    tx: &mpsc::Sender<Vec<Envelope>>,
+    pending: &mut Vec<Envelope>,
+    pending_bytes: &mut usize,
+    uid: &str,
+) {
     let batch = std::mem::take(pending);
+    *pending_bytes = 0;
 
     if let Err(e) = tx.try_send(batch) {
         warn!(%uid, error = %e, "uplink backlog full; dropping a batch (the panel can ask for a backfill)");
@@ -381,6 +398,13 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+
+    #[test]
+    fn ingest_flushes_on_count_or_bytes() {
+        assert!(!should_flush(0, 0));
+        assert!(should_flush(FLUSH_AT, 0));
+        assert!(should_flush(0, FLUSH_BYTES));
+    }
 
     #[tokio::test]
     async fn only_an_inbound_read_moves_the_read_deadline() {

@@ -117,11 +117,24 @@ ticket the panel signed, so PTY bytes never pass through PHP.
 
 ```
 php artisan daemon:ca init                      # once, in the panel
-php artisan daemon:ca issue-server --host gateway.example.com --out /etc/athelnos/gateway
-make gateway && cp target/release/athelnos-gateway /usr/local/bin/
-cp deploy/gateway.env.example /etc/athelnos/gateway.env   # fill in GATEWAY_SECRET
-cp deploy/athelnos-gateway.service /etc/systemd/system/ && systemctl enable --now athelnos-gateway
+sudo install -Dm644 deploy/sysusers.d/athelnos-gateway.conf /usr/lib/sysusers.d/athelnos-gateway.conf
+sudo systemd-sysusers
+sudo install -d -o root -g athelnos-gateway -m 0750 /etc/athelnos
+php artisan daemon:ca issue-server --host gateway.example.com --out /etc/athelnos
+make gateway && sudo install -m 0755 target/release/athelnos-gateway /usr/local/bin/
+sudo install -o root -g athelnos-gateway -m 0640 deploy/gateway.env.example /etc/athelnos/gateway.env
+sudo chown root:athelnos-gateway /etc/athelnos/ca.crt /etc/athelnos/gateway.crt /etc/athelnos/gateway.key
+sudo chmod 0640 /etc/athelnos/ca.crt /etc/athelnos/gateway.crt /etc/athelnos/gateway.key
+sudo install -m 0644 deploy/athelnos-gateway.service /etc/systemd/system/
+sudo systemctl enable --now athelnos-gateway
 ```
+
+The gateway runs as the unprivileged `athelnos-gateway` user. Its
+`/etc/athelnos/gateway.env` and the CA/certificate/key files it reads must
+remain readable by that user but not by other users: keep the directory
+`root:athelnos-gateway` with mode `0750`, and those files
+`root:athelnos-gateway` with mode `0640`. Fill in `GATEWAY_SECRET` before
+starting the service.
 
 It keeps no state: restart it and daemons reconnect with backoff.
 

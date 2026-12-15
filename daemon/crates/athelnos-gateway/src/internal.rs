@@ -192,11 +192,12 @@ async fn stream_session(
         (Ok(()), Some(_)) => Ok(()),
     };
 
-    let socket =
-        tokio_tungstenite::accept_hdr_async(stream, |_req: &Request, response: Response| {
-            gate(&decision, response)
-        })
-        .await;
+    let socket = tokio_tungstenite::accept_hdr_async_with_config(
+        stream,
+        |_req: &Request, response: Response| gate(&decision, response),
+        Some(crate::websocket_config()),
+    )
+    .await;
 
     let socket = match socket {
         Ok(s) => s,

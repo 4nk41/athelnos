@@ -8,6 +8,8 @@ pub mod paths;
 pub mod redact;
 #[cfg(unix)]
 pub mod safefs;
+pub mod signals;
+pub mod ws;
 
 pub use buildinfo::BuildInfo;
 pub use config::Config;

@@ -203,7 +203,7 @@ test('machines that ask first get one workspace update notice and individual upd
         ->and(collect(detailsControls('self_update'))->every(fn (array $c) => $c['approved'] === true))->toBeTrue();
 
     $this->actingAs($workspace->owner)->get($workspace->url().'/machines/'.$two->id.'/settings')
-        ->assertInertia(fn ($page) => $page->where('policy.daemon.compareUrl', 'https://github.com/4nk41/athelnos-daemon/compare/v0.1.1-pre.24...v0.1.1-pre.25'));
+        ->assertInertia(fn ($page) => $page->where('policy.daemon.compareUrl', 'https://github.com/4nk41/athelnos/compare/v0.1.1-pre.24...v0.1.1-pre.25'));
 
     detailsHello($one, ['daemon_version' => 'v0.1.1-pre.25']);
     detailsHello($two, ['daemon_version' => 'v0.1.1-pre.25']);

@@ -38,7 +38,7 @@ return [
         'website' => env('ATHELNOS_WEBSITE_NAME'),
         'terms_url' => env('ATHELNOS_TERMS_URL'),
         'privacy_url' => env('ATHELNOS_PRIVACY_URL'),
-        'source_url' => env('ATHELNOS_SOURCE_URL', 'https://github.com/4nk41/athelnos-panel'),
+        'source_url' => env('ATHELNOS_SOURCE_URL', 'https://github.com/4nk41/athelnos'),
         'discord_url' => env('ATHELNOS_DISCORD_URL'),
         'agent_email' => env('ATHELNOS_AGENT_EMAIL'),
     ],
