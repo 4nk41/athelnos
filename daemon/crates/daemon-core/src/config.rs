@@ -109,8 +109,8 @@ pub struct PanelConfig {
 }
 
 impl PanelConfig {
-    /// The panel origin without a trailing slash; the default HTTPS port is
-    /// omitted and a custom `panel.port` is kept.
+    /// The gateway control origin without a trailing slash. The default
+    /// HTTPS port is omitted and a custom `panel.port` is kept.
     pub fn base_url(&self) -> String {
         if self.port == default_port() {
             format!("https://{}", self.host)
@@ -120,10 +120,12 @@ impl PanelConfig {
     }
 
     /// The panel endpoint that advertises the release this daemon may run.
+    /// Release checks go straight to the panel's HTTPS endpoint on 443, not
+    /// through the gateway control port in `panel.port`.
     pub fn release_feed_url(&self, channel: &str, arch: &str) -> String {
         format!(
-            "{}/api/daemon/releases/latest?channel={channel}&arch={arch}",
-            self.base_url()
+            "https://{}/api/daemon/releases/latest?channel={channel}&arch={arch}",
+            self.host
         )
     }
 }
@@ -597,12 +599,19 @@ mod tests {
     }
 
     #[test]
-    fn panel_urls_keep_a_custom_port() {
+    fn panel_urls_keep_a_custom_port_but_release_checks_use_443() {
         let custom = Config::new("127.0.0.1:9", "mch_1").panel;
         assert_eq!(custom.base_url(), "https://127.0.0.1:9");
         assert_eq!(
             custom.release_feed_url("stable", "x86_64"),
-            "https://127.0.0.1:9/api/daemon/releases/latest?channel=stable&arch=x86_64"
+            "https://127.0.0.1/api/daemon/releases/latest?channel=stable&arch=x86_64"
+        );
+
+        let gateway = Config::new("athelnos.tailfde05.ts.net:8443", "mch_1").panel;
+        assert_eq!(gateway.base_url(), "https://athelnos.tailfde05.ts.net:8443");
+        assert_eq!(
+            gateway.release_feed_url("stable", "x86_64"),
+            "https://athelnos.tailfde05.ts.net/api/daemon/releases/latest?channel=stable&arch=x86_64"
         );
 
         let default = Config::new("api.athelnos.com", "mch_1").panel;
