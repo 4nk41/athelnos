@@ -26,6 +26,7 @@ use App\Http\Controllers\DeployKeyController;
 use App\Http\Controllers\DeploySourceController;
 use App\Http\Controllers\DiscordConnectionController;
 use App\Http\Controllers\DockerHubController;
+use App\Http\Controllers\DocsController;
 use App\Http\Controllers\DomainCheckController;
 use App\Http\Controllers\FixController;
 use App\Http\Controllers\GitHubAppSetupController;
@@ -170,6 +171,14 @@ Route::get('panel-ca.crt', function () {
 Route::get('panel.sh', PanelInstallScriptController::class)->middleware('throttle:60,1')->name('panel.install-script');
 
 Route::get('robots.txt', RobotsTxtController::class)->middleware('throttle:60,1')->name('robots');
+
+Route::middleware('throttle:120,1')->group(function () {
+    Route::get('docs', [DocsController::class, 'index'])->name('docs.index');
+    Route::get('docs/{section}/{page}', [DocsController::class, 'show'])
+        ->whereIn('section', ['guides', 'daemon'])
+        ->where('page', '[a-z0-9]+(?:-[a-z0-9]+)*')
+        ->name('docs.show');
+});
 
 Route::post('locale', [LocaleController::class, 'update'])->middleware('throttle:30,1')->name('locale.update');
 

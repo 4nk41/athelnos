@@ -7,6 +7,10 @@ test('docs links use the local docs route, the configured docs base, or a local 
     $router = app('router');
     $routes = $router->getRoutes();
 
+    if ($router->has('docs.index')) {
+        expect(DocsUrl::home())->toBe(route('docs.index'));
+    }
+
     if ($router->has('docs.show')) {
         expect(DocsUrl::page('guides', 'api'))->toBe(route('docs.show', ['guides', 'api']));
     }

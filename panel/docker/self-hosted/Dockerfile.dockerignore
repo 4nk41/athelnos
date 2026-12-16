@@ -22,7 +22,6 @@ bootstrap/cache/*.php
 storage
 tests
 # Internal notes and tooling the panel never reads.
-docs
 scripts
 skills-lock.json
 database/database.sqlite

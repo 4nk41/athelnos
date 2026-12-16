@@ -87,6 +87,8 @@ COPY package.json package-lock.json .npmrc ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 
 COPY . .
+# The daemon's docs beside the panel's, for the in-app docs pages.
+COPY --from=daemon docs /app/docs/daemon
 # Never a developer's .env, build or caches from the context, nor what a
 # local build copied into public/ from a package (each folder's .gitignore
 # from vite.config.ts lists them), like a package's install.sh and

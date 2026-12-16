@@ -37,6 +37,7 @@ function pickLayout(
     props: Record<string, unknown>,
 ): Component | Component[] | null {
     switch (true) {
+        case name.startsWith('docs/'):
         case name.startsWith('errors/'):
         case name.startsWith('status/'):
         case name.startsWith('themes/'):
