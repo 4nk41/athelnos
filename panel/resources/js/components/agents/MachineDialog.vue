@@ -301,7 +301,7 @@ watch(
                 <!-- AthelnOS's own machines: first, because they need nothing set up. Styled like the featured plan on /pricing. -->
                 <section
                     v-if="hosting && !machineOnly"
-                    class="mx-5 mb-5 rounded-[17px] bg-[linear-gradient(180deg,#0A1250_0%,#1621D1_60%,#3D5EF0_100%)] p-[5px] shadow-[0_24px_60px_-24px_rgb(2_3_14/.7)] md:mr-0 md:w-[380px] md:shrink-0 md:self-start"
+                    class="mx-5 mb-5 rounded-[17px] bg-[linear-gradient(180deg,#262626_0%,#171717_60%,#0a0a0a_100%)] p-[5px] shadow-[0_24px_60px_-24px_rgb(0_0_0/.7)] md:mr-0 md:w-[380px] md:shrink-0 md:self-start"
                     :aria-label="$t('AthelnOS’s machines')"
                 >
                     <div class="flex flex-col overflow-hidden rounded-[12px]">
@@ -311,7 +311,7 @@ watch(
                             >
                                 AthelnOS
                                 <span
-                                    class="inline-flex h-[22px] items-center rounded-full bg-[#2B45E3]/10 px-2 text-[12px]/4 font-normal text-[#1F3BD6] dark:bg-[#6C88FF]/15 dark:text-[#A9B8FF]"
+                                    class="inline-flex h-[22px] items-center rounded-full bg-white/10 px-2 text-[12px]/4 font-normal text-fg-primary"
                                     >{{ $t('New') }}</span
                                 >
                             </h4>
@@ -444,7 +444,7 @@ watch(
                         </div>
 
                         <div
-                            class="bg-[radial-gradient(120%_80%_at_85%_0%,rgb(61_94_240/.55),transparent_60%),linear-gradient(180deg,#0A1250_0%,#1621D1_100%)] p-5 text-white"
+                            class="bg-[radial-gradient(120%_80%_at_85%_0%,rgb(255_255_255/.14),transparent_60%),linear-gradient(180deg,#1a1a1a_0%,#0a0a0a_100%)] p-5 text-white"
                         >
                             <p class="text-[13px]/5 text-white/75">
                                 {{ $t('Every task gets') }}

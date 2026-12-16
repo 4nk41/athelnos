@@ -502,7 +502,7 @@ const shortcut =
                         <Link :href="upgrade.href" :class="row">
                             <span
                                 v-if="upgrade.highlight"
-                                class="flex size-4 shrink-0 text-[#99a8ff] [&>svg]:size-full"
+                                class="flex size-4 shrink-0 text-fg-primary [&>svg]:size-full"
                                 aria-hidden="true"
                                 v-html="proFill"
                             />
@@ -553,7 +553,7 @@ const shortcut =
                         class="truncate text-[12px]/4 tracking-[-0.005em] text-fg-tertiary"
                     >
                         <template v-if="role"
-                            ><span class="text-[#87a3ff]">{{ role }}</span
+                            ><span class="text-fg-secondary">{{ role }}</span
                             ><span class="text-fg-faint">{{
                                 ' · '
                             }}</span></template

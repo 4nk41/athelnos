@@ -133,7 +133,7 @@ const stateLabel = computed(
                             stroke-width="1.5"
                             stroke-linecap="round"
                             stroke-linejoin="round"
-                            stroke="#3EC46D"
+                            stroke="#9cc7ad"
                         />
                     </svg>
                     <X

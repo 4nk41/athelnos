@@ -117,7 +117,7 @@ onBeforeUnmount(() => {
         <Label for="workspace">{{ $t('Workspace') }}</Label>
         <div
             data-slot="slug-input"
-            class="flex h-8 w-full items-center rounded-md border border-(--ds-border-strong) bg-(--ds-field) text-[13px] transition-[color,box-shadow] focus-within:border-[#3B7BFF] focus-within:ring-[3px] focus-within:ring-[#3B7BFF]/20"
+            class="flex h-8 w-full items-center rounded-md border border-(--ds-border-strong) bg-(--ds-field) text-[13px] transition-[color,box-shadow] focus-within:border-(--ds-border-focus) focus-within:ring-[3px] focus-within:ring-(--ds-ring)/20"
             :class="{
                 'border-destructive': status === 'unavailable' || props.error,
             }"

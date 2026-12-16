@@ -219,7 +219,7 @@ function copyFile(): void {
                                     :href="source.url"
                                     target="_blank"
                                     rel="noopener"
-                                    class="font-medium text-[#3d5ee0] transition-colors duration-150 hover:underline dark:text-[#87a3ff]"
+                                    class="font-medium text-(--ds-text) transition-colors duration-150 hover:underline"
                                     >{{ source.repo }}</a
                                 ><template v-if="source.branch">{{
                                     ' ' +

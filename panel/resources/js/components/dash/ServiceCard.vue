@@ -58,7 +58,7 @@ defineSlots<{ logo?: () => unknown }>();
         </span>
         <span
             v-if="selected"
-            class="flex size-4 shrink-0 items-center justify-center rounded-full bg-[#3d6bff] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_1px_1.5px_rgb(0_0_0/0.5)]"
+            class="flex size-4 shrink-0 items-center justify-center rounded-full bg-[#f5f5f5] text-black shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_1px_1.5px_rgb(0_0_0/0.5)]"
             aria-hidden="true"
         >
             <Check class="size-2.5" :stroke-width="3.5" />

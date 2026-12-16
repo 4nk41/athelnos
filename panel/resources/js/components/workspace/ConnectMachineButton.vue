@@ -931,7 +931,7 @@ const fieldClass =
                         >
                         <span
                             v-else
-                            class="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[#87a3ff]/12"
+                            class="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-white/10"
                             aria-hidden="true"
                         >
                             <svg
@@ -943,14 +943,14 @@ const fieldClass =
                                     cy="6"
                                     r="4.8"
                                     fill="none"
-                                    stroke="#87a3ff"
+                                    stroke="currentColor"
                                     stroke-opacity="0.25"
                                     stroke-width="1.6"
                                 />
                                 <path
                                     d="M6 1.2a4.8 4.8 0 0 1 4.8 4.8"
                                     fill="none"
-                                    stroke="#87a3ff"
+                                    stroke="currentColor"
                                     stroke-width="1.6"
                                     stroke-linecap="round"
                                 />
@@ -964,7 +964,7 @@ const fieldClass =
                                 :class="
                                     state === 'expired'
                                         ? 'text-[#f5a833]'
-                                        : 'text-[#4d6fe8] dark:text-[#87a3ff]'
+                                        : 'text-(--ds-text)'
                                 "
                             >
                                 {{

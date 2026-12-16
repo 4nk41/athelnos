@@ -130,7 +130,7 @@ watch(
             :style="{ left: `${pin.x}px`, top: `${pin.y}px` }"
         >
             <span
-                class="size-[4.8px] shrink-0 rounded-full bg-[radial-gradient(circle,rgb(255_255_255/0.9),#3ec46d)]"
+                class="size-[4.8px] shrink-0 rounded-full bg-[radial-gradient(circle,rgb(255_255_255/0.9),#9cc7ad)]"
             />
             <span
                 class="font-ui text-[7.5px]/[1.5] font-medium whitespace-nowrap text-white"

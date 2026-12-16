@@ -12,7 +12,7 @@ const tones: Record<YamlTone, string> = {
     comment: 'text-fg-faint',
     key: 'text-fg-tertiary',
     value: 'text-fg-primary',
-    ref: 'text-[#3d5ee0] dark:text-[#87a3ff]',
+    ref: 'text-(--ds-text)',
 };
 
 const rows = computed(() =>

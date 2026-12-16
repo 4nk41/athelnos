@@ -728,7 +728,7 @@ const selectClass =
                                 v-model="roleForm.permissions"
                                 type="checkbox"
                                 :value="permission.value"
-                                class="size-4 accent-[#3B7BFF]"
+                                class="size-4 accent-(--ds-primary-bg)"
                             />
                             {{ permission.label }}
                         </label>

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 
-// The pricing section's slow cobalt sky: soft drifting cloud and film grain,
-// drawn on the GPU at half resolution. Without WebGL, and until the first
-// frame, a gradient in the same blues stands in.
+// A slow drifting monochrome cloud field with film grain, drawn on the GPU
+// at half resolution. Without WebGL, and until the first frame, a gradient in
+// matching neutral tones stands in.
 
 const vertex = `
 attribute vec2 a;
@@ -14,7 +14,7 @@ const fragment = `
 precision highp float;
 uniform vec2 u_res;
 uniform float u_time;
-// 0: the pricing section's cobalt sky. 1: dark cloud, for the dark dashboard.
+// 0: deep graphite cloud. 1: near-black cloud, for the dark dashboard.
 uniform float u_tone;
 
 float hash(vec2 p) {
@@ -55,10 +55,10 @@ void main() {
     vec2 q = vec2(fbm(p + vec2(t, 0.0)), fbm(p + vec2(5.2, 1.3) - vec2(0.0, t * 0.6)));
     float c = fbm(p + 2.0 * q + vec2(t * 0.5, 0.0));
 
-    // Deep navy at the top fading into cobalt and a lighter azure low down.
-    vec3 deep = mix(vec3(0.03, 0.10, 0.40), vec3(0.05, 0.055, 0.075), u_tone);
-    vec3 mid = mix(vec3(0.07, 0.29, 0.72), vec3(0.09, 0.11, 0.165), u_tone);
-    vec3 light = mix(vec3(0.32, 0.56, 0.92), vec3(0.18, 0.21, 0.31), u_tone);
+    // Black at the top fading into graphite and a lighter neutral low down.
+    vec3 deep = mix(vec3(0.02, 0.02, 0.02), vec3(0.03, 0.03, 0.03), u_tone);
+    vec3 mid = mix(vec3(0.07, 0.07, 0.07), vec3(0.06, 0.06, 0.06), u_tone);
+    vec3 light = mix(vec3(0.16, 0.16, 0.16), vec3(0.12, 0.12, 0.12), u_tone);
     float g = clamp((1.0 - uv.y) * 0.75 + abs(uv.x - 0.5) * 0.35, 0.0, 1.0);
     vec3 sky = mix(deep, mid, smoothstep(0.0, 0.55, g));
     sky = mix(sky, light, smoothstep(0.6, 1.0, g));
@@ -67,8 +67,8 @@ void main() {
     float bias = smoothstep(0.8, 0.05, uv.y) * 0.5 + abs(uv.x - 0.5) * 0.45 - 0.1;
     float cloud = smoothstep(0.46, 0.8, c + bias * 0.6);
     vec3 cloudCol = mix(
-        mix(vec3(0.55, 0.68, 0.93), vec3(0.25, 0.285, 0.39), u_tone),
-        mix(vec3(0.97, 0.98, 1.0), vec3(0.56, 0.60, 0.72), u_tone),
+        mix(vec3(0.40, 0.40, 0.40), vec3(0.20, 0.20, 0.20), u_tone),
+        mix(vec3(0.86, 0.86, 0.86), vec3(0.42, 0.42, 0.42), u_tone),
         smoothstep(0.45, 0.95, c)
     );
     vec3 col = mix(sky, cloudCol, cloud * mix(0.92, 0.85, u_tone));

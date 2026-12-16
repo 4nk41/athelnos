@@ -403,7 +403,7 @@ const fieldLabel =
                     :class="
                         workspace.logoUrl
                             ? 'bg-surface-card'
-                            : 'bg-linear-to-b from-[#3d6bff] to-[#2a4fd6] shadow-[0_1px_1.5px_rgb(0_0_0/0.5),inset_0_1px_0_rgb(255_255_255/0.22)]'
+                            : 'bg-linear-to-b from-[#3a3a3a] to-[#171717] shadow-[0_1px_1.5px_rgb(0_0_0/0.5),inset_0_1px_0_rgb(255_255_255/0.22)]'
                     "
                     aria-hidden="true"
                 >

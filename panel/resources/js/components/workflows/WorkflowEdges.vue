@@ -163,7 +163,7 @@ function openPortPoint(source: WorkflowNode, port: PortId): Point {
                 v-if="w.state === 'ran'"
                 :d="w.path"
                 fill="none"
-                stroke="#3EC46D"
+                stroke="#9cc7ad"
                 stroke-width="5"
                 stroke-linecap="round"
                 opacity="0.35"
@@ -178,7 +178,7 @@ function openPortPoint(source: WorkflowNode, port: PortId): Point {
                     selection?.type === 'edge' && selection.id === w.edge.id
                         ? 'var(--dash-blue)'
                         : w.state === 'ran'
-                          ? '#4FD47F'
+                          ? '#bfdccb'
                           : 'var(--wf-wire)'
                 "
                 :stroke-width="
@@ -237,7 +237,7 @@ function openPortPoint(source: WorkflowNode, port: PortId): Point {
         class="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-(--wf-port-ring)"
         :class="
             port.ran
-                ? 'bg-[#5FE08F] shadow-[0_0_8px_rgb(62_196_109/0.9)]'
+                ? 'bg-[#bfdccb] shadow-[0_0_8px_rgb(156_199_173/0.7)]'
                 : 'bg-(--wf-port)'
         "
         :style="at(port.point)"

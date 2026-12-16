@@ -74,7 +74,7 @@ const rate = (v: number) => `${size(v)}/s`;
                 :series="[
                     {
                         label: trans('Memory'),
-                        color: '#34D399',
+                        color: themeColour('--ds-chart', '#34D399'),
                         values: history.map((p) => p.mem),
                     },
                 ]"
@@ -89,12 +89,12 @@ const rate = (v: number) => `${size(v)}/s`;
                 :series="[
                     {
                         label: trans('In'),
-                        color: '#A78BFA',
+                        color: themeColour('--ds-text', '#A78BFA'),
                         values: history.map((p) => p.rx),
                     },
                     {
                         label: trans('Out'),
-                        color: '#FBBF24',
+                        color: themeColour('--ds-text-muted', '#FBBF24'),
                         values: history.map((p) => p.tx),
                     },
                 ]"

@@ -254,40 +254,49 @@ onBeforeUnmount(() => {
     --unknown: #a1a1aa;
     --unknown-head: #f4f4f5;
     --empty: #e4e4e7;
+    --focus: #525252;
     color: var(--fg);
     font-size: 14px;
     line-height: 20px;
 }
 .embed.theme-dark {
-    --bg: #161618;
-    --fg: #f7f7f8;
-    --strong: #e4e4e7;
-    --muted: #787882;
-    --edge: #39393f;
-    --line: #29292f;
-    --hover: #1b1b1e;
-    --up-head: #0e493a;
-    --degraded-head: #4a3207;
-    --down-head: #4c1d1f;
-    --unknown: #6b6b75;
-    --unknown-head: #26262b;
-    --empty: #29292f;
+    --bg: #000000;
+    --fg: #f5f5f5;
+    --strong: #f5f5f5;
+    --muted: #a3a3a3;
+    --edge: #1f1f1f;
+    --line: #1f1f1f;
+    --hover: #0a0a0a;
+    --up: #9cc7ad;
+    --up-head: #0c1410;
+    --degraded: #d8b17a;
+    --degraded-head: #16110a;
+    --down: #e08f87;
+    --down-head: #170f0f;
+    --unknown: #737373;
+    --unknown-head: #0f0f0f;
+    --empty: #262626;
+    --focus: #d4d4d4;
 }
 @media (prefers-color-scheme: dark) {
     .embed.theme-auto {
-        --bg: #161618;
-        --fg: #f7f7f8;
-        --strong: #e4e4e7;
-        --muted: #787882;
-        --edge: #39393f;
-        --line: #29292f;
-        --hover: #1b1b1e;
-        --up-head: #0e493a;
-        --degraded-head: #4a3207;
-        --down-head: #4c1d1f;
-        --unknown: #6b6b75;
-        --unknown-head: #26262b;
-        --empty: #29292f;
+        --bg: #000000;
+        --fg: #f5f5f5;
+        --strong: #f5f5f5;
+        --muted: #a3a3a3;
+        --edge: #1f1f1f;
+        --line: #1f1f1f;
+        --hover: #0a0a0a;
+        --up: #9cc7ad;
+        --up-head: #0c1410;
+        --degraded: #d8b17a;
+        --degraded-head: #16110a;
+        --down: #e08f87;
+        --down-head: #170f0f;
+        --unknown: #737373;
+        --unknown-head: #0f0f0f;
+        --empty: #262626;
+        --focus: #d4d4d4;
     }
 }
 
@@ -315,7 +324,7 @@ a {
     text-decoration: none;
 }
 a:focus-visible {
-    outline: 2px solid #2563eb;
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
     border-radius: 4px;
 }

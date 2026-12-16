@@ -360,7 +360,7 @@ function lookAt(path: string): void {
                     >
                         {{ $t('The files say') + ' ' }}
                         <span
-                            class="font-ui-mono text-[#3d5ee0] dark:text-[#87a3ff]"
+                            class="font-ui-mono text-(--ds-text)"
                             v-text="'${{ secrets.NAME }}'"
                         />{{ $t(', never the value.') }}
                     </RailNote>

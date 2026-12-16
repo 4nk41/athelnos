@@ -962,28 +962,31 @@ const updated = computed(() => {
     --sp-unknown: #a1a1aa;
     --sp-unknown-head: #f4f4f5;
     --sp-empty: #e4e4e7;
-    --sp-focus: #2563eb;
+    --sp-focus: #525252;
     background: var(--sp-bg);
     color: var(--sp-text);
     color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
     .status-page {
-        --sp-bg: #161618;
-        --sp-card: #161618;
-        --sp-sunken: #1b1b1e;
-        --sp-edge: #39393f;
-        --sp-line: #29292f;
-        --sp-text: #f7f7f8;
-        --sp-strong: #e4e4e7;
-        --sp-muted: #787882;
-        --sp-up-head: #0e493a;
-        --sp-degraded-head: #4a3207;
-        --sp-down-head: #4c1d1f;
-        --sp-unknown: #6b6b75;
-        --sp-unknown-head: #26262b;
-        --sp-empty: #29292f;
-        --sp-focus: #60a5fa;
+        --sp-bg: #000000;
+        --sp-card: #0a0a0a;
+        --sp-sunken: #0a0a0a;
+        --sp-edge: #1f1f1f;
+        --sp-line: #1f1f1f;
+        --sp-text: #f5f5f5;
+        --sp-strong: #f5f5f5;
+        --sp-muted: #a3a3a3;
+        --sp-up: #9cc7ad;
+        --sp-up-head: #0c1410;
+        --sp-degraded: #d8b17a;
+        --sp-degraded-head: #16110a;
+        --sp-down: #e08f87;
+        --sp-down-head: #170f0f;
+        --sp-unknown: #737373;
+        --sp-unknown-head: #0f0f0f;
+        --sp-empty: #262626;
+        --sp-focus: #d4d4d4;
         color-scheme: dark;
     }
 }

@@ -60,7 +60,11 @@ const levels = [
         tone: 'bg-(--ds-amber)',
         text: 'text-(--ds-amber)',
     },
-    { label: trans('Good'), tone: 'bg-[#3B7BFF]', text: 'text-[#3B7BFF]' },
+    {
+        label: trans('Good'),
+        tone: 'bg-(--ds-text-muted)',
+        text: 'text-(--ds-text-muted)',
+    },
     {
         label: trans('Strong'),
         tone: 'bg-(--ds-green)',

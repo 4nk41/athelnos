@@ -71,7 +71,7 @@ async function copyIp(): Promise<void> {
 
 const focusRing = computed(
     () =>
-        `focus-visible:outline-2 focus-visible:outline-offset-2 ${props.dashboard ? 'focus-visible:outline-(--ds-ring)' : 'focus-visible:outline-[#60A5FA]'}`,
+        `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring)`,
 );
 
 const tone = computed(() =>

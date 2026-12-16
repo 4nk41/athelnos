@@ -183,7 +183,7 @@ onBeforeUnmount(() => {
     --notch-ok: #4ade80;
     --notch-bad: #f87171;
     --notch-warn: #fbbf24;
-    --notch-info: #93c5fd;
+    --notch-info: #d4d4d4;
     --shoulder: 14px;
 
     border-radius: 0 0 20px 20px;
@@ -201,7 +201,7 @@ onBeforeUnmount(() => {
     --notch-ok: #16a34a;
     --notch-bad: #dc2626;
     --notch-warn: #d97706;
-    --notch-info: #2563eb;
+    --notch-info: #525252;
 }
 
 .notch::before,

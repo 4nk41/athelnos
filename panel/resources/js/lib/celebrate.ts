@@ -6,7 +6,7 @@ import { toast } from '@/lib/toast';
 export function burst(): void {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    const colors = ['#3B7BFF', '#8DB4FF', '#1C4BB0', '#22C55E', '#F5F5F5'];
+    const colors = ['#FFFFFF', '#D4D4D4', '#A3A3A3', '#737373', '#F5F5F5'];
     const shared = {
         particleCount: 90,
         spread: 70,

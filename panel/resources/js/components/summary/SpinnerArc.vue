@@ -23,8 +23,8 @@ const id = useId();
                 y2="16"
                 gradientUnits="userSpaceOnUse"
             >
-                <stop stop-color="#3b9cff" />
-                <stop offset="1" stop-color="#3b9cff" stop-opacity="0" />
+                <stop stop-color="currentColor" />
+                <stop offset="1" stop-color="currentColor" stop-opacity="0" />
             </linearGradient>
         </defs>
         <circle

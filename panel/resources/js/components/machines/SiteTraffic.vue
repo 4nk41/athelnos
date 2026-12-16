@@ -288,14 +288,14 @@ const charts = computed(() => {
         bandwidth: [
             {
                 label: trans('Sent'),
-                color: '#A78BFA',
+                color: themeColour('--ds-text-muted', '#A78BFA'),
                 values: points.map((p) => p.bytes),
             },
         ],
         timing: [
             {
                 label: 'p50',
-                color: '#34D399',
+                color: themeColour('--ds-text-muted', '#34D399'),
                 values: points.map((p) => p.p50),
             },
             {

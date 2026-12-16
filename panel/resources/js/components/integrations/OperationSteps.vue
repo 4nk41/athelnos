@@ -60,7 +60,7 @@ async function copy(): Promise<void> {
                         <path
                             d="M8 1.5a6.5 6.5 0 0 1 6.5 6.5"
                             fill="none"
-                            stroke="#3d63ff"
+                            stroke="currentColor"
                             stroke-width="2.2"
                             stroke-linecap="round"
                         />

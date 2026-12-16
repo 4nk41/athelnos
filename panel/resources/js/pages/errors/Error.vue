@@ -57,7 +57,7 @@ const message = computed(() => copy[props.status] ?? copy[500]);
 const retry = computed(() => [419, 429, 500, 503].includes(props.status));
 
 const onBloom =
-    'h-9 border-white bg-white px-4 text-[14px]/5 text-[#16161a] hover:border-[#f1f0ff] hover:bg-[#f1f0ff] focus-visible:outline-white';
+    'h-9 border-white bg-white px-4 text-[14px]/5 text-black hover:border-[#e5e5e5] hover:bg-[#e5e5e5] focus-visible:outline-white';
 
 function reload(): void {
     window.location.reload();
@@ -73,7 +73,7 @@ function back(): void {
     <Head :title="message.title" />
 
     <div
-        class="ds-root relative isolate flex min-h-svh flex-col overflow-hidden bg-[#f7f7f8] font-ui text-white antialiased [color-scheme:light]"
+        class="ds-root relative isolate flex min-h-svh flex-col overflow-hidden bg-black font-ui text-white antialiased [color-scheme:dark]"
     >
         <div
             aria-hidden="true"
@@ -118,7 +118,7 @@ function back(): void {
                 {{ message.title }}
             </h1>
             <p
-                class="mt-4 max-w-[480px] text-[17px]/[26px] tracking-[-0.01em] text-pretty text-[#bcd0fb]"
+                class="mt-4 max-w-[480px] text-[17px]/[26px] tracking-[-0.01em] text-pretty text-neutral-400"
             >
                 {{ message.body }}
             </p>
@@ -163,7 +163,7 @@ function back(): void {
 
         <footer
             v-if="$page.props.brand?.company"
-            class="py-6 text-center text-[12px]/4 text-[#777880]"
+            class="py-6 text-center text-[12px]/4 text-neutral-500"
         >
             {{ `© ${new Date().getFullYear()} ${$page.props.brand?.company}.` }}
         </footer>

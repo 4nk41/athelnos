@@ -13,7 +13,7 @@ let reduced = false;
 
 const DURATION = 1600;
 const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
-const palette = accentPair('#00E5D6', '#C2FF3D');
+const palette = accentPair('#FFFFFF', '#A3A3A3');
 
 onMounted(() => {
     reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

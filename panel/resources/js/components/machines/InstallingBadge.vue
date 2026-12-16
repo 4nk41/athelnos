@@ -39,9 +39,9 @@ const stages: Record<
     'setting-up': {
         label: trans('Setting up'),
         hold: 2600,
-        badge: 'border-[#2F4C80] bg-[#1B2A45]',
-        text: 'text-[#93BBFD]',
-        spinner: 'border-[#60A5FA]/25 border-t-[#60A5FA]',
+        badge: 'border-[#2a2a2a] bg-[#141414]',
+        text: 'text-[#e5e5e5]',
+        spinner: 'border-[#d4d4d4]/25 border-t-[#d4d4d4]',
     },
     done: {
         label: trans('Done'),
@@ -66,7 +66,7 @@ const themedStages: Record<
         badge: 'border-[#C3D5FB] bg-[#EEF4FF] dark:border-[#2F4C80] dark:bg-[#1B2A45]',
         text: 'text-[#1A4FBF] dark:text-[#93BBFD]',
         spinner:
-            'border-[#1F5FE0]/25 border-t-[#1F5FE0] dark:border-[#60A5FA]/25 dark:border-t-[#60A5FA]',
+            'border-[#737373]/25 border-t-[#737373] dark:border-[#d4d4d4]/25 dark:border-t-[#d4d4d4]',
     },
     done: {
         badge: 'border-[#A9DDBB] bg-[#E9F8EE] dark:border-[#1F5136] dark:bg-[#12291C]',

@@ -28,7 +28,7 @@
             }
 
             html.dark {
-                background-color: #181818;
+                background-color: #000000;
             }
         </style>
         @if ($page['component'] === 'status/Embed')
@@ -36,9 +36,9 @@
             <style>
                 html, html.dark, body { background: #ffffff !important; color-scheme: light; }
                 @if ($embedTheme === 'dark')
-                    html, html.dark, body { background: #161618 !important; color-scheme: dark; }
+                    html, html.dark, body { background: #000000 !important; color-scheme: dark; }
                 @elseif ($embedTheme === 'auto')
-                    @media (prefers-color-scheme: dark) { html, html.dark, body { background: #161618 !important; color-scheme: dark; } }
+                    @media (prefers-color-scheme: dark) { html, html.dark, body { background: #000000 !important; color-scheme: dark; } }
                 @endif
             </style>
         @endif

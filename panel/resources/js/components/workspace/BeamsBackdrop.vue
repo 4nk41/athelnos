@@ -2,7 +2,7 @@
 
 <template>
     <div
-        class="pointer-events-none absolute -z-10 overflow-hidden [contain:strict] [--beam-band:#F7F7F6] [--beam-dim:#8FA3C7] [--beam-glow:rgb(196_214_247/0.9)] [--beam-lit:#B9C8E4] dark:[--beam-band:#0C0C0F] dark:[--beam-dim:#33405C] dark:[--beam-glow:rgb(30_52_100/0.9)] dark:[--beam-lit:#5D6F96]"
+        class="pointer-events-none absolute -z-10 overflow-hidden [contain:strict] [--beam-band:#F7F7F6] [--beam-dim:#BDBDB8] [--beam-glow:rgb(0_0_0/0.06)] [--beam-lit:#DEDED8] dark:[--beam-band:#0A0A0A] dark:[--beam-dim:#2A2A2A] dark:[--beam-glow:rgb(255_255_255/0.08)] dark:[--beam-lit:#3A3A3A]"
         aria-hidden="true"
     >
         <div

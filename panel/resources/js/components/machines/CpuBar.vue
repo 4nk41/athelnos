@@ -21,14 +21,14 @@ const barColor = computed(() => {
 
         return props.cpu >= 60
             ? 'bg-[color:var(--ds-chart-warn,#F59E0B)] dark:bg-[color:var(--ds-chart-warn,#FBBF24)]'
-            : 'bg-[color:var(--ds-chart,#3B7BFF)] dark:bg-[color:var(--ds-chart,#60A5FA)]';
+            : 'bg-[color:var(--ds-chart,#262626)] dark:bg-[color:var(--ds-chart,#d4d4d4)]';
     }
 
     if (props.cpu >= 80) {
         return 'bg-[#F87171]';
     }
 
-    return props.cpu >= 60 ? 'bg-[#FBBF24]' : 'bg-[#60A5FA]';
+    return props.cpu >= 60 ? 'bg-[#FBBF24]' : 'bg-[#d4d4d4]';
 });
 
 const emptyBar = computed(() =>

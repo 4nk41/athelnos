@@ -18,10 +18,10 @@ const status = computed(() =>
 
 const tones: Record<Tone, { badge: string; text: string; spinner: string }> = {
     blue: {
-        badge: 'border-[#C3D5FB] bg-[#EEF4FF] dark:border-[#2F4C80] dark:bg-[#1B2A45]',
-        text: 'text-[#1A4FBF] dark:text-[#93BBFD]',
+        badge: 'border-[#d4d4d4] bg-[#f4f4f4] dark:border-[#2a2a2a] dark:bg-[#141414]',
+        text: 'text-[#262626] dark:text-[#e5e5e5]',
         spinner:
-            'border-[#1F5FE0]/25 border-t-[#1F5FE0] dark:border-[#60A5FA]/25 dark:border-t-[#60A5FA]',
+            'border-[#737373]/25 border-t-[#737373] dark:border-[#d4d4d4]/25 dark:border-t-[#d4d4d4]',
     },
     amber: {
         badge: 'border-[#F3D58F] bg-[#FEF6E0] dark:border-[#6B5220] dark:bg-[#3A2C12]',

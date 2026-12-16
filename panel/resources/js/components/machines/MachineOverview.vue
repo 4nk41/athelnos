@@ -455,7 +455,7 @@ const usage = computed(() => {
         {
             key: 'cpu',
             title: trans('CPU'),
-            color: '#3d63ff',
+            color: 'var(--ds-chart)',
             percent: cpuAvg.value,
             value:
                 cpuAvg.value === null
@@ -471,7 +471,7 @@ const usage = computed(() => {
         {
             key: 'memory',
             title: trans('Memory'),
-            color: '#14b8a6',
+            color: 'var(--ds-text-secondary)',
             percent: memory.value?.percent ?? null,
             value: memory.value ? bytesLabel(memory.value.used) : '–',
             of: memory.value
@@ -483,7 +483,7 @@ const usage = computed(() => {
         {
             key: 'disk',
             title: trans('Disk'),
-            color: '#a78bfa',
+            color: 'var(--ds-text-muted)',
             percent: disk ? (disk.used / disk.total) * 100 : null,
             value: disk ? bytesLabel(disk.used) : '–',
             of: disk
@@ -493,7 +493,7 @@ const usage = computed(() => {
         {
             key: 'traffic',
             title: trans('Traffic'),
-            color: '#f0943c',
+            color: 'var(--ds-text-faint)',
             percent: null,
             value: traffic ? bytesLabel(traffic.received + traffic.sent) : '–',
             of: traffic
@@ -1260,7 +1260,7 @@ function resize(): void {
                         <path
                             d="M8 1.12a6.88 6.88 0 0 1 6.88 6.88"
                             fill="none"
-                            stroke="#3d63ff"
+                            stroke="var(--ds-chart)"
                             stroke-width="2.24"
                         />
                     </svg>

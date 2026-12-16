@@ -24,12 +24,12 @@ const START = 135;
 const SWEEP = 270;
 
 const stops = {
-    blue: ['#3d63ff', '#a9bbff'],
-    sky: ['#3b9cff', '#80bfff'],
-    green: ['#3ec46d', '#82d9a0'],
-    teal: ['#14b8a6', '#99f6e4'],
-    amber: ['#f0943c', '#f5b980'],
-    red: ['#f0695a', '#f59d94'],
+    blue: ['#f5f5f5', '#a3a3a3'],
+    sky: ['#d4d4d4', '#8a8a8a'],
+    teal: ['#c4c4c4', '#808080'],
+    green: ['#9cc7ad', '#bfdccb'],
+    amber: ['#d8b17a', '#ebd0a6'],
+    red: ['#e08f87', '#f0b0a9'],
 } as const;
 
 function point(angle: number): [number, number] {

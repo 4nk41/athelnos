@@ -27,7 +27,7 @@ const lit = computed(() =>
             class="h-[22px] w-[5px] shrink-0 rounded-[2px]"
             :class="
                 index <= lit
-                    ? 'bg-linear-to-b from-[#8aa4ff] to-[#3d63ff] shadow-[0_0_6px_0_rgb(61_99_255/0.35)]'
+                    ? 'bg-linear-to-b from-[#8a8a8a] to-[#262626] shadow-[0_0_6px_0_rgb(0_0_0/0.18)] dark:from-[#f5f5f5] dark:to-[#a3a3a3] dark:shadow-[0_0_6px_0_rgb(255_255_255/0.2)]'
                     : 'bg-[#e6e6e6] dark:bg-[#262626]'
             "
         />

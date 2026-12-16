@@ -1,9 +1,9 @@
 const tileColors = [
-    'bg-[#1B2A45] text-[#93BBFD]',
-    'bg-[#3A2A0C] text-[#FBBF24]',
-    'bg-[#14322A] text-[#6EE7B7]',
-    'bg-[#3B1A2A] text-[#F9A8D4]',
-    'bg-[#2A2346] text-[#C4B5FD]',
+    'bg-[#262626] text-[#f5f5f5]',
+    'bg-[#171717] text-[#e5e5e5]',
+    'bg-[#1f1f1f] text-[#d4d4d4]',
+    'bg-[#141414] text-[#c4c4c4]',
+    'bg-[#1a1a1a] text-[#a3a3a3]',
 ];
 
 export function workspaceTileColor(id: number): string {

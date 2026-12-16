@@ -99,10 +99,14 @@ function onPassword(event: Event): void {
 
     <div class="mb-6 flex items-center gap-3">
         <div class="flex grow gap-1.5" aria-hidden="true">
-            <span class="h-1 flex-1 rounded-full bg-[#3B7BFF]" />
+            <span class="h-1 flex-1 rounded-full bg-(--ds-primary-bg)" />
             <span
                 class="h-1 flex-1 rounded-full transition-colors duration-500"
-                :class="step === 2 ? 'bg-[#3B7BFF]' : 'bg-(--ds-border-strong)'"
+                :class="
+                    step === 2
+                        ? 'bg-(--ds-primary-bg)'
+                        : 'bg-(--ds-border-strong)'
+                "
             />
         </div>
         <span class="shrink-0 text-[12px]/4 font-medium text-(--ds-text-muted)">

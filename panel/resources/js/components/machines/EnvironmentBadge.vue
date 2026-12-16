@@ -23,11 +23,11 @@ const variants: Record<
     }
 > = {
     production: {
-        badgeClass: 'border-[#2F4C80] bg-[#1B2A45]',
-        dotClass: 'bg-[#60A5FA] shadow-[0_0_0_2px_#60A5FA33]',
-        textClass: 'text-[#93BBFD]',
+        badgeClass: 'border-[#2a2a2a] bg-[#141414]',
+        dotClass: 'bg-[#d4d4d4] shadow-[0_0_0_2px_#d4d4d433]',
+        textClass: 'text-[#e5e5e5]',
         style: {
-            boxShadow: `#93BBFD38 0px 1px 0px inset, ${badgeShadowTail}`,
+            boxShadow: `#FFFFFF24 0px 1px 0px inset, ${badgeShadowTail}`,
             backgroundImage:
                 'linear-gradient(in oklab 180deg, oklab(33.3% -0.009 -0.070) 0%, oklab(26.7% -0.007 -0.054) 100%)',
         },

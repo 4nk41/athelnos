@@ -83,7 +83,7 @@ const gridLines = [10.81, 98.17, 186.44, 265.7] as const;
             :aria-label="$t('Get started')"
         >
             <div
-                class="relative flex flex-col overflow-clip rounded-[12px] border-[0.5px] border-[#262626] bg-[#181818] px-3.5 pt-3 pb-3.5 font-ui shadow-[0_8px_16px_-8px_rgb(0_0_0/0.35),0_1px_2px_rgb(0_0_0/0.5)]"
+                class="relative flex flex-col overflow-clip rounded-[12px] border-[0.5px] border-[#1f1f1f] bg-[#0c0c0c] px-3.5 pt-3 pb-3.5 font-ui shadow-[0_8px_16px_-8px_rgb(0_0_0/0.35),0_1px_2px_rgb(0_0_0/0.5)]"
             >
                 <div
                     class="relative h-[112px] w-[272px] shrink-0 overflow-clip"
@@ -108,13 +108,13 @@ const gridLines = [10.81, 98.17, 186.44, 265.7] as const;
                         }"
                     />
                     <span
-                        class="absolute top-[90px] left-[60px] h-12 w-[152px] rounded-[50%] bg-[rgb(61_94_240/0.42)] blur-[10px]"
+                        class="absolute top-[90px] left-[60px] h-12 w-[152px] rounded-[50%] bg-[rgb(255_255_255/0.14)] blur-[10px]"
                     />
                     <span
-                        class="absolute top-[111px] left-[30px] h-px w-[212px] bg-[linear-gradient(90deg,rgb(61_94_240/0)_0%,rgb(124_147_255/0.8)_30%,#fff_50%,rgb(124_147_255/0.8)_70%,rgb(61_94_240/0)_100%)] opacity-80"
+                        class="absolute top-[111px] left-[30px] h-px w-[212px] bg-[linear-gradient(90deg,rgb(255_255_255/0)_0%,rgb(255_255_255/0.8)_30%,#fff_50%,rgb(255_255_255/0.8)_70%,rgb(255_255_255/0)_100%)] opacity-80"
                     />
                     <span
-                        class="absolute top-[66px] left-[135.5px] h-[45px] w-px bg-[repeating-linear-gradient(180deg,rgb(124_147_255/0.7)_0_3px,transparent_3px_6px)]"
+                        class="absolute top-[66px] left-[135.5px] h-[45px] w-px bg-[repeating-linear-gradient(180deg,rgb(255_255_255/0.5)_0_3px,transparent_3px_6px)]"
                     />
 
                     <span
@@ -149,13 +149,13 @@ const gridLines = [10.81, 98.17, 186.44, 265.7] as const;
                                     cx="8"
                                     cy="8.5"
                                     r="1.4"
-                                    fill="#3d68ff"
+                                    fill="#a3a3a3"
                                 />
                                 <circle
                                     cx="8"
                                     cy="19.5"
                                     r="1.4"
-                                    fill="#3ec46d"
+                                    fill="#525252"
                                 />
                                 <path
                                     d="M12.5 8.5h8M12.5 19.5h8"

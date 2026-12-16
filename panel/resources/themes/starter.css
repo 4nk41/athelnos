@@ -48,15 +48,15 @@
  */
 
 html:root {
-    --ds-accent: #1c4bb0;
-    --ds-ring: #1c4bb0;
-    --ds-primary-bg: #1c4bb0;
-    --ds-primary-bg-hover: #2257c7;
+    --ds-accent: #171717;
+    --ds-ring: #525252;
+    --ds-primary-bg: #171717;
+    --ds-primary-bg-hover: #000000;
 }
 
 html.dark {
-    --ds-accent: #3b7bff;
-    --ds-ring: #6a9bff;
-    --ds-primary-bg: #2f6bf0;
-    --ds-primary-bg-hover: #3b7bff;
+    --ds-accent: #f5f5f5;
+    --ds-ring: #d4d4d4;
+    --ds-primary-bg: #f5f5f5;
+    --ds-primary-bg-hover: #ffffff;
 }

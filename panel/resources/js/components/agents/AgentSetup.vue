@@ -58,7 +58,7 @@ const elapsed = computed(() => {
 });
 
 const mark =
-    'flex size-7 items-center justify-center rounded-full bg-[#0b1a5c] shadow-[0_0_0_2px_rgb(13_31_110),inset_0_0_0_0.5px_rgb(255_255_255/.18)]';
+    'flex size-7 items-center justify-center rounded-full bg-[#171717] shadow-[0_0_0_2px_rgb(10_10_10),inset_0_0_0_0.5px_rgb(255_255_255/.18)]';
 
 const done = computed(
     () => props.setup.steps.filter((s) => s.state === 'done').length,
@@ -90,7 +90,7 @@ const words = computed(() =>
             :class="
                 isDark
                     ? 'bg-[radial-gradient(75%_60%_at_50%_45%,transparent_0%,rgb(6_7_10/.35)_100%)]'
-                    : 'bg-[linear-gradient(180deg,rgb(8_26_100/.6)_0%,rgb(8_26_100/.3)_45%,rgb(8_26_100/.15)_100%)]'
+                    : 'bg-[linear-gradient(180deg,rgb(0_0_0/.55)_0%,rgb(0_0_0/.3)_45%,rgb(0_0_0/.15)_100%)]'
             "
         />
 
@@ -158,7 +158,7 @@ const words = computed(() =>
                     <span
                         class="relative flex size-6 shrink-0 items-center justify-center rounded-full"
                         :class="{
-                            'bg-white text-[#0b2a8a]': step.state === 'done',
+                            'bg-white text-[#171717]': step.state === 'done',
                             'bg-[#e5484d] text-white': step.state === 'failed',
                             'shadow-[inset_0_0_0_1.5px_rgb(255_255_255/.25)]':
                                 step.state === 'pending' ||
