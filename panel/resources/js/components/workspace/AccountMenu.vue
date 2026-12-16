@@ -28,7 +28,11 @@ import { changeLocale } from '@/lib/locale';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import { logout } from '@/routes';
 import { edit } from '@/routes/profile';
-import { profile as workspaceProfile } from '@/routes/workspace/settings';
+import { edit as securityEdit } from '@/routes/security';
+import {
+    profile as workspaceProfile,
+    security as workspaceSecurity,
+} from '@/routes/workspace/settings';
 import type { Workspace } from '@/types';
 
 type Props = {
@@ -70,6 +74,16 @@ const accountSettings = computed<{ href: string; external: boolean }>(() => {
               external: true,
           }
         : { href: edit().url, external: false };
+});
+const accountSecurity = computed<{ href: string; external: boolean }>(() => {
+    if (page.props.workspace) {
+        return {
+            href: onWorkspace(workspaceSecurity(page.props.workspace.slug)).url,
+            external: false,
+        };
+    }
+
+    return { href: securityEdit().url, external: false };
 });
 const support = computed(
     () =>
@@ -313,6 +327,20 @@ const shortcut =
                         </Link>
                     </DropdownMenuItem>
 
+                    <DropdownMenuItem as-child>
+                        <Link
+                            :href="accountSecurity.href"
+                            prefetch
+                            :class="row"
+                            data-test="account-security-link"
+                        >
+                            <FilledIcon name="lock-fill" :class="icon" />
+                            <span class="min-w-0 flex-1 truncate">{{
+                                $t('Security')
+                            }}</span>
+                        </Link>
+                    </DropdownMenuItem>
+
                     <DropdownMenuSub>
                         <DropdownMenuSubTrigger :class="row">
                             <span
@@ -321,7 +349,7 @@ const shortcut =
                                 v-html="moonFill"
                             />
                             <span class="min-w-0 flex-1 truncate">{{
-                                $t('Theme')
+                                $t('Color mode')
                             }}</span>
                             <span :class="value">{{ themeLabel }}</span>
                             <FilledIcon

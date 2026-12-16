@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Requests\DeleteWorkspaceRequest;
-use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
 use App\Http\Requests\UpdateWorkspaceRequest;
 use App\Models\Activity;
@@ -22,6 +21,7 @@ use App\Support\GitHub\GitHubApp;
 use App\Support\Health\PanelHealth;
 use App\Support\Mail\MailHealth;
 use App\Support\Monitors\AlertKinds;
+use App\Support\Settings\ProfileSettings;
 use App\Support\Updates\PanelBackups;
 use App\Support\Updates\PanelUpdates;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -115,10 +115,17 @@ class WorkspaceSettingsController extends Controller
 
     public function security(TwoFactorAuthenticationRequest $request, Workspace $workspace): Response
     {
-        $canManage = $request->user()->can('manageSettings', $workspace);
-
         return Inertia::render('workspace/settings/Security', [
             ...SecurityController::props($request),
+            'workspace' => $workspace->toPageProps(),
+        ]);
+    }
+
+    public function workspaceSecurity(TwoFactorAuthenticationRequest $request, Workspace $workspace): Response
+    {
+        $canManage = $request->user()->can('manageSettings', $workspace);
+
+        return Inertia::render('workspace/settings/WorkspaceSecurity', [
             'workspace' => $workspace->toPageProps(),
             'canManageSettings' => $canManage,
             'requireTwoFactor' => $workspace->require_two_factor,
@@ -134,7 +141,10 @@ class WorkspaceSettingsController extends Controller
                     ->map(fn (User $member) => ['id' => $member->id, 'name' => $member->name, 'email' => $member->email])
                     ->values()
                 : [],
+            // Extensions that added props to the legacy combined Security page
+            // continue to receive them on the dedicated workspace security page.
             ...app(Extensions::class)->pagePropsFor('workspace/settings/Security', $request, $workspace),
+            ...app(Extensions::class)->pagePropsFor('workspace/settings/WorkspaceSecurity', $request, $workspace),
         ]);
     }
 
@@ -223,15 +233,7 @@ class WorkspaceSettingsController extends Controller
             'chatAccounts' => ChatAccountController::props($workspace, $request->user()),
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),
-            'deleteAccount' => [
-                'hasPassword' => $request->user()->password_set_at !== null,
-                'email' => $request->user()->email,
-                'goes' => $request->user()->ownedWorkspaces()
-                    ->whereDoesntHave('members', fn ($q) => $q->whereKeyNot($request->user()->id))
-                    ->orderBy('name')->pluck('name')->all(),
-                'blocking' => ProfileDeleteRequest::sharedWorkspaces($request->user()),
-                'support' => (string) config('mail.support.address'),
-            ],
+            'deleteAccount' => ProfileSettings::deleteAccount($request->user()),
         ]);
     }
 

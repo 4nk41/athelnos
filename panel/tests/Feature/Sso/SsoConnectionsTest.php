@@ -142,7 +142,7 @@ test('a new connection takes the verified domains no other connection has', func
 test('the settings page lists every connection with its domains, and which connection each domain uses', function () {
     [$workspace, $oidc, $saml] = twoConnections();
 
-    $this->actingAs($workspace->owner)->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/security'))
+    $this->actingAs($workspace->owner)->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/workspace-security'))
         ->assertInertia(fn (Assert $page) => $page
             ->has('sso.connections', 2)
             ->where('sso.connections.0.uid', $oidc->uid)

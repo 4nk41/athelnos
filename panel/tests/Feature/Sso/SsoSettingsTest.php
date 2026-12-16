@@ -74,7 +74,7 @@ test('an OIDC connection is set up, its issuer checked against discovery, its se
     $this->put(ssoHost($workspace, '/settings/sso/'.ssoConnection($workspace)->uid), ['client_secret' => ''])->assertSessionHasNoErrors();
     expect(ssoConnection($workspace)->client_secret)->toBe('shh-secret');
 
-    $this->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/security'))
+    $this->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/workspace-security'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('sso.connections.0.hasClientSecret', true)
             ->where('sso.connections.0.clientId', 'athelnos-client')
@@ -82,7 +82,7 @@ test('an OIDC connection is set up, its issuer checked against discovery, its se
             ->where('sso.connections.0.redirectUri', ssoRoot('/sso/callback/'.ssoConnection($workspace)->uid))
             ->where('sso.connections.0.sharedRedirectUri', false)
             ->where('sso.startUrl', ssoRoot('/sso/'.$workspace->slug)));
-    expect(json_encode($this->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/security'))->viewData('page')))->not->toContain('shh-secret');
+    expect(json_encode($this->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/workspace-security'))->viewData('page')))->not->toContain('shh-secret');
 
     expect(ssoActions($workspace))->toContain('sso.connection_create', 'sso.connection_update');
 });
@@ -232,14 +232,14 @@ test('a test sign-in shows what came back and changes nothing', function () {
     $result = ssoOidcSignIn($this, $workspace, ['email' => 'new.person@acme.com', 'sub' => 'new-sub', 'groups' => ['admins']], '?test=1');
 
     $location = (string) $result->headers->get('Location');
-    expect($location)->toStartWith($workspace->url().'/settings/security?sso_test=');
+    expect($location)->toStartWith($workspace->url().'/settings/workspace-security?sso_test=');
     $this->assertAuthenticatedAs($admin);
     expect(User::query()->where('email', 'new.person@acme.com')->exists())->toBeFalse()
         ->and(SsoIdentity::query()->count())->toBe(0)
         ->and(ssoConnection($workspace)->tested_at)->not->toBeNull()
         ->and(ssoActions($workspace))->toContain('sso.connection_test');
 
-    $this->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/security?'.parse_url($location, PHP_URL_QUERY)))
+    $this->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/workspace-security?'.parse_url($location, PHP_URL_QUERY)))
         ->assertInertia(fn (Assert $page) => $page
             ->where('sso.test.ok', true)
             ->where('sso.test.email', 'new.person@acme.com')
@@ -249,7 +249,7 @@ test('a test sign-in shows what came back and changes nothing', function () {
             ->where('sso.test.linked', false));
 
     $this->actingAs($workspace->owner)
-        ->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/security?'.parse_url($location, PHP_URL_QUERY)))
+        ->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/workspace-security?'.parse_url($location, PHP_URL_QUERY)))
         ->assertInertia(fn (Assert $page) => $page->where('sso.test', null));
 });
 
@@ -259,7 +259,7 @@ test('a failed test sign-in says why', function () {
 
     $result = ssoOidcSignIn($this, $workspace, ['aud' => 'wrong'], '?test=1');
 
-    $this->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/security?'.parse_url((string) $result->headers->get('Location'), PHP_URL_QUERY)))
+    $this->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/workspace-security?'.parse_url((string) $result->headers->get('Location'), PHP_URL_QUERY)))
         ->assertInertia(fn (Assert $page) => $page
             ->where('sso.test.ok', false)
             ->where('sso.test.detail', 'aud doesn’t include the client ID.'));

@@ -19,7 +19,7 @@ const links = computed(() =>
         <div class="flex h-11 items-center gap-0.5">
             <Link
                 v-for="link in links"
-                :key="link.href"
+                :key="link.key"
                 :href="link.href"
                 class="flex h-[30px] shrink-0 items-center gap-2 rounded-[8px] px-2.5 text-[13px]/5 tracking-[-0.01em] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ds-ring)"
                 :class="

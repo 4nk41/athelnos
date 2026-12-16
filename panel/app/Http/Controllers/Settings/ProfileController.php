@@ -9,6 +9,7 @@ use App\Models\AccountEvent;
 use App\Notifications\EmailChanged;
 use App\Support\Audit\AuditContext;
 use App\Support\Audit\Audited;
+use App\Support\Settings\ProfileSettings;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,9 +24,12 @@ class ProfileController extends Controller
     public function edit(Request $request): Response
     {
         return Inertia::render('settings/Profile', [
+            'workspace' => null,
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'hasPassword' => $request->user()->password_set_at !== null,
             'status' => $request->session()->get('status'),
+            'notifications' => null,
+            'deleteAccount' => ProfileSettings::deleteAccount($request->user()),
         ]);
     }
 
@@ -57,7 +61,9 @@ class ProfileController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
 
-        return to_route('profile.edit');
+        // Return to the profile page the form was submitted from: the personal
+        // page, or the workspace account page when saved inside a workspace.
+        return redirect()->back(fallback: route('profile.edit'));
     }
 
     #[Audited]

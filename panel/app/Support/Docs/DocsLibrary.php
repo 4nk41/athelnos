@@ -11,6 +11,7 @@ final class DocsLibrary
      */
     private const SECTIONS = [
         'guides' => ['label' => 'Guides', 'directories' => ['docs']],
+        'reference' => ['label' => 'Reference', 'directories' => ['docs/reference']],
         'daemon' => ['label' => 'Daemon', 'directories' => ['docs/daemon', '../daemon/docs']],
     ];
 

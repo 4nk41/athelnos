@@ -45,7 +45,7 @@ cd athelnos
 sudo bash panel/docker/self-hosted/install.sh
 ```
 
-That runs the image. It asks for the panel's domain and your email; to give them up front, end the command with `--domain=panel.example.com --email=you@example.com`. To read the script first, it's [panel/docker/self-hosted/install.sh](../docker/self-hosted/install.sh); it does the same from a checkout (`sudo bash panel/docker/self-hosted/install.sh --domain=… --email=…`).
+That runs the image. It asks for the panel's domain and your email; to give them up front, end the command with `--domain=panel.example.com --email=you@example.com`. To read the script first, [panel/docker/self-hosted/install.sh](https://github.com/4nk41/athelnos/blob/main/panel/docker/self-hosted/install.sh); it does the same from a checkout (`sudo bash panel/docker/self-hosted/install.sh --domain=… --email=…`).
 
 To build it yourself instead, see [Building the panel yourself](#building-the-panel-yourself) and point the script at it with `--image` and `--version` (any name and tag you built it as). The build needs a clean export of the tracked `daemon/` subtree as the named `daemon` build context, and `panel/` as the build context; the full recipe is below. In short:
 
@@ -522,7 +522,7 @@ The image uses `ATHELNOS_EDITION=self-hosted`. Every feature remains available, 
 
 The free allowance is **two managed servers across all workspaces combined**. Disconnected machines still count. Moving a machine between workspaces does not consume another seat. Imported provider inventory and package-managed agents do not count. Pending join commands reserve capacity until used or expired, usually 15 minutes (60 minutes for cloud provisioning). Replacing your own pending command invalidates the old one.
 
-In a workspace you own, open **Settings › License** as the first account or an installation administrator with settings access. Give the installation UUID to the [offline license issuer](../../tools/athelnos-license/README.md). Paste the returned token to activate or replace the license. The seat count is a total, not a supplement. Optional expiration uses UTC. Keep the panel clock accurate. The panel verifies signatures locally with PHP Sodium, without a network connection. Never put the signing key on a panel or managed server.
+In a workspace you own, open **Settings › License** as the first account or an installation administrator with settings access. Give the installation UUID to the [offline license issuer](https://github.com/4nk41/athelnos/tree/main/tools/athelnos-license). Paste the returned token to activate or replace the license. The seat count is a total, not a supplement. Optional expiration uses UTC. Keep the panel clock accurate. The panel verifies signatures locally with PHP Sodium, without a network connection. Never put the signing key on a panel or managed server.
 
 On upgrade, `ATHELNOS_SELF_HOSTED_MACHINES` no longer sets capacity. Existing machines, jobs, backups and reconnects continue normally after downgrade, expiration, removal or verification failure. Without a valid license the allowance returns to two. A `machine_limit` response blocks only new admissions, even for an earlier unused token. Wait for stale reservations to lapse, remove retired inventory, or install a sufficient license before retrying. Do not disconnect a working daemon to resolve a quota warning.
 

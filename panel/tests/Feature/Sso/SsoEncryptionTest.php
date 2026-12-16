@@ -267,7 +267,7 @@ test('a new SAML connection gets its own 3072-bit encryption key, kept encrypted
         ->and(DB::table('workspace_sso_connections')->value('sp_encryption_private_key'))->not->toContain('PRIVATE KEY')
         ->and($connection->sp_certificate)->toBeNull();
 
-    expect(json_encode($this->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/security'))->viewData('page')))
+    expect(json_encode($this->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/workspace-security'))->viewData('page')))
         ->not->toContain('PRIVATE KEY');
 });
 
@@ -323,7 +323,7 @@ test('the settings page shows each encryption certificate’s fingerprints and e
     $connection = ssoConnection($workspace);
     $der = base64_decode((string) SamlClient::normalizeCertificate((string) $connection->sp_encryption_certificate));
 
-    $this->actingAs($workspace->owner)->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/security'))
+    $this->actingAs($workspace->owner)->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/workspace-security'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('sso.connections.0.requireEncryptedAssertions', true)
             ->where('sso.connections.0.encryptionCertificate.sha256', implode(':', str_split(strtoupper(hash('sha256', $der)), 2)))
@@ -350,7 +350,7 @@ test('a SAML test sign-in says whether the assertion was encrypted', function ()
 
     $result = ssoSamlPost($this, $connection, ssoSamlResponse($connection, ['inResponseTo' => $requestId, 'encrypt' => ssoSpEncryptionKeys()['cert']]), $relay);
 
-    $this->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/security?'.parse_url((string) $result->headers->get('Location'), PHP_URL_QUERY)))
+    $this->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/workspace-security?'.parse_url((string) $result->headers->get('Location'), PHP_URL_QUERY)))
         ->assertInertia(fn (Assert $page) => $page->where('sso.test.ok', true)->where('sso.test.encrypted', true)->where('sso.test.connection', $connection->uid));
 });
 

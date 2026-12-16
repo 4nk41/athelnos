@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Workspace;
+use App\Support\Docs\DocsLibrary;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('docs renders the local documentation index', function () {
@@ -9,12 +10,18 @@ test('docs renders the local documentation index', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('docs/Show')
             ->where('doc', null)
-            ->where('sections', fn ($sections) => collect($sections)->pluck('key')->all() === ['guides', 'daemon']
+            ->where('sections', fn ($sections) => collect($sections)->pluck('key')->all() === ['guides', 'reference', 'daemon']
                 && collect($sections)->firstWhere('key', 'guides')['pages'] !== []
+                && collect($sections)->firstWhere('key', 'reference')['pages'] !== []
                 && collect(collect($sections)->firstWhere('key', 'guides')['pages'])->contains(
                     fn ($page) => $page['slug'] === 'self-hosting'
                         && $page['title'] === 'Self-hosting AthelnOS'
                         && $page['url'] === '/docs/guides/self-hosting',
+                )
+                && collect(collect($sections)->firstWhere('key', 'reference')['pages'])->contains(
+                    fn ($page) => $page['slug'] === 'api-reference'
+                        && $page['title'] === 'API reference'
+                        && $page['url'] === '/docs/reference/api-reference',
                 )));
 });
 
@@ -47,11 +54,80 @@ test('daemon docs are available beside the panel docs', function () {
             ->where('doc.url', '/docs/daemon/deploys'));
 });
 
+test('documented panel guides and the API reference are available', function (string $section, string $page) {
+    $this->get("/docs/{$section}/{$page}")
+        ->assertOk()
+        ->assertInertia(fn (Assert $inertia) => $inertia
+            ->component('docs/Show')
+            ->where('doc.section', $section)
+            ->where('doc.slug', $page)
+            ->where('doc.url', "/docs/{$section}/{$page}")
+            ->where('doc.html', fn (string $html) => trim(strip_tags($html)) !== ''));
+})->with([
+    ['guides', 'api'],
+    ['guides', 'custom-domains'],
+    ['guides', 'agents'],
+    ['guides', 'ai-apps'],
+    ['guides', 'ai-apps-setup'],
+    ['guides', 'domains-and-https'],
+    ['reference', 'api-reference'],
+]);
+
+test('no docs page links to a missing page or a raw markdown file', function () {
+    $index = app(DocsLibrary::class)->index();
+    $visited = [];
+
+    foreach ($index as $section) {
+        foreach ($section['pages'] as $page) {
+            $html = '';
+            $response = $this->get($page['url'])->assertOk();
+            $response->assertInertia(function (Assert $inertia) use (&$html) {
+                $inertia->component('docs/Show')->where('doc.html', function (string $value) use (&$html) {
+                    $html = $value;
+
+                    return true;
+                });
+            });
+
+            preg_match_all('/href="([^"]+)"/', $html, $matches);
+
+            foreach ($matches[1] as $href) {
+                if (str_starts_with($href, '#')) {
+                    continue;
+                }
+
+                expect($href)->not->toStartWith('../')
+                    ->and($href)->not->toStartWith('./')
+                    ->and($href)->not->toMatch('/\.md(?:#|$)/');
+
+                if (! str_starts_with($href, '/')) {
+                    continue;
+                }
+
+                $path = parse_url($href, PHP_URL_PATH) ?: '/';
+
+                if ($path === '/' || $path === route('docs.index', absolute: false)) {
+                    continue;
+                }
+
+                expect($path)->toStartWith('/docs/');
+                $visited[$path] = true;
+            }
+        }
+    }
+
+    foreach (array_unique(array_keys($visited)) as $path) {
+        $this->get($path)->assertOk();
+    }
+
+    expect(array_keys($visited))->toContain('/docs/guides/self-hosting', '/docs/reference/api-reference');
+});
+
 test('missing docs pages return 404', function (string $section, string $page) {
     $this->get("/docs/{$section}/{$page}")->assertNotFound();
 })->with([
     ['guides', 'no-such-page'],
-    ['reference', 'api-reference'],
+    ['reference', 'no-such-page'],
 ]);
 
 test('the Help page points at the local docs and the canonical issues repository', function () {

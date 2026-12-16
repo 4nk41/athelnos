@@ -41,7 +41,7 @@ const results = computed<Result[]>(() => {
         for (const item of group.items) {
             if (matches(item.label, group.label, item.keywords)) {
                 pages.push({
-                    key: item.href,
+                    key: item.key,
                     label: item.label,
                     page: group.inSidebar ? null : group.label,
                     icon: item.icon,
@@ -52,7 +52,7 @@ const results = computed<Result[]>(() => {
             for (const section of item.sections) {
                 if (matches(section.label, item.label, section.keywords)) {
                     sections.push({
-                        key: `${item.href}#${section.anchor}`,
+                        key: `${item.key}#${section.anchor}`,
                         label: section.label,
                         page: item.label,
                         icon: item.icon,
@@ -220,7 +220,7 @@ const row =
                     <SectionLabel>{{ group.label }}</SectionLabel>
                     <Link
                         v-for="link in group.items"
-                        :key="link.href"
+                        :key="link.key"
                         :href="link.href"
                         :class="[
                             row,

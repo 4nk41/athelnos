@@ -76,6 +76,20 @@ function extensionNavIcon(name: string): NavIcon {
     return EXTENSION_ICONS[name] ?? extensionIcon(name);
 }
 
+function routePath(url: string): string {
+    try {
+        return (
+            new URL(url, 'http://localhost').pathname.replace(/\/+$/, '') || '/'
+        );
+    } catch {
+        return (url.split(/[?#]/)[0] ?? '/').replace(/\/+$/, '') || '/';
+    }
+}
+
+function isCurrent(href: string, currentPath: string): boolean {
+    return routePath(href) === currentPath;
+}
+
 export function useSettingsNav(): ComputedRef<Group[]> {
     const page = usePage<{
         workspace: Workspace;
@@ -83,24 +97,19 @@ export function useSettingsNav(): ComputedRef<Group[]> {
         extensions?: { settings: ExtensionSettingsItem[] } | null;
     }>();
 
-    return computed<Group[]>(() =>
-        withExtensions(
+    return computed<Group[]>(() => {
+        const currentPath = routePath(page.url);
+
+        return withExtensions(
             ownGroups(
                 page.props.workspace,
-                page.component,
                 page.props.githubAppSetup === true,
+                currentPath,
             ),
             page.props.extensions?.settings ?? [],
-            page.component,
-        ).map((group) =>
-            group.key === 'account'
-                ? {
-                      ...group,
-                      inSidebar: group.items.some((item) => item.current),
-                  }
-                : group,
-        ),
-    );
+            currentPath,
+        );
+    });
 }
 
 export function backHref(slug: string): string {
@@ -110,7 +119,7 @@ export function backHref(slug: string): string {
 function withExtensions(
     own: Group[],
     extensions: ExtensionSettingsItem[],
-    component: string,
+    currentPath: string,
 ): Group[] {
     return own.map((group) => ({
         ...group,
@@ -118,24 +127,28 @@ function withExtensions(
             ...group.items,
             ...extensions
                 .filter((extension) => extension.group === group.key)
-                .map((extension) => ({
-                    label: extension.label,
-                    description: extension.description || null,
-                    icon: extensionNavIcon(extension.icon),
-                    href: workspacePath(extension.path),
-                    key: extension.component,
-                    current: component === extension.component,
-                    keywords: extension.keywords,
-                    sections: extension.sections,
-                })),
+                .map((extension) => {
+                    const href = workspacePath(extension.path);
+
+                    return {
+                        label: extension.label,
+                        description: extension.description || null,
+                        icon: extensionNavIcon(extension.icon),
+                        href,
+                        key: `extension:${group.key}:${extension.component}`,
+                        current: isCurrent(href, currentPath),
+                        keywords: extension.keywords,
+                        sections: extension.sections,
+                    };
+                }),
         ],
     }));
 }
 
 function ownGroups(
     workspace: Workspace,
-    component: string,
     githubApp: boolean,
+    currentPath: string,
 ): Group[] {
     const slug = workspace.slug;
     const item = (
@@ -151,8 +164,8 @@ function ownGroups(
         description,
         icon,
         href,
-        key: `workspace/settings/${name}`,
-        current: component === `workspace/settings/${name}`,
+        key: `route:${name}:${routePath(href)}`,
+        current: isCurrent(href, currentPath),
         keywords,
         sections,
     });
@@ -239,11 +252,48 @@ function ownGroups(
                     'public uptime incidents',
                 ),
                 item(
-                    trans('Theme'),
+                    trans('Custom theme'),
                     'layers-fill',
                     onWorkspace(settings.theme(slug)).url,
                     'Theme',
                     'custom css colours colors brand look style template ai',
+                    [],
+                    trans('CSS, templates and images for :name.', {
+                        name: workspace.name,
+                    }),
+                ),
+                item(
+                    trans('Workspace security'),
+                    'lock-fill',
+                    onWorkspace(settings.workspaceSecurity(slug)).url,
+                    'WorkspaceSecurity',
+                    'security access sso google sign-in domains domain join require two-factor 2fa policies',
+                    [
+                        {
+                            label: trans('Workspace security'),
+                            anchor: 'workspace-security',
+                            keywords: 'require two-factor 2fa policy',
+                        },
+                        {
+                            label: trans('Verified domains'),
+                            anchor: 'verified-domains',
+                            keywords: 'google domains dns',
+                        },
+                        {
+                            label: trans('Google sign-in'),
+                            anchor: 'google-sign-in',
+                            keywords: 'google domain join auto request',
+                        },
+                        {
+                            label: trans('Single sign-on'),
+                            anchor: 'single-sign-on',
+                            keywords: 'sso saml oidc identity provider',
+                        },
+                    ],
+                    trans(
+                        'Policies for everyone in :name: two-factor, Google sign-in and single sign-on.',
+                        { name: workspace.name },
+                    ),
                 ),
             ],
         },
@@ -368,20 +418,30 @@ function ownGroups(
                     'layout-grid',
                     onWorkspace(settings.appearance(slug)).url,
                     'Appearance',
-                    'theme dark light mode',
+                    'appearance color mode light dark system theme navigation layout sidebar top bar',
+                    [
+                        {
+                            label: trans('Color mode'),
+                            anchor: 'color-mode',
+                            keywords: 'light dark system',
+                        },
+                        {
+                            label: trans('Navigation layout'),
+                            anchor: 'navigation-layout',
+                            keywords: 'sidebar top bar',
+                        },
+                    ],
+                    trans(
+                        'Color mode and navigation layout for you, on this device.',
+                    ),
                 ),
                 item(
                     trans('Security'),
                     'lock-fill',
                     onWorkspace(settings.security(slug)).url,
                     'Security',
-                    'login sign in',
+                    'login sign in password two-factor 2fa passkey devices sessions',
                     [
-                        {
-                            label: trans('Workspace security'),
-                            anchor: 'workspace-security',
-                            keywords: 'require two-factor 2fa',
-                        },
                         {
                             label: trans('Password'),
                             anchor: 'password',
@@ -412,6 +472,9 @@ function ownGroups(
                             keywords: 'log history',
                         },
                     ],
+                    trans(
+                        'Your password, sign-in methods, devices and security activity.',
+                    ),
                 ),
             ],
         },

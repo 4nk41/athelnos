@@ -311,15 +311,15 @@ function shortDate(iso: string | null): string {
 </script>
 
 <template>
-    <Head :title="$t('Theme')" />
+    <Head :title="$t('Custom theme')" />
 
     <div class="flex flex-col">
         <Tile
             id="theme-css"
-            :title="$t('Theme')"
+            :title="$t('Custom theme')"
             :description="
                 $t(
-                    'Your own CSS on top of the dashboard, for everyone in this workspace. Anything can be changed. Edits stay a draft only you see until you publish them.',
+                    'Your own CSS, templates and images on top of the dashboard, for everyone in this workspace. Anything can be changed. Edits stay a draft only you see until you publish them.',
                 )
             "
             :icon="SolarLayers"

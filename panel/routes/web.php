@@ -175,7 +175,7 @@ Route::get('robots.txt', RobotsTxtController::class)->middleware('throttle:60,1'
 Route::middleware('throttle:120,1')->group(function () {
     Route::get('docs', [DocsController::class, 'index'])->name('docs.index');
     Route::get('docs/{section}/{page}', [DocsController::class, 'show'])
-        ->whereIn('section', ['guides', 'daemon'])
+        ->whereIn('section', ['guides', 'reference', 'daemon'])
         ->where('page', '[a-z0-9]+(?:-[a-z0-9]+)*')
         ->name('docs.show');
 });
@@ -678,6 +678,12 @@ Route::domain(Dashboard::host())
         Route::get('settings/security', [WorkspaceSettingsController::class, 'security'])
             ->middleware(RequirePasswordIfSet::class)
             ->name('workspace.settings.security');
+        Route::get('settings/workspace-security', [WorkspaceSettingsController::class, 'workspaceSecurity'])
+            ->middleware(RequirePasswordIfSet::class)
+            ->name('workspace.settings.workspace-security');
+        Route::get('settings/access', [WorkspaceSettingsController::class, 'workspaceSecurity'])
+            ->middleware(RequirePasswordIfSet::class)
+            ->name('workspace.settings.access');
         Route::put('settings/two-factor', [WorkspaceSettingsController::class, 'updateTwoFactor'])->name('workspace.settings.two-factor');
         Route::post('settings/email-domains', [WorkspaceEmailDomainController::class, 'store'])->middleware('throttle:20,1')->name('workspace.settings.email-domains.store');
         Route::post('settings/email-domains/{emailDomain}/check', [WorkspaceEmailDomainController::class, 'check'])->middleware('throttle:20,1')->name('workspace.settings.email-domains.check');

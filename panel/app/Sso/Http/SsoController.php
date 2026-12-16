@@ -430,7 +430,7 @@ class SsoController extends Controller
         $key = Str::random(32);
         Cache::put('sso:test:'.$key, $result + ['user' => $request->user()?->id, 'workspace' => $workspace->id, 'at' => now()->toIso8601String()], self::TEST_SECONDS);
 
-        return redirect()->away(rtrim($workspace->url(), '/').'/settings/security?sso_test='.$key.'#single-sign-on');
+        return redirect()->away(rtrim($workspace->url(), '/').'/settings/workspace-security?sso_test='.$key.'#single-sign-on');
     }
 
     /** @return array<string, mixed>|null */

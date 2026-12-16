@@ -230,7 +230,7 @@ test('the settings page lists linked people by email and last use, never the IdP
     $workspace->members()->attach($admin, ['role' => 'admin']);
     ssoConnection($workspace)->identities()->create(['user_id' => $owner->id, 'subject' => 'secret-subject-1', 'email' => 'boss@acme.com', 'last_login_at' => now()]);
 
-    $page = $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/security'))->viewData('page');
+    $page = $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/workspace-security'))->viewData('page');
     $identity = $page['props']['sso']['connections'][0]['identities'][0];
 
     expect(json_encode($page))->not->toContain('secret-subject-1')

@@ -63,9 +63,13 @@ class IdentityServiceProvider extends ServiceProvider
         $extensions->addMiddleware(Extensions::PASSWORD_SIGN_IN, SteerToSso::class);
         $extensions->addSignInHooks(new SsoSignInHooks);
 
-        $extensions->addPageProps('workspace/settings/Security', fn (Request $request, ?Workspace $workspace) => [
+        $ssoPageProps = fn (Request $request, ?Workspace $workspace) => [
             'sso' => $workspace !== null && $request->user()?->can('manageSettings', $workspace) === true ? WorkspaceSsoController::props($request, $workspace) : null,
-        ]);
+        ];
+        // Keep the legacy combined page key for extensions, and provide the
+        // dedicated workspace security page's own key.
+        $extensions->addPageProps('workspace/settings/Security', $ssoPageProps);
+        $extensions->addPageProps('workspace/settings/WorkspaceSecurity', $ssoPageProps);
         // A self-hosted install only offers SSO at sign-in once a workspace has set it up.
         $extensions->addPageProps('auth/Login', fn (Request $request) => [
             'ssoSteer' => $request->session()->get(SsoRequirement::FLASH),

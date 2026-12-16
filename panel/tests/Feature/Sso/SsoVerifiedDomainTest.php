@@ -43,7 +43,7 @@ test('without Google sign-in, a domain verified here lets SSO be required', func
 
     $this->actingAs($workspace->owner)
         ->withSession(['auth.password_confirmed_at' => time()])
-        ->get(ssoHost($workspace, '/settings/security'))
+        ->get(ssoHost($workspace, '/settings/workspace-security'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('sso.verifiedDomains', ['acme.com'])
             ->where('sso.requireSso', true));

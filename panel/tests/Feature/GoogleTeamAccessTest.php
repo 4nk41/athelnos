@@ -416,9 +416,9 @@ test('the owner always gets in, however they signed in', function () {
     $workspace = verifiedDomainFor(join: 'off', attributes: ['require_google_sign_in' => true]);
 
     $this->actingAs($workspace->owner)->withSession([GoogleTeamAccess::VIA => 'password', 'auth.password_confirmed_at' => time()])
-        ->get(gtaHost($workspace, '/settings/security'))
+        ->get(gtaHost($workspace, '/settings/workspace-security'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('workspace/settings/Security')
+        ->assertInertia(fn (Assert $page) => $page->component('workspace/settings/WorkspaceSecurity')
             ->where('googleSignIn.requireGoogle', true));
 
     $this->actingAs($workspace->owner)

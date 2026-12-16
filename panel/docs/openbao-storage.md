@@ -1,6 +1,6 @@
 # OpenBao: from file storage to raft
 
-OpenBao 2.7.0 removed the `file` storage backend ([changelog](https://github.com/openbao/openbao/blob/main/CHANGELOG.md#270), "Remove `file` storage backend support"). The catalog's OpenBao used it on `openbao/openbao:latest`, so a new install stopped at start with `unknown storage type file`. The template now uses integrated storage (raft) with one node, on `openbao/openbao:2.7`. The data is in the same volume as before, in `/openbao/file/raft`.
+OpenBao 2.7.0 removed the `file` storage backend ([changelog](https://github.com/openbao/openbao/releases), "Remove `file` storage backend support"). The catalog's OpenBao used it on `openbao/openbao:latest`, so a new install stopped at start with `unknown storage type file`. The template now uses integrated storage (raft) with one node, on `openbao/openbao:2.7`. The data is in the same volume as before, in `/openbao/file/raft`.
 
 ## Apps you already deployed
 

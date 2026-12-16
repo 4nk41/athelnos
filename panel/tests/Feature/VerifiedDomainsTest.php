@@ -23,7 +23,7 @@ function vdSecurity(Workspace $workspace, ?User $user = null): TestResponse
 {
     return test()->actingAs($user ?? $workspace->owner)
         ->withSession(['auth.password_confirmed_at' => time()])
-        ->get(vdHost($workspace, '/settings/security'));
+        ->get(vdHost($workspace, '/settings/workspace-security'));
 }
 
 function vdVerify(Workspace $workspace, string $name = 'acme.com'): WorkspaceEmailDomain
@@ -44,7 +44,7 @@ test('verified domains show on Pro and Scale without Google sign-in set up', fun
     $workspace->emailDomains()->create(['domain' => 'acme.com']);
 
     vdSecurity($workspace)->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->component('workspace/settings/Security')
+        ->component('workspace/settings/WorkspaceSecurity')
         ->where('googleSignIn', null)
         ->where('emailDomains.available', true)
         ->has('emailDomains.domains', 1)

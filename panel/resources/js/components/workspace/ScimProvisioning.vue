@@ -244,7 +244,7 @@ const code =
                         <Link
                             :href="
                                 workspacePath(
-                                    '/settings/security#verified-domains',
+                                    '/settings/workspace-security#verified-domains',
                                 )
                             "
                             class="underline underline-offset-2"
