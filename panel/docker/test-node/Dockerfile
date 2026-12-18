@@ -1,7 +1,7 @@
 # A fresh Ubuntu 24.04 "VPS" for testing AthelnOS locally: real systemd (the
 # daemon installs as a systemd service), its own Docker for deploys, and SSH
 # for backup receivers. Built and started by docker/test-node/up.sh.
-FROM ubuntu:24.04
+FROM ubuntu:24.10
 
 ENV DEBIAN_FRONTEND=noninteractive \
     container=docker

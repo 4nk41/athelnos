@@ -33,7 +33,7 @@
 # pull request when a tag moves (.github/dependabot.yml).
 
 FROM composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 AS composer
-FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS node
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS node
 
 # Buildx can replace this stage with the named local build context. Without
 # it, COPY fails against an empty stage instead of looking up a registry image.
