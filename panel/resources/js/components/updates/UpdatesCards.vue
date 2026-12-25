@@ -26,9 +26,55 @@ const checkedNote = computed(() => {
             : trans('checking :count machines', { count: String(checking) });
     }
 
-    return summary.newestCheck
-        ? trans('checked :when', { when: shortAgo(summary.newestCheck) })
+    const newest = summary.newestCurrentCheck ?? summary.newestCheck;
+    if (newest) {
+        return trans('checked :when', { when: shortAgo(newest) });
+    }
+
+    return summary.freshness.stale > 0 || summary.freshness.unknown > 0
+        ? trans('no current check')
         : trans('not checked yet');
+});
+
+const freshnessLine = computed(() => {
+    const parts = [
+        trans(':count current', {
+            count: String(summary.freshness.current),
+        }),
+    ];
+    if (summary.freshness.stale) {
+        parts.push(
+            trans(':count stale', {
+                count: String(summary.freshness.stale),
+            }),
+        );
+    }
+    if (summary.freshness.unknown) {
+        parts.push(
+            trans(':count partly checked', {
+                count: String(summary.freshness.unknown),
+            }),
+        );
+    }
+    if (summary.freshness.never) {
+        parts.push(
+            trans(':count not checked', {
+                count: String(summary.freshness.never),
+            }),
+        );
+    }
+
+    return parts.join(' · ');
+});
+
+const oldestNote = computed(() => {
+    const oldest = summary.oldestCurrentCheck ?? summary.checkedAt;
+
+    return oldest
+        ? trans('oldest current check :when', {
+              when: shortAgo(oldest),
+          })
+        : null;
 });
 
 const share = (part: number, whole: number) =>
@@ -37,17 +83,24 @@ const share = (part: number, whole: number) =>
 const stats = computed(
     () =>
         [
-            { label: trans('Packages'), value: summary.packages },
+            {
+                label: trans('Packages'),
+                value: summary.packages,
+                title: trans('Waiting packages from current checks'),
+            },
             {
                 label: trans('Machines'),
                 value: summary.machines,
                 unit: trans('of :total', { total: String(summary.total) }),
+                title: trans(
+                    'Machines with waiting updates from current checks',
+                ),
             },
             {
                 label: trans('Restarts'),
                 value: summary.restartNeeded,
                 title: trans(
-                    'Machines that need a restart, of the machine or of some services, to finish updating',
+                    'Machines on current checks that need a restart, of the machine or of some services, to finish updating',
                 ),
             },
             {
@@ -90,14 +143,18 @@ const levels = computed(() =>
     }),
 );
 
-const securityNote = computed(() =>
-    security.updates === 0
-        ? trans('nothing waiting')
-        : trans(':updates updates in :packages packages', {
-              updates: String(security.updates),
-              packages: String(security.packages),
-          }),
-);
+const securityNote = computed(() => {
+    if (security.updates === 0) {
+        return summary.freshness.current < summary.total
+            ? trans('nothing waiting in current checks')
+            : trans('nothing waiting');
+    }
+
+    return trans(':updates updates in :packages packages', {
+        updates: String(security.updates),
+        packages: String(security.packages),
+    });
+});
 
 type Line = {
     key: string;
@@ -193,7 +250,7 @@ const rolloutNote = computed(() => {
                 <GaugeDial
                     :value="share(summary.machines, summary.total)"
                     :readout="String(summary.updates)"
-                    :label="$t('Waiting')"
+                    :label="$t('Waiting now')"
                     tone="amber"
                 />
                 <GaugeDial
@@ -204,6 +261,12 @@ const rolloutNote = computed(() => {
                 />
                 <StatGrid :stats="[...stats]" class="max-sm:hidden" />
             </div>
+            <p
+                class="mt-2 flex flex-wrap items-center gap-x-2 text-[12px]/4 text-fg-muted"
+            >
+                <span>{{ freshnessLine }}</span>
+                <span v-if="oldestNote">· {{ oldestNote }}</span>
+            </p>
         </DashTray>
 
         <DashTray

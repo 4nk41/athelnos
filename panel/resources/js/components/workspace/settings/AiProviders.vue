@@ -418,7 +418,7 @@ const field =
                             }}<template v-if="selfHosted">
                                 {{
                                     $t(
-                                        'For one on your own network, like Ollama, set MONITORS_ALLOW_PRIVATE=true.',
+                                        'For one on your own network, like Ollama, add its exact scheme://host[:port] to ATHELNOS_ALLOWED_INTEGRATION_AI_ORIGINS. Loopback, link-local and reserved ranges are always refused.',
                                     )
                                 }}</template
                             ></span

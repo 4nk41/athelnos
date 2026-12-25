@@ -2,6 +2,7 @@
 
 namespace App\Support\Integrations\N8n;
 
+use App\Enums\DestinationFeature;
 use App\Support\Integrations\IntegrationFailed;
 use App\Support\Integrations\PinnedAddress;
 use App\Support\Integrations\ProviderClient;
@@ -89,6 +90,6 @@ final class N8nClient extends ProviderClient
 
     protected function request(): PendingRequest
     {
-        return parent::request()->withOptions(PinnedAddress::options($this->instance));
+        return parent::request()->withOptions(PinnedAddress::options($this->instance, 'url', DestinationFeature::IntegrationN8n));
     }
 }

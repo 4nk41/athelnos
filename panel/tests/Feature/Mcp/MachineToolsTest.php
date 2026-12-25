@@ -80,13 +80,14 @@ test('tools are listed by what the connection and role allow', function () {
 
     $all = collect(mcpRequest($workspace, mcpKey($workspace), 'tools/list')->json('result.tools'))->keyBy('name');
     expect($all->keys()->all())->toEqualCanonicalizing([
-        'list_machines', 'get_machine', 'update_machine', 'set_machine_icon', 'remove_machine_icon',
+        'list_machines', 'list_discovered_systemd_services', 'list_kernel_events', 'get_machine', 'get_machine_history', 'update_machine', 'set_machine_icon', 'remove_machine_icon',
+        'get_mount_health', 'list_expected_mounts', 'save_expected_mount', 'remove_expected_mount',
         'list_machine_groups', 'create_machine_group', 'update_machine_group', 'delete_machine_group',
         'list_machine_policies', 'create_machine_policy', 'update_machine_policy',
         'start_maintenance', 'end_maintenance', 'rescan_machine', 'check_updates', 'get_updates_result',
         'install_updates', 'install_packages', 'reboot_machine', 'add_machine', 'get_machine_connection_status', 'remove_machine',
-        'get_firewall', 'open_port', 'close_port', 'get_disk_usage', 'clear_machine_data',
-        'list_package_updates', 'create_package_rollout', 'get_package_rollout', 'list_vulnerabilities',
+        'get_firewall', 'open_port', 'close_port', 'get_disk_usage', 'get_filesystem_capacity', 'clear_machine_data',
+        'list_package_updates', 'create_package_rollout', 'get_package_rollout', 'list_vulnerabilities', 'list_proxmox_guests',
     ]);
     foreach (['remove_machine', 'reboot_machine', 'delete_machine_group', 'install_updates', 'close_port', 'clear_machine_data', 'create_package_rollout'] as $name) {
         expect($all[$name]['annotations']['destructiveHint'])->toBeTrue()
@@ -99,11 +100,11 @@ test('tools are listed by what the connection and role allow', function () {
         ->and($all['update_machine']['annotations']['readOnlyHint'])->toBeFalse();
 
     $read = collect(mcpRequest($workspace, mcpKey($workspace, scopes: [Scopes::READ]), 'tools/list')->json('result.tools'))->pluck('name');
-    expect($read->all())->toEqualCanonicalizing(['list_machines', 'get_machine', 'list_machine_groups', 'list_machine_policies', 'rescan_machine', 'get_updates_result', 'get_machine_connection_status', 'get_firewall', 'list_package_updates', 'get_package_rollout', 'list_vulnerabilities'])
+    expect($read->all())->toEqualCanonicalizing(['list_machines', 'list_discovered_systemd_services', 'list_kernel_events', 'get_machine', 'get_machine_history', 'get_mount_health', 'list_expected_mounts', 'list_machine_groups', 'list_machine_policies', 'rescan_machine', 'get_updates_result', 'get_machine_connection_status', 'get_firewall', 'get_disk_usage', 'get_filesystem_capacity', 'list_package_updates', 'get_package_rollout', 'list_vulnerabilities', 'list_proxmox_guests'])
         ->and($all['check_updates']['annotations']['readOnlyHint'])->toBeFalse();
 
     $viewer = collect(mcpRequest($workspace, machineToolsViewer($workspace), 'tools/list')->json('result.tools'))->pluck('name');
-    expect($viewer->all())->toEqualCanonicalizing(['list_machines', 'get_machine', 'list_machine_groups', 'list_machine_policies', 'rescan_machine', 'get_updates_result', 'get_firewall', 'list_package_updates', 'get_package_rollout', 'list_vulnerabilities']);
+    expect($viewer->all())->toEqualCanonicalizing(['list_machines', 'list_discovered_systemd_services', 'list_kernel_events', 'get_machine', 'get_machine_history', 'get_mount_health', 'list_expected_mounts', 'list_machine_groups', 'list_machine_policies', 'rescan_machine', 'get_updates_result', 'get_firewall', 'get_disk_usage', 'get_filesystem_capacity', 'list_package_updates', 'get_package_rollout', 'list_vulnerabilities', 'list_proxmox_guests']);
 });
 
 test('list_machines filters, sorts and pages like the machines page', function () {

@@ -6,12 +6,14 @@ use App\Models\DaemonEnrolment;
 use App\Models\Integration;
 use App\Models\IntegrationOperation;
 use App\Models\IntegrationServer;
+use App\Models\IntegrationSyncState;
 use App\Models\Machine;
 use App\Support\Integrations\Capability;
 use App\Support\Integrations\IntegrationFailed;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\IpUtils;
+use Throwable;
 
 /**
  * The servers in connected cloud accounts, and the machines they are.
@@ -40,22 +42,34 @@ final class CloudServers
             return collect();
         }
 
+        IntegrationSyncState::recordAttempt($integration);
         try {
             $servers = $manager->servers($integration);
         } catch (IntegrationFailed $e) {
+            IntegrationSyncState::recordFailure($integration, $e->reason);
             self::failed($integration, $e);
+            throw $e;
+        } catch (Throwable $e) {
+            IntegrationSyncState::recordFailure($integration, IntegrationSyncState::UNEXPECTED);
             throw $e;
         }
 
-        DB::transaction(function () use ($integration, $servers): void {
-            $seen = [];
-            foreach ($servers as $server) {
-                $seen[] = $server->id;
-                $row = IntegrationServer::query()->firstOrNew(['integration_id' => $integration->id, 'server_id' => $server->id]);
-                $row->forceFill(['name' => $server->name, 'details' => $server->toArray(), 'synced_at' => now()])->save();
-            }
-            $integration->servers()->whereNotIn('server_id', $seen === [] ? [''] : $seen)->delete();
-        });
+        try {
+            DB::transaction(function () use ($integration, $servers): void {
+                $seen = [];
+                foreach ($servers as $server) {
+                    $seen[] = $server->id;
+                    $row = IntegrationServer::query()->firstOrNew(['integration_id' => $integration->id, 'server_id' => $server->id]);
+                    $row->forceFill(['name' => $server->name, 'details' => $server->toArray(), 'synced_at' => now()])->save();
+                }
+                $integration->servers()->whereNotIn('server_id', $seen === [] ? [''] : $seen)->delete();
+            });
+        } catch (Throwable $e) {
+            IntegrationSyncState::recordFailure($integration, IntegrationSyncState::UNEXPECTED);
+            throw $e;
+        }
+
+        IntegrationSyncState::recordSuccess($integration);
 
         $integration->forceFill([
             'meta' => [...($integration->meta ?? []), 'servers' => count($servers)],

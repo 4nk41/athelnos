@@ -36,10 +36,14 @@ use App\Support\Logs\LogIngest;
 use App\Support\Logs\LogSkipRules;
 use App\Support\Machines\CloudflareTunnel;
 use App\Support\Machines\DaemonUpdateNotices;
+use App\Support\Machines\DiscoveredSystemdServices;
 use App\Support\Machines\InventoryShape;
+use App\Support\Machines\KernelEvents;
 use App\Support\Machines\MachineDisks;
+use App\Support\Machines\MachineDriveHealth;
 use App\Support\Machines\MachineMetadata;
 use App\Support\Machines\MachineVitals;
+use App\Support\Machines\MountHealth;
 use App\Support\Machines\PackageUpdates;
 use App\Support\Machines\Readme\MachineReadmes;
 use App\Support\Machines\SshAccess;
@@ -51,6 +55,7 @@ use App\Support\Traffic\ExistingSites;
 use App\Support\Traffic\TrafficSwitch;
 use App\Support\Workflows\WorkflowEngine;
 use App\Support\Workflows\WorkflowEvents;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use RuntimeException;
@@ -93,6 +98,7 @@ class DaemonGatewayController extends Controller
             'hello.log_skip' => ['nullable', 'array'],
             'hello.security_watch' => ['nullable', 'boolean'],
             'hello.error_reports' => ['nullable', 'boolean'],
+            'hello.kernel_events' => ['nullable', 'boolean'],
             'hello.discovery' => ['nullable', 'boolean'],
             'hello.logs' => ['nullable', 'boolean'],
             'hello.updates_automatic' => ['nullable', 'boolean'],
@@ -134,7 +140,7 @@ class DaemonGatewayController extends Controller
         }
 
         $reported = array_filter(
-            array_intersect_key($data['hello'], array_flip(['discovery', 'logs', 'log_ip_masking', 'security_watch', 'error_reports', 'updates_automatic'])),
+            array_intersect_key($data['hello'], array_flip(['discovery', 'logs', 'log_ip_masking', 'security_watch', 'error_reports', 'kernel_events', 'updates_automatic'])),
             fn ($value) => $value !== null,
         );
         if (array_key_exists('pinned_version', $request->input('hello', []))) {
@@ -185,6 +191,7 @@ class DaemonGatewayController extends Controller
             'envelopes.*.v' => ['required', 'integer', 'in:1'],
             'envelopes.*.kind' => ['required', 'string', 'max:40'],
             'envelopes.*.payload' => ['required', 'array'],
+            'envelopes.*.ts' => ['sometimes', 'nullable', 'integer'],
         ]);
 
         // After a gap in every machine's reports, all get time to come back.
@@ -192,7 +199,13 @@ class DaemonGatewayController extends Controller
         $changes = ['last_seen_at' => now(), 'disconnected_at' => null];
         $traffic = [];
         $firstInventory = $machine->inventory === null;
+        $previousInventory = $machine->inventory;
+        /** @var list<array{inventory: array<string, mixed>, membership: list<string>|null, scanned_at: int}> $catalogues */
+        $catalogues = [];
+        $catalogueScannedAt = null;
         $vitals = MachineVitals::of($machine);
+        $snapshotTs = $machine->filesystem_snapshot_at?->getTimestamp();
+        $mountSnapshotTs = $machine->mount_snapshot_at?->getTimestamp();
         foreach ($data['envelopes'] as $envelope) {
             $payload = $envelope['payload'];
             switch ($envelope['kind']) {
@@ -208,13 +221,36 @@ class DaemonGatewayController extends Controller
                     if (($payload['kind'] ?? null) === SecretReferences::TOKEN_USED) {
                         SecretReferences::tokenUsed($machine, $payload);
                     }
+                    $eventKind = is_string($payload['kind'] ?? null) ? mb_strtolower(trim($payload['kind'])) : null;
+                    if (in_array($eventKind, KernelEvents::KINDS, true)) {
+                        $eventData = is_array($payload['data'] ?? null) ? $payload['data'] : [];
+                        KernelEvents::ingest($machine, [[
+                            'kind' => $eventKind,
+                            'severity' => $payload['severity'] ?? null,
+                            'source' => $eventData['source'] ?? $payload['source'] ?? null,
+                            'ts' => $eventData['ts'] ?? $eventData['timestamp'] ?? $payload['ts'] ?? $payload['timestamp'] ?? $envelope['ts'] ?? null,
+                            'summary' => $payload['summary'] ?? null,
+                            'detail' => $payload['detail'] ?? null,
+                            'data' => $eventData,
+                        ]]);
+                    }
+                    break;
+                case 'kernel_events':
+                    KernelEvents::ingest($machine, $payload['events'] ?? $payload);
                     break;
                 case 'facts':
                     $changes['facts'] = $payload;
                     $changes = [...$changes, ...MachineMetadata::fromFacts($machine, $payload, DaemonFacts::provider($payload))];
                     $changes['ip_address'] = DaemonFacts::address($payload, $machine->ip_address);
                     break;
+                case 'mount_probes':
+                    $changes['mount_probe_snapshot'] = MountHealth::storedProbes($payload['probes'] ?? $payload);
+                    $changes['mount_probe_snapshot_at'] = now();
+                    break;
                 case 'telemetry':
+                    if (array_key_exists('kernel_events', $payload)) {
+                        KernelEvents::ingest($machine, $payload['kernel_events']);
+                    }
                     $services = [];
                     $readings = [];
                     foreach ($payload['samples'] ?? [] as $sample) {
@@ -233,9 +269,23 @@ class DaemonGatewayController extends Controller
                             $changes['memory_used_mb'] = max(0, (int) floor($sample['mem_used'] / 1048576));
                         }
                         if (isset($sample['disks']) && is_array($sample['disks'])) {
+                            $ts = is_numeric($sample['ts'] ?? null) ? (int) $sample['ts'] : now()->getTimestamp();
+                            $ts = min($ts, now()->getTimestamp());
                             $disks = self::disks($sample['disks'], $changes['facts'] ?? $machine->facts);
-                            $changes['disks'] = $disks;
-                            $changes['disk_percent'] = MachineDisks::fullest($disks);
+                            if ($disks !== [] && ($snapshotTs === null || $ts > $snapshotTs)) {
+                                $changes['filesystem_snapshot'] = $disks;
+                                $changes['filesystem_snapshot_at'] = CarbonImmutable::createFromTimestamp($ts);
+                                $changes['filesystem_metrics'] = self::diskMetrics($sample['disks'], $disks, $ts, $snapshotTs);
+                                $changes['disks'] = $disks;
+                                $changes['disk_percent'] = MachineDisks::fullest($disks);
+                                $snapshotTs = $ts;
+                            }
+                            $measurements = MountHealth::storedMeasurements($sample['disks']);
+                            if ($measurements !== [] && ($mountSnapshotTs === null || $ts > $mountSnapshotTs)) {
+                                $changes['mount_snapshot'] = $measurements;
+                                $changes['mount_snapshot_at'] = CarbonImmutable::createFromTimestamp($ts);
+                                $mountSnapshotTs = $ts;
+                            }
                         }
                         $readings[] = $this->machineReading($sample, $changes['facts'] ?? $machine->facts);
                     }
@@ -253,6 +303,15 @@ class DaemonGatewayController extends Controller
                         // What runs outside the services, measured beside them.
                         $changes['other_processes'] = self::otherProcesses($payload['other']);
                     }
+                    if (is_array($payload['drives'] ?? null)) {
+                        // Read-only per-drive SMART/NVMe health, as the daemon last observed it.
+                        $changes['drive_health'] = MachineDriveHealth::stored($payload['drives']);
+                    }
+                    if (is_array($payload['mount_probes'] ?? $payload['mountProbes'] ?? null)) {
+                        // Bounded mount probe state reported by the daemon, never checked from the panel.
+                        $changes['mount_probe_snapshot'] = MountHealth::storedProbes($payload['mount_probes'] ?? $payload['mountProbes']);
+                        $changes['mount_probe_snapshot_at'] = now();
+                    }
                     if ($services !== []) {
                         $changes['service_stats'] = array_slice($services, 0, 200, true);
                         $this->recordServiceHistory($machine, $changes['service_stats']);
@@ -265,15 +324,25 @@ class DaemonGatewayController extends Controller
                     break;
                 case 'inventory':
                     // Kept as the protocol says it is, whatever was sent: everything that reads an inventory relies on its shape.
+                    $raw = $payload;
                     $payload = InventoryShape::clean($payload);
                     if ($payload === null) {
                         return response()->json(['error' => 'Invalid inventory report.', 'code' => 'inventory_invalid'], 422);
                     }
+                    $scannedAt = is_numeric($raw['scanned_at'] ?? null) ? max(0, (int) $raw['scanned_at']) : 0;
                     if (($payload['scanned_at'] ?? 0) >= ($machine->inventory_scanned_at === null ? 0 : $machine->inventory_scanned_at->timestamp)) {
                         $changes['inventory'] = $payload;
                         $changes['inventory_scanned_at'] = now()->setTimestamp((int) ($payload['scanned_at'] ?? time()));
                         $changes['rescan_wanted_at'] = null;
                         $changes['services_count'] = ServiceLabels::shownCount($machine, $payload['services']);
+                        if ($catalogueScannedAt === null || $scannedAt > $catalogueScannedAt) {
+                            $catalogues[] = [
+                                'inventory' => $payload,
+                                'membership' => InventoryShape::systemdMembership($raw),
+                                'scanned_at' => $scannedAt,
+                            ];
+                            $catalogueScannedAt = $scannedAt;
+                        }
                     }
                     break;
                 case 'job_update':
@@ -438,6 +507,19 @@ class DaemonGatewayController extends Controller
             }
         }
         $machine->forceFill($changes)->save();
+        foreach ($catalogues as $catalogue) {
+            try {
+                DiscoveredSystemdServices::record(
+                    $machine,
+                    $catalogue['inventory'],
+                    $catalogue['membership'],
+                    $catalogue['scanned_at'],
+                    is_array($previousInventory) ? $previousInventory : null,
+                );
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
         if ($traffic !== []) {
             TrafficRollup::ingest($machine, $traffic);
         }
@@ -715,6 +797,53 @@ class DaemonGatewayController extends Controller
                 app(JobAlerts::class)->deployFinished($job);
             }
         })->always();
+    }
+
+    /**
+     * The newest per-mount inode and I/O readings, kept beside the cleansed
+     * disk list so the alert watcher can apply per-mount thresholds.
+     *
+     * @param  array<int, mixed>  $samples
+     * @param  list<array{mount: string, used: int, total: int}>  $disks
+     * @return list<array{mount: string, inode_percent: int|null, io_mbps: float|null, at: int}>
+     */
+    private static function diskMetrics(array $samples, array $disks, int $ts, ?int $previousTs): array
+    {
+        $rawByMount = [];
+        foreach (array_slice($samples, 0, 64) as $sample) {
+            if (! is_array($sample) || ! is_string($sample['mount'] ?? null)) {
+                continue;
+            }
+            $rawByMount[substr($sample['mount'], 0, 200)] = $sample;
+        }
+
+        $metrics = [];
+        $seconds = $previousTs !== null && $ts > $previousTs ? $ts - $previousTs : null;
+        foreach ($disks as $disk) {
+            $raw = $rawByMount[$disk['mount']] ?? null;
+            $inodePercent = null;
+            $ioMbps = null;
+            if (is_array($raw)) {
+                $inodesUsed = is_numeric($raw['inodes_used'] ?? null) ? max(0, (int) $raw['inodes_used']) : 0;
+                $inodesFree = is_numeric($raw['inodes_free'] ?? null) ? max(0, (int) $raw['inodes_free']) : 0;
+                if ($inodesUsed + $inodesFree > 0) {
+                    $inodePercent = (int) floor($inodesUsed / ($inodesUsed + $inodesFree) * 100);
+                }
+                $bytes = (is_numeric($raw['read_bytes'] ?? null) ? max(0, (float) $raw['read_bytes']) : 0.0)
+                    + (is_numeric($raw['write_bytes'] ?? null) ? max(0, (float) $raw['write_bytes']) : 0.0);
+                if ($seconds !== null && $bytes > 0) {
+                    $ioMbps = round($bytes / $seconds / 1048576, 2);
+                }
+            }
+            $metrics[] = [
+                'mount' => $disk['mount'],
+                'inode_percent' => $inodePercent,
+                'io_mbps' => $ioMbps,
+                'at' => $ts,
+            ];
+        }
+
+        return $metrics;
     }
 
     /**

@@ -51,7 +51,9 @@ x-panel: &panel
         # Off by default; set DAEMON_INSTALL_READY=true in .env to offer
         # the install command once the release source is configured.
         DAEMON_INSTALL_READY: '${DAEMON_INSTALL_READY:-false}'
-        DAEMON_COMMANDS_ENABLED: 'true'
+        # Command execution is off by default; set DAEMON_COMMANDS_ENABLED=true
+        # in .env to let the panel run commands on machines.
+        DAEMON_COMMANDS_ENABLED: '${DAEMON_COMMANDS_ENABLED:-false}'
         # Behind a Cloudflare Tunnel machines can't connect on the panel's
         # name, so the gateway gets its own, pointing straight here.
         ATHELNOS_GATEWAY_HOST: ${ATHELNOS_GATEWAY_HOST:-}

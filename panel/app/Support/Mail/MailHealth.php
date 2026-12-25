@@ -55,6 +55,18 @@ class MailHealth
         return null;
     }
 
+    public static function delivers(): bool
+    {
+        $default = (string) config('mail.default');
+        $transport = self::transport($default);
+        if (in_array($transport, ['failover', 'roundrobin'], true)) {
+            return collect((array) config("mail.mailers.{$default}.mailers", []))
+                ->contains(fn (mixed $name): bool => is_string($name) && ! in_array(self::transport($name), ['log', 'array', ''], true));
+        }
+
+        return $transport !== '' && ! in_array($transport, ['log', 'array'], true);
+    }
+
     /**
      * @return array{mailer: string, transport: string, routes: list<array{mailer: string, transport: string, host: string|null}>, delivers: bool, from: string|null, lastSentAt: string|null, failures: list<array{id: int, mailer: string, error: string, at: string}>}
      */

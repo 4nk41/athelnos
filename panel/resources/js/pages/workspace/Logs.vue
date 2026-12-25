@@ -64,6 +64,36 @@ type Filters = {
     range: string | null;
 };
 
+type CollectionSource = {
+    machineId: number;
+    machineName: string;
+    lastReceiptAt: string | null;
+    lastAcceptedAt: string | null;
+    lastDropReason: string | null;
+    lastDroppedAt: string | null;
+    state: 'never' | 'received' | 'dropped' | 'accepted';
+};
+
+type CollectionStatus = {
+    quota: {
+        kept: number;
+        dropped: number;
+        admittedBytes: number;
+        droppedBytes: number;
+        rowLimit: number;
+        byteLimit: number;
+        fullAt: string | null;
+        resetsAt: string;
+        exempt: boolean;
+        headroom: 'ok' | 'near' | 'full';
+    };
+    captureWindow: {
+        ms: number;
+        seconds: number;
+    };
+    sources: CollectionSource[];
+};
+
 const selfHosted = useSelfHosted();
 
 // With a machine picked, an agent can start from its recent logs.
@@ -87,12 +117,68 @@ const props = defineProps<{
         fullAt: string | null;
         resetsAt: string;
     };
+    collection: CollectionStatus;
     logStore: {
         external: boolean;
         status: 'ok' | 'unreachable';
         error: string | null;
     };
 }>();
+
+const DROP_REASON_LABELS: Record<string, string> = {
+    outside_window: trans('Outside capture window'),
+    quota_full: trans('Daily row limit reached'),
+    storage_full: trans('Byte limit reached'),
+    logs_disabled: trans('Logs disabled'),
+    invalid_line: trans('Invalid line'),
+    buffer_full: trans('Buffer full'),
+    other: trans('Other'),
+};
+
+function formatBytes(value: number): string {
+    if (!Number.isFinite(value) || value <= 0) return '0 B';
+    const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+    let size = value;
+    let unit = 0;
+    while (size >= 1024 && unit < units.length - 1) {
+        size /= 1024;
+        unit++;
+    }
+    const digits = size >= 10 || unit === 0 ? 0 : 1;
+
+    return `${size.toFixed(digits)} ${units[unit]}`;
+}
+
+function collectionTime(iso: string | null): string {
+    if (!iso) return trans('Unknown');
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return trans('Unknown');
+
+    return date.toLocaleString([], {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+    });
+}
+
+function dropReasonLabel(reason: string | null): string {
+    if (!reason) return trans('Unknown');
+    return DROP_REASON_LABELS[reason] ?? trans('Other');
+}
+
+function sourceStateLabel(source: CollectionSource): string {
+    if (source.state === 'never' || !source.lastReceiptAt)
+        return trans('No receipt yet');
+    if (source.state === 'dropped' || source.lastDropReason)
+        return source.lastAcceptedAt
+            ? trans('Accepted, with drops')
+            : trans('Dropped');
+    if (source.state === 'accepted') return trans('Accepted');
+
+    return trans('Received');
+}
 
 const fixWithAgentHref = computed(
     () =>
@@ -1029,6 +1115,132 @@ watch(live, (on) => {
                 }}
             </p>
         </div>
+
+        <section
+            v-if="collection"
+            class="mb-4 rounded-xl border border-(--ds-divider) bg-(--ds-card) px-4 py-3 text-[12px]/5"
+            :aria-label="$t('Collection status')"
+        >
+            <div
+                class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
+            >
+                <h2
+                    class="text-[11px] font-semibold tracking-wide text-(--ds-text-muted) uppercase"
+                >
+                    {{ $t('Collection status') }}
+                </h2>
+                <span class="text-[11px] text-(--ds-text-faint)">
+                    {{ $t('Read only') }} · {{ $t('Capture window') }}
+                    {{ collection.captureWindow.seconds.toLocaleString() }}s
+                    <template v-if="collection.quota.headroom !== 'ok'">
+                        ·
+                        {{
+                            collection.quota.headroom === 'full'
+                                ? $t('Quota full')
+                                : $t('Approaching quota')
+                        }}
+                    </template>
+                </span>
+            </div>
+
+            <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-4">
+                <div class="min-w-0">
+                    <dt class="text-[11px] text-(--ds-text-faint)">
+                        {{ $t('Rows today') }}
+                    </dt>
+                    <dd
+                        class="truncate font-medium text-(--ds-text-secondary) tabular-nums"
+                    >
+                        {{ collection.quota.kept.toLocaleString() }} /
+                        {{ collection.quota.rowLimit.toLocaleString() }}
+                    </dd>
+                    <dd
+                        class="truncate text-[11px] text-(--ds-text-muted) tabular-nums"
+                    >
+                        {{ $t('Dropped') }}
+                        {{ collection.quota.dropped.toLocaleString() }}
+                    </dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-[11px] text-(--ds-text-faint)">
+                        {{ $t('Bytes today') }}
+                    </dt>
+                    <dd
+                        class="truncate font-medium text-(--ds-text-secondary) tabular-nums"
+                    >
+                        {{ formatBytes(collection.quota.admittedBytes) }} /
+                        {{ formatBytes(collection.quota.byteLimit) }}
+                    </dd>
+                    <dd
+                        class="truncate text-[11px] text-(--ds-text-muted) tabular-nums"
+                    >
+                        {{ $t('Dropped') }}
+                        {{ formatBytes(collection.quota.droppedBytes) }}
+                    </dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-[11px] text-(--ds-text-faint)">
+                        {{ $t('Resets') }}
+                    </dt>
+                    <dd class="truncate text-(--ds-text-secondary)">
+                        {{ collectionTime(collection.quota.resetsAt) }}
+                    </dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-[11px] text-(--ds-text-faint)">
+                        {{ $t('Limits') }}
+                    </dt>
+                    <dd class="truncate text-[11px] text-(--ds-text-muted)">
+                        {{
+                            collection.quota.exempt
+                                ? $t('External store, quota exempt')
+                                : $t('Daily usage and byte ceiling')
+                        }}
+                    </dd>
+                </div>
+            </dl>
+
+            <div
+                v-if="collection.sources.length > 0"
+                class="mt-2.5 border-t border-(--ds-divider) pt-2"
+            >
+                <div
+                    v-for="source in collection.sources"
+                    :key="source.machineId"
+                    class="grid gap-x-3 gap-y-0.5 py-1 text-[11px]/4.5 sm:grid-cols-[minmax(0,1fr)_auto]"
+                >
+                    <div class="min-w-0">
+                        <span
+                            class="block truncate font-medium text-(--ds-text-secondary)"
+                        >
+                            {{ source.machineName }}
+                        </span>
+                        <span class="text-(--ds-text-muted)">
+                            {{ sourceStateLabel(source) }}
+                            <template v-if="source.lastDropReason">
+                                · {{ dropReasonLabel(source.lastDropReason) }}
+                            </template>
+                        </span>
+                    </div>
+                    <div
+                        class="flex flex-wrap gap-x-3 gap-y-0.5 text-(--ds-text-faint) tabular-nums sm:justify-end"
+                    >
+                        <span>
+                            {{ $t('Receipt') }}
+                            {{ collectionTime(source.lastReceiptAt) }}
+                        </span>
+                        <span>
+                            {{ $t('Accepted') }}
+                            {{ collectionTime(source.lastAcceptedAt) }}
+                        </span>
+                        <span v-if="source.lastDroppedAt">
+                            {{ $t('Dropped') }}
+                            {{ collectionTime(source.lastDroppedAt) }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </section>
 
         <p
             v-if="deleteNote"

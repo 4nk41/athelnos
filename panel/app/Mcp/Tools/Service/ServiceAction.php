@@ -6,7 +6,9 @@ use App\Mcp\McpContext;
 use App\Mcp\Schema;
 use App\Mcp\Scopes;
 use App\Mcp\Tool;
+use App\Mcp\ToolError;
 use App\Support\Deploys\AppNodes;
+use App\Support\Machines\WatchOnly;
 
 abstract class ServiceAction extends Tool
 {
@@ -51,6 +53,9 @@ abstract class ServiceAction extends Tool
     {
         $data = $this->validate($arguments, $this->rules());
         [$machine, $service] = ServiceWork::find($context, $data);
+        if (($reason = WatchOnly::serviceRefusal($machine, $service, $this->action())) !== null) {
+            throw new ToolError($reason);
+        }
         ServiceWork::requireManaged($service);
         $this->check($data, $service);
 

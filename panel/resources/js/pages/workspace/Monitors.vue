@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { CirclePause, CircleX, Ellipsis, Lock, Plus } from '@lucide/vue';
+import {
+    CircleAlert,
+    CircleHelp,
+    CirclePause,
+    CircleX,
+    Ellipsis,
+    Lock,
+    Plus,
+} from '@lucide/vue';
 import { trans } from 'laravel-vue-i18n';
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
@@ -21,6 +29,7 @@ import ToolbarButton from '@/components/dash/ToolbarButton.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import AlertsDialog from '@/components/monitors/AlertsDialog.vue';
 import MonitorDialog from '@/components/monitors/MonitorDialog.vue';
+import MonitorSchedulerHealth from '@/components/monitors/MonitorSchedulerHealth.vue';
 import MonitorTabs from '@/components/monitors/MonitorTabs.vue';
 import {
     address,
@@ -34,12 +43,14 @@ import {
     percent,
     relative,
     shortError,
+    statusLook,
     uptimeTone,
 } from '@/components/monitors/monitors';
 import type {
     MachineOption,
     MonitorRow,
     MonitorStatus,
+    SchedulerHealth,
 } from '@/components/monitors/monitors';
 import IncidentDialog from '@/components/status/IncidentDialog.vue';
 import type { Incident } from '@/components/status/IncidentDialog.vue';
@@ -69,6 +80,7 @@ import type { Workspace, WorkspaceAccess } from '@/types';
 const props = defineProps<{
     workspace: Workspace;
     monitors: MonitorRow[];
+    schedulerHealth: SchedulerHealth;
     uptime: number | null;
     machines: MachineOption[];
     limit: number;
@@ -123,6 +135,8 @@ const counts = computed(() => ({
     down: props.monitors.filter((m) => m.status === 'down').length,
     paused: props.monitors.filter((m) => m.status === 'paused').length,
     pending: props.monitors.filter((m) => m.status === 'pending').length,
+    stale: props.monitors.filter((m) => m.status === 'stale').length,
+    unknown: props.monitors.filter((m) => m.status === 'unknown').length,
 }));
 
 const pills = computed(() =>
@@ -130,6 +144,16 @@ const pills = computed(() =>
         [
             { value: 'all', label: trans('All'), count: counts.value.all },
             { value: 'down', label: trans('Down'), count: counts.value.down },
+            {
+                value: 'stale',
+                label: trans('Stale'),
+                count: counts.value.stale,
+            },
+            {
+                value: 'unknown',
+                label: trans('Unknown'),
+                count: counts.value.unknown,
+            },
             { value: 'up', label: trans('Up'), count: counts.value.up },
             {
                 value: 'paused',
@@ -221,7 +245,7 @@ const stats = computed<[Stat, Stat, Stat, Stat]>(() => [
 
 type Look = {
     key: string;
-    kind: 'down' | 'cert' | 'paused';
+    kind: 'down' | 'stale' | 'unknown' | 'cert' | 'paused';
     title: string;
     line: string;
     faint: string | null;
@@ -244,6 +268,36 @@ const needsLook = computed<Look[]>(() => {
             faint: error
                 ? error.charAt(0).toLowerCase() + error.slice(1)
                 : null,
+            monitor: m,
+        });
+    }
+    for (const m of props.monitors.filter((m) => m.status === 'stale')) {
+        const at = m.lastScheduledCheckAt ?? m.lastCheckedAt;
+        out.push({
+            key: `stale-${m.id}`,
+            kind: 'stale',
+            title: m.name,
+            line: at
+                ? trans('Scheduled checks are stale, last result :time', {
+                      time: relative(at, now.value),
+                  })
+                : trans('Scheduled checks are stale'),
+            faint: null,
+            monitor: m,
+        });
+    }
+    for (const m of props.monitors.filter((m) => m.status === 'unknown')) {
+        const at = m.lastCheckedAt ?? m.lastScheduledCheckAt;
+        out.push({
+            key: `unknown-${m.id}`,
+            kind: 'unknown',
+            title: m.name,
+            line: at
+                ? trans('Current status is unknown, last checked :time', {
+                      time: relative(at, now.value),
+                  })
+                : trans('Current status is unknown'),
+            faint: null,
             monitor: m,
         });
     }
@@ -344,12 +398,40 @@ function badge(m: MonitorRow): { status: DashStatus; label: string } {
             return { status: 'down', label: trans('Down') };
         case 'paused':
             return { status: 'stopped', label: trans('Paused') };
+        case 'stale':
+            return { status: 'pending', label: trans('Stale') };
+        case 'unknown':
+            return { status: 'stopped', label: trans('Unknown') };
         default:
             return { status: 'pending', label: trans('Checking') };
     }
 }
 
+function hasNoStoredResult(m: MonitorRow): boolean {
+    return (
+        !m.lastCheckedAt &&
+        !m.lastScheduledCheckAt &&
+        (m.lastStatus === 'pending' || m.lastStatus === 'paused')
+    );
+}
+
+function lastResultDetail(m: MonitorRow): string {
+    if (hasNoStoredResult(m)) return trans('No check recorded');
+
+    const last = statusLook[m.lastStatus].label;
+    const at = m.lastCheckedAt ?? m.lastScheduledCheckAt;
+
+    return at
+        ? trans('Last: :status · :time', {
+              status: last,
+              time: relative(at, now.value),
+          })
+        : trans('Last: :status', { status: last });
+}
+
 function statusDetail(m: MonitorRow): string {
+    if (m.status === 'stale' || m.status === 'unknown')
+        return lastResultDetail(m);
     if (m.status === 'down') {
         const error = shortError(m.error);
 
@@ -358,7 +440,12 @@ function statusDetail(m: MonitorRow): string {
             .join(', ');
     }
     if (m.status === 'pending')
-        return m.error ? (shortError(m.error) ?? '') : '';
+        return m.error
+            ? (shortError(m.error) ?? '')
+            : hasNoStoredResult(m)
+              ? trans('No check recorded')
+              : lastResultDetail(m);
+    if (hasNoStoredResult(m)) return trans('No check recorded');
 
     return m.since ? lasting(m.since, now.value) : '';
 }
@@ -497,7 +584,9 @@ onMounted(() => {
             !editOpen.value &&
             !bulkBusy.value
         ) {
-            router.reload({ only: ['monitors', 'uptime', 'incidents'] });
+            router.reload({
+                only: ['monitors', 'uptime', 'incidents', 'schedulerHealth'],
+            });
         }
     }, 15000);
     window.addEventListener('keydown', onKey);
@@ -581,6 +670,12 @@ onBeforeUnmount(() => {
             </div>
 
             <template v-else>
+                <div class="px-5 pt-3.5">
+                    <MonitorSchedulerHealth
+                        :health="schedulerHealth"
+                        :now="now"
+                    />
+                </div>
                 <div
                     class="grid grid-cols-1 gap-3 px-5 pt-3.5 pb-1 md:grid-cols-2 xl:grid-cols-[480px_minmax(0,1fr)_minmax(0,1fr)] xl:[&>*]:min-h-[214px]"
                 >
@@ -657,6 +752,16 @@ onBeforeUnmount(() => {
                                 <CircleX
                                     v-if="item.kind === 'down'"
                                     class="size-4 text-status-down"
+                                    :stroke-width="2"
+                                />
+                                <CircleAlert
+                                    v-else-if="item.kind === 'stale'"
+                                    class="size-4 text-status-pending"
+                                    :stroke-width="2"
+                                />
+                                <CircleHelp
+                                    v-else-if="item.kind === 'unknown'"
+                                    class="size-4 text-fg-muted"
                                     :stroke-width="2"
                                 />
                                 <Lock
@@ -919,12 +1024,15 @@ onBeforeUnmount(() => {
                         <DashTd>
                             <StatusBadge v-bind="badge(monitor)" />
                             <span
-                                class="max-w-[72px] truncate text-[12px]/4 tracking-[-0.005em]"
+                                class="max-w-[92px] truncate text-[12px]/4 tracking-[-0.005em]"
                                 :class="
                                     monitor.status === 'down'
                                         ? 'text-status-down'
-                                        : 'text-fg-tertiary'
+                                        : monitor.status === 'stale'
+                                          ? 'text-status-pending'
+                                          : 'text-fg-tertiary'
                                 "
+                                :title="statusDetail(monitor)"
                                 >{{ statusDetail(monitor) }}</span
                             >
                         </DashTd>

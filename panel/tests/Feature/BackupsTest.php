@@ -117,7 +117,7 @@ test('an S3 bucket is checked with a test upload, and its keys are kept encrypte
         && str_starts_with($r->header('Authorization')[0], 'AWS4-HMAC-SHA256 Credential=AKIA1/'));
 });
 
-test('an S3 endpoint that points into a private network is refused before anything is sent, except on self-hosted', function () {
+test('an S3 endpoint that points into a private network is refused unless its exact origin is allowlisted', function () {
     [$workspace, , $base] = backupWorkspace();
     $add = fn () => $this->actingAs($workspace->owner)->post($base.'/backup-destinations', [
         'type' => 's3', 'name' => 'LAN', 'endpoint' => 'minio.internal.example:9000', 'region' => 'us-east-1',
@@ -127,7 +127,7 @@ test('an S3 endpoint that points into a private network is refused before anythi
     $add()->assertSessionHasErrors(['probe' => "Couldn't reach minio.internal.example:9000, or it points into a private network."]);
     Http::assertNotSent(fn (GatewayRequest $r) => $r->method() === 'PUT');
 
-    config()->set('athelnos.edition', 'self-hosted');
+    config()->set('destinations.allowed.backup_storage', ['https://minio.internal.example:9000']);
     $add()->assertSessionHasNoErrors();
     Http::assertSent(fn (GatewayRequest $r) => $r->method() === 'PUT' && $r->url() === 'https://minio.internal.example:9000/worlds/.athelnos-check');
     expect(BackupDestination::query()->count())->toBe(1);

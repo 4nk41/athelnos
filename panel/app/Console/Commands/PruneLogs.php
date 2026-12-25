@@ -18,6 +18,7 @@ use App\Models\ServiceSample;
 use App\Models\TrafficRollup;
 use App\Models\Workspace;
 use App\Models\WorkspaceLogStore;
+use App\Support\Logs\LogAdmission;
 use App\Support\Logs\LogCounts;
 use App\Support\Logs\LogStore;
 use Illuminate\Console\Command;
@@ -49,10 +50,39 @@ class PruneLogs extends Command
                 $external = LogStore::isExternal($workspace);
 
                 try {
-                    $deleted += LogEntry::on($connection)
+                    /** @var array<string, array{rows: int, bytes: int}> $purgedDays */
+                    $purgedDays = [];
+                    $expiredRows = 0;
+                    LogEntry::on($connection)
+                        ->whereIn('machine_id', $machines)
+                        ->where('logged_at', '<', $cutoff)
+                        ->select(['id', 'machine_id', 'service_key', 'service', 'logged_at', 'level', 'stream', 'message'])
+                        ->chunkById(1000, function ($chunk) use (&$purgedDays, &$expiredRows): void {
+                            foreach ($chunk as $row) {
+                                $day = LogAdmission::utcDay((int) $row->logged_at);
+                                $purgedDays[$day] ??= ['rows' => 0, 'bytes' => 0];
+                                $purgedDays[$day]['rows']++;
+                                $purgedDays[$day]['bytes'] += LogAdmission::bytesForRow([
+                                    'service_key' => $row->service_key,
+                                    'service' => $row->service,
+                                    'level' => $row->level,
+                                    'stream' => $row->stream,
+                                    'message' => $row->message,
+                                ]);
+                                $expiredRows++;
+                            }
+                        });
+
+                    $deletedNow = LogEntry::on($connection)
                         ->whereIn('machine_id', $machines)
                         ->where('logged_at', '<', $cutoff)
                         ->delete();
+                    $deleted += $deletedNow;
+                    if ($deletedNow === $expiredRows && $deletedNow > 0) {
+                        foreach ($purgedDays as $day => $totals) {
+                            LogAdmission::releasePurged($workspace, $day, $totals['rows'], $totals['bytes']);
+                        }
+                    }
                     LogCounts::prune(array_values($workspace->machines->map(fn (Machine $machine) => $machine->id)->all()), $cutoff, $connection);
                 } catch (QueryException|PDOException $e) {
                     if (! $external) {

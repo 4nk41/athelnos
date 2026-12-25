@@ -10,6 +10,7 @@ use App\Models\Workspace;
 use App\Models\WorkspaceLogStore;
 use App\Support\Audit\AuditContext;
 use App\Support\Audit\Audited;
+use App\Support\Logs\LogCollectionStatus;
 use App\Support\Logs\LogCounts;
 use App\Support\Logs\LogDeletion;
 use App\Support\Logs\LogQuota;
@@ -82,6 +83,7 @@ class LogController extends Controller
             'hasOlder' => fn () => $load()['lines']->count() > self::PAGE,
             'retentionDays' => $workspace->logRetentionDays(),
             'quota' => LogQuota::today($workspace),
+            'collection' => LogCollectionStatus::summary($workspace),
             'canDelete' => Gate::allows('manageMachines', $workspace),
             'shipping' => fn () => $load()['shipping'],
             'logStore' => fn () => $load()['store'],

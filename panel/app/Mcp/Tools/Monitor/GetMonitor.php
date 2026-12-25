@@ -9,6 +9,7 @@ use App\Mcp\Tool;
 use App\Models\Monitor;
 use App\Models\MonitorCheck;
 use App\Models\MonitorIncident;
+use App\Support\Monitors\MonitorSchedulerHealth;
 use App\Support\Monitors\TelegramAlerts;
 use DateTimeInterface;
 use Illuminate\Validation\Rule;
@@ -29,8 +30,8 @@ final class GetMonitor extends Tool
 
     public function description(): string
     {
-        return 'Returns one uptime monitor as its page shows it: what it checks and every setting (interval, timeout, expected status, keyword, linked machine), its status and the last error, uptime (last 24 h and 7 days from its checks, 30 and 90 days from daily totals; percent, null before any check), daily uptime for the last `days` days (default 30, up to 90), response times over `range` (24h default, or 7d: average, fastest and slowest of passing checks, failed checks, and a 24-point series), the latest checks (default 20) and incidents (stretches it was down, with cause and length; openIncident is the current one), the HTTPS certificate’s expiry, and alertState: '
-            .'whether alerts are on for it, muted (until when, or because its machine is in maintenance), which channels the workspace sends to, and wouldAlert (an alert would go out now if it went down). Checks are kept for 7 days.';
+        return 'Returns one uptime monitor as its page shows it: what it checks and every setting (interval, timeout, expected status, keyword, header assertion, redirect/final destination assertions, DNS record type and expected value, linked machine), its currentStatus (authoritative for current state: up; down; pending; paused; stale when scheduled checks stopped arriving; unknown), the legacy status (last debounced result: up; down; pending; paused), since when that result changed, lastCheckedAt (last probe time, including manual checks), lastScheduledCheckAt (last scheduled check time), the last error, uptime (last 24 h and 7 days from its checks, 30 and 90 days from daily totals; percent, null before any check), daily uptime for the last `days` days (default 30, up to 90), response times over `range` (24h default, or 7d: average, fastest and slowest of passing checks, failed checks, and a 24-point series), the latest checks (default 20, each with details such as the matched header, redirect chain/final URL or DNS records, without secrets) and incidents (stretches it was down, with cause and length; openIncident is the current one), the HTTPS certificate’s expiry, and alertState: '
+            .'whether alerts are on for it, muted (until when, or because its machine is in maintenance), which channels the workspace sends to, and wouldAlert (an alert would go out now if it went down). The response also includes schedulerHealth at the top level: scheduler (healthy, stale or unknown), probe (healthy, stale, unknown or failed) and ISO timestamps lastTickAt, lastStartedAt, lastSuccessfulRunAt and lastFailedRunAt, with no internals. A manual check changes lastCheckedAt and may change status, but not lastScheduledCheckAt or scheduled health. Checks are kept for 7 days.';
     }
 
     public function inputSchema(): array
@@ -82,6 +83,7 @@ final class GetMonitor extends Tool
                     'ms' => $c->response_ms,
                     'statusCode' => $c->status_code,
                     'error' => $c->error,
+                    'details' => $c->details,
                 ])->values()->all(),
             'certificate' => $monitor->isHttps() ? [
                 'expiresAt' => $monitor->ssl_expires_at?->toIso8601String(),
@@ -93,6 +95,7 @@ final class GetMonitor extends Tool
                 'channels' => ['email' => $email, 'webhook' => $webhook, 'telegram' => $telegram],
                 'wouldAlert' => $monitor->alerts && ! $alerts['muted'] && ! $monitor->paused && ($email || $webhook || $telegram),
             ],
+            'schedulerHealth' => MonitorSchedulerHealth::snapshot(),
         ];
     }
 

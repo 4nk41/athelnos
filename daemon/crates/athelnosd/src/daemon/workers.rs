@@ -13,6 +13,9 @@ use tracing::{error, info, warn};
 use super::app::App;
 use super::EXIT_RESTART;
 
+/// How often drive health is read; the latest snapshot rides each telemetry batch.
+const DRIVE_HEALTH_INTERVAL: i64 = 300;
+
 pub fn spawn_all(app: Arc<App>) {
     tokio::spawn(telemetry(Arc::clone(&app)));
     tokio::spawn(discovery(Arc::clone(&app)));
@@ -106,6 +109,8 @@ async fn telemetry(app: Arc<App>) {
     let mut sample_tick = tokio::time::interval(sample_every);
     let mut transmit_tick = tokio::time::interval(transmit_every);
     let mut pending: Vec<daemon_protocol::Sample> = Vec::new();
+    let mut drives: Vec<daemon_protocol::DriveHealth> = Vec::new();
+    let mut last_drive_scan: i64 = 0;
 
     loop {
         tokio::select! {
@@ -127,12 +132,28 @@ async fn telemetry(app: Arc<App>) {
                 }
             }
             _ = transmit_tick.tick() => {
-                if pending.is_empty() {
+                let now = daemon_state::State::now();
+                if now - last_drive_scan >= DRIVE_HEALTH_INTERVAL {
+                    last_drive_scan = now;
+                    drives = tokio::task::spawn_blocking(move || daemon_telemetry::drives::collect(now))
+                        .await
+                        .unwrap_or_default();
+                }
+                let send_drives = !drives.is_empty();
+                if pending.is_empty() && !send_drives {
                     continue;
                 }
                 let samples = daemon_telemetry::aggregate::downsample(&std::mem::take(&mut pending), 60);
                 if app.status.read().unwrap().connected {
-                    app.send(Outbound::Telemetry(TelemetryBatch { samples, backfill: false, gap_before: false, traffic: Vec::new(), traffic_sites: None, other: None })).await;
+                    app.send(Outbound::Telemetry(TelemetryBatch {
+                        samples,
+                        backfill: false,
+                        gap_before: false,
+                        traffic: Vec::new(),
+                        traffic_sites: None,
+                        other: None,
+                        drives: if send_drives { drives.clone() } else { Vec::new() },
+                    })).await;
                 }
                 let _ = app.state.prune_samples(daemon_state::State::now() - retention.as_secs() as i64);
             }

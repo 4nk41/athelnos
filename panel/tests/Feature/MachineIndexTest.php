@@ -4,6 +4,7 @@ use App\Enums\MachineEnvironment;
 use App\Models\Machine;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\Machines\WatchOnly;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('the machines page lists only the workspace machines', function () {
@@ -53,6 +54,19 @@ test('the machines page lists only the workspace machines', function () {
                 'disks' => [],
                 'diskPercent' => null,
                 'maintenance' => null,
+                'watchOnly' => true,
+                'capabilityStates' => ['observe_only', 'command_exec_disabled', 'lifecycle_disabled', 'scan_only'],
+                'watch' => [
+                    'mode' => 'watch_only',
+                    'watchOnly' => true,
+                    'observeOnly' => true,
+                    'scanOnly' => true,
+                    'commandExecEnabled' => false,
+                    'lifecycleEnabled' => false,
+                    'states' => ['observe_only', 'command_exec_disabled', 'lifecycle_disabled', 'scan_only'],
+                    'reason' => 'panel_read_only',
+                    'message' => WatchOnly::PANEL_WATCH_MESSAGE,
+                ],
                 'setup' => null,
                 'setupFindings' => null,
             ]));
@@ -89,6 +103,13 @@ test('the machines list sends what it shows of a scan, and the machine page the 
                 'key' => 'systemd:nginx.service', 'name' => 'nginx.service', 'kind' => 'web', 'manager' => 'systemd',
                 'status' => 'running', 'ports' => [80, 443], 'confidence' => 90,
                 'label' => null, 'icon' => null, 'found' => null, 'hidden' => false,
+                'watchOnly' => true, 'capabilityStates' => ['observe_only', 'command_exec_disabled', 'lifecycle_disabled', 'scan_only'],
+                'watch' => [
+                    'mode' => 'watch_only', 'watchOnly' => true, 'observeOnly' => true, 'scanOnly' => true,
+                    'commandExecEnabled' => false, 'lifecycleEnabled' => false,
+                    'states' => ['observe_only', 'command_exec_disabled', 'lifecycle_disabled', 'scan_only'],
+                    'reason' => 'panel_read_only', 'message' => WatchOnly::PANEL_WATCH_MESSAGE,
+                ],
             ])
             ->missing('machines.0.inventory.scheduled')
             ->missing('machines.0.inventory.firewall')

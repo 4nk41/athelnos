@@ -31,7 +31,7 @@ beforeEach(function () {
     {
         public function resolve(string $host): array
         {
-            return str_ends_with($host, '.internal') ? [] : ['203.0.113.20'];
+            return str_ends_with($host, '.internal') ? [] : ['93.184.215.14'];
         }
     });
 });

@@ -2,10 +2,13 @@
 
 namespace App\Support\Logs;
 
+use App\Enums\DestinationFeature;
 use App\Models\LogEntry;
 use App\Models\Machine;
 use App\Models\Workspace;
 use App\Models\WorkspaceLogStore;
+use App\Support\Network\DestinationDenied;
+use App\Support\Network\DestinationPolicy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Schema\Blueprint;
@@ -103,6 +106,8 @@ final class LogStore
             return ['driver' => 'sqlite', 'database' => $store->database, 'prefix' => '', 'foreign_key_constraints' => false];
         }
 
+        self::assertDestination($store);
+
         return [
             'driver' => 'pgsql',
             'host' => $store->host,
@@ -118,8 +123,26 @@ final class LogStore
         ];
     }
 
+    private static function assertDestination(WorkspaceLogStore $store): void
+    {
+        $host = trim((string) $store->host, '[]');
+        $targetHost = str_contains($host, ':') ? "[{$host}]" : $host;
+        try {
+            app(DestinationPolicy::class)->resolve(DestinationFeature::LogStore, "postgresql://{$targetHost}:{$store->port}");
+        } catch (DestinationDenied) {
+            throw new RuntimeException('The log database host must be public, or its exact origin allowed in ATHELNOS_ALLOWED_LOG_STORE_ORIGINS. Connections are checked by DestinationPolicy but are not address-pinned.');
+        }
+    }
+
     public static function test(WorkspaceLogStore $store): ?string
     {
+        if ($store->driver === 'pgsql') {
+            try {
+                self::assertDestination($store);
+            } catch (RuntimeException $e) {
+                return $e->getMessage();
+            }
+        }
         $name = self::register($store);
         try {
             $db = DB::connection($name);

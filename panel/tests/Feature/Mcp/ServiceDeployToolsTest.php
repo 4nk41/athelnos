@@ -33,7 +33,7 @@ function serviceToolsSetup(): array
         'daemon_version' => 'v0.2.0',
         'inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
             ['key' => 'docker:aaa', 'name' => 'shop', 'kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'details' => ['managed' => 'true']],
-            ['key' => 'systemd:nginx.service', 'name' => 'nginx.service', 'kind' => 'web', 'manager' => 'systemd', 'status' => 'running', 'ports' => [80], 'details' => []],
+            ['key' => 'systemd:nginx.service', 'name' => 'nginx.service', 'kind' => 'web', 'manager' => 'systemd', 'status' => 'running', 'ports' => [80], 'details' => ['owner' => 'web-guard.service']],
         ]],
     ])->save();
 
@@ -68,7 +68,8 @@ test('services are listed, renamed and restarted as the dashboard does, inside t
     $renamed = mcpCall($workspace, $key, 'rename_service', ['machine' => 'web-1', 'service' => 'nginx', 'label' => 'Web server']);
     expect($renamed['error'])->toBeFalse()
         ->and(Activity::query()->where('action', 'service.rename')->sole()->meta)->toMatchArray(['via' => 'mcp']);
-    expect(mcpCall($workspace, $key, 'get_service', ['machine' => 'web-1', 'service' => 'Web server'])['text'])->toContain('systemd:nginx.service');
+    expect(mcpCall($workspace, $key, 'get_service', ['machine' => 'web-1', 'service' => 'Web server'])['text'])->toContain('systemd:nginx.service')
+        ->toContain('web-guard.service');
 
     $restart = mcpCall($workspace, $key, 'restart_service', ['machine' => 'web-1', 'service' => 'docker:aaa']);
     expect($restart['error'])->toBeFalse();

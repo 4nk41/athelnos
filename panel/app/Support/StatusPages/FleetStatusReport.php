@@ -106,8 +106,12 @@ final class FleetStatusReport
             }
 
             $components = [];
+            $unknownMonitors = 0;
             foreach ($report['sections'] as $section) {
                 foreach ($section['components'] as $component) {
+                    if (str_starts_with($component['key'], 'monitor:') && $component['status'] === StatusReport::UNKNOWN) {
+                        $unknownMonitors++;
+                    }
                     $components[] = [
                         ...$component,
                         'key' => "{$machine->id}:{$component['key']}",
@@ -122,7 +126,7 @@ final class FleetStatusReport
                 $sections[] = ['name' => $machine->name, 'components' => $components, 'machine' => $machine->id];
             }
 
-            $overalls[] = [...$report['overall'], 'components' => array_column($components, 'status')];
+            $overalls[] = [...$report['overall'], 'components' => array_column($components, 'status'), 'unknownMonitors' => $unknownMonitors];
             if ($report['uptimePercent'] !== null) {
                 $percents[] = $report['uptimePercent'];
             }
@@ -151,7 +155,12 @@ final class FleetStatusReport
             ])->all());
             $named = $monitors->every(fn (Monitor $m) => $m->type === 'http') ? 'Websites' : 'Endpoints';
             array_unshift($sections, ['name' => $sections === [] ? null : $named, 'components' => $components]);
-            $overalls[] = ['status' => StatusReport::OPERATIONAL, 'label' => '', 'components' => array_column($components, 'status')];
+            $overalls[] = [
+                'status' => StatusReport::OPERATIONAL,
+                'label' => '',
+                'components' => array_column($components, 'status'),
+                'unknownMonitors' => count(array_filter(array_column($components, 'status'), fn ($s) => $s === StatusReport::UNKNOWN)),
+            ];
             array_push($percents, ...array_values(array_filter(array_map(fn ($c) => $c['uptime']['percent'] ?? null, $components), fn ($p) => $p !== null)));
             array_push($incidents, ...StatusReport::incidents($monitors->mapWithKeys(fn (Monitor $m) => [$m->id => $m->name])->all()));
             $checked = max($checked, $monitors->max(fn (Monitor $m) => $m->last_checked_at?->toIso8601String()));
@@ -277,12 +286,13 @@ final class FleetStatusReport
     }
 
     /**
-     * @param  list<array{status: string, label: string, components: list<string>}>  $machines
+     * @param  list<array{status: string, label: string, components: list<string>, unknownMonitors?: int}>  $machines
      * @return array{status: string, label: string}
      */
     public static function overall(array $machines): array
     {
         $reporting = array_values(array_filter($machines, fn ($m) => $m['status'] !== StatusReport::UNKNOWN));
+        $unknownMonitors = array_sum(array_map(fn ($m) => $m['unknownMonitors'] ?? 0, $machines));
         $statuses = array_merge([], ...array_column($reporting, 'components'));
         $statuses = array_values(array_filter($statuses, fn ($s) => $s !== StatusReport::UNKNOWN));
         $down = count(array_filter($statuses, fn ($s) => $s === StatusReport::DOWN));
@@ -291,11 +301,13 @@ final class FleetStatusReport
         return match (true) {
             $machines === [] => ['status' => StatusReport::OPERATIONAL, 'label' => 'All systems operational'],
             $reporting === [] => ['status' => StatusReport::UNKNOWN, 'label' => 'Status unknown: the servers aren’t reporting'],
-            $statuses !== [] && $down === count($statuses) => ['status' => StatusReport::DOWN, 'label' => 'Major outage'],
+            $statuses !== [] && $down === count($statuses) && $unknownMonitors === 0 => ['status' => StatusReport::DOWN, 'label' => 'Major outage'],
             $down > 0 => ['status' => StatusReport::DOWN, 'label' => 'Partial outage'],
             $maintenance => ['status' => StatusReport::DEGRADED, 'label' => 'Under maintenance'],
             in_array(StatusReport::DEGRADED, $statuses, true) => ['status' => StatusReport::DEGRADED, 'label' => 'Degraded performance'],
             count($reporting) < count($machines) => ['status' => StatusReport::DEGRADED, 'label' => 'Some servers aren’t reporting'],
+            $unknownMonitors > 0 && $statuses !== [] => ['status' => StatusReport::DEGRADED, 'label' => 'Some services aren’t reporting right now.'],
+            $unknownMonitors > 0 => ['status' => StatusReport::UNKNOWN, 'label' => 'Not reporting'],
             default => ['status' => StatusReport::OPERATIONAL, 'label' => 'All systems operational'],
         };
     }

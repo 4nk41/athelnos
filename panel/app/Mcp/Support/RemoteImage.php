@@ -2,8 +2,10 @@
 
 namespace App\Mcp\Support;
 
+use App\Enums\DestinationFeature;
 use App\Mcp\ToolError;
-use App\Support\Monitors\HostResolver;
+use App\Support\Network\DestinationDenied;
+use App\Support\Network\DestinationPolicy;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -14,7 +16,7 @@ final class RemoteImage
 
     private const TYPES = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_WEBP => 'webp', IMAGETYPE_GIF => 'gif'];
 
-    public function __construct(private readonly HostResolver $resolver) {}
+    public function __construct(private readonly DestinationPolicy $destinations) {}
 
     public function fetch(string $url, int $maxBytes = self::MAX_BYTES): UploadedFile
     {
@@ -23,19 +25,18 @@ final class RemoteImage
         if (! is_string($host) || ($parts['scheme'] ?? null) !== 'https' || isset($parts['user']) || isset($parts['pass'])) {
             throw new ToolError('Give the image as a public https:// URL.');
         }
-        $addresses = $this->resolver->resolve($host);
-        if ($addresses === []) {
+        try {
+            $destination = $this->destinations->resolve(DestinationFeature::RemoteImage, $url);
+        } catch (DestinationDenied) {
             throw new ToolError('That address isn’t reachable from AthelnOS, or points into a private network.');
         }
-        $ip = str_contains($addresses[0], ':') ? "[{$addresses[0]}]" : $addresses[0];
-        $port = $parts['port'] ?? 443;
 
         try {
             $response = Http::timeout(10)
                 ->withHeaders(['User-Agent' => 'AthelnOS-MCP/1.0', 'Accept' => 'image/png,image/jpeg,image/webp,image/gif'])
                 ->withOptions([
                     'allow_redirects' => false,
-                    'curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]],
+                    ...$destination->curlOptions(),
                     'progress' => function (int $total, int $downloaded) use ($maxBytes): void {
                         if ($total > $maxBytes || $downloaded > $maxBytes) {
                             throw new ToolError('The image must be under '.round($maxBytes / 1024 / 1024).' MB.');

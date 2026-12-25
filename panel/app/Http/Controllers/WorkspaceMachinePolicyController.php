@@ -87,7 +87,7 @@ class WorkspaceMachinePolicyController extends Controller
         }
         $narrowed = ($policy->isDirty('logs') && ! $policy->logs)
             || ($policy->logs && $policy->isDirty('log_ip_masking') && $policy->getOriginal('log_ip_masking') === 'off');
-        $settingsChanged = $policy->isDirty(['discovery', 'logs', 'log_ip_masking', 'security_watch', 'error_reports', 'updates', 'pinned_version']);
+        $settingsChanged = $policy->isDirty(['discovery', 'logs', 'log_ip_masking', 'security_watch', 'error_reports', 'kernel_events', 'updates', 'pinned_version']);
 
         MachinePolicies::whileChanging($workspace, $workspace->machines()->pluck('id'), fn () => $policy->save());
         $machines = MachinePolicies::following($policy)->pluck('id');
@@ -210,6 +210,7 @@ class WorkspaceMachinePolicyController extends Controller
             'log_ip_masking' => ['required', Rule::in(MachinePolicy::MASKING)],
             'security_watch' => ['required', 'boolean'],
             'error_reports' => ['sometimes', 'boolean'],
+            'kernel_events' => ['sometimes', 'boolean'],
             'status_page_new' => ['required', 'boolean'],
             'updates' => ['required', Rule::in(MachinePolicy::UPDATES)],
             'pinned_version' => ['nullable', 'required_if:updates,pinned', 'string', Rule::exists('daemon_releases', 'version')->where('channel', 'stable')],
@@ -235,6 +236,7 @@ class WorkspaceMachinePolicyController extends Controller
                 'log_ip_masking' => $data['log_ip_masking'],
                 'security_watch' => (bool) $data['security_watch'],
                 'error_reports' => (bool) ($data['error_reports'] ?? $policy->error_reports ?? true),
+                'kernel_events' => (bool) ($data['kernel_events'] ?? $policy->kernel_events ?? false),
                 'status_page_new' => (bool) $data['status_page_new'],
                 'updates' => $data['updates'],
                 'pinned_version' => $data['updates'] === 'pinned' ? $data['pinned_version'] : null,

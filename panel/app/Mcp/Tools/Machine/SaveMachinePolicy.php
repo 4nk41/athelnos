@@ -30,7 +30,7 @@ abstract class SaveMachinePolicy extends Tool
 
     public function description(): string
     {
-        $what = 'discovery (true: the daemon finds running services on its own), logs (true: service logs are sent), logIpMasking (off, partial: the last part of each IP removed, or hash: each IP swapped for a code), securityWatch (true: SSH settings and failed sign-ins are read), errorReports (true: the daemon sends its crash and error reports to AthelnOS, scrubbed of secrets, hostnames and IPs), statusPageNewServices (true: a machine’s new status page shows services as they’re found) updates (automatic; approve: each daemon update waits for someone to install it; or pinned, with pinnedVersion, to stay on one release), and appliesTo: rules picking machines by their details, a list like [{"field": "tier", "value": "performance"}] with field provider, region, tier or tag (value: the tag’s id or name; a machine with any of them follows the policy unless it picked one itself; not on the default), and position: when a machine matches more than one policy, it follows the one with the lowest position.';
+        $what = 'discovery (true: the daemon finds running services on its own), logs (true: service logs are sent), logIpMasking (off, partial: the last part of each IP removed, or hash: each IP swapped for a code), securityWatch (true: SSH settings and failed sign-ins are read), errorReports (true: the daemon sends its crash and error reports to AthelnOS, scrubbed of secrets, hostnames and IPs), kernelEvents (true: opt in to host kernel events: OOM kills, boots and the reboot-required marker, off by default), statusPageNewServices (true: a machine’s new status page shows services as they’re found) updates (automatic; approve: each daemon update waits for someone to install it; or pinned, with pinnedVersion, to stay on one release), and appliesTo: rules picking machines by their details, a list like [{"field": "tier", "value": "performance"}] with field provider, region, tier or tag (value: the tag’s id or name; a machine with any of them follows the policy unless it picked one itself; not on the default), and position: when a machine matches more than one policy, it follows the one with the lowest position.';
 
         return $this->creating
             ? 'Creates a machine policy: a name (up to 60 characters) and any of '.$what.' What you leave out starts as the workspace’s default policy has it. Give it to machines with add_machine or update_machine, or by its rules. Returns the policy.'
@@ -46,6 +46,7 @@ abstract class SaveMachinePolicy extends Tool
             'logIpMasking' => Schema::string('How IP addresses in log lines are masked before they leave the machine.', MachinePolicy::MASKING),
             'securityWatch' => Schema::boolean('Read SSH settings, failed sign-ins and whether security updates are on.'),
             'errorReports' => Schema::boolean('Send the daemon’s crash and error reports to AthelnOS, scrubbed of secrets, hostnames and IPs.'),
+            'kernelEvents' => Schema::boolean('Opt in to host kernel events: OOM kills, boot changes and the reboot-required marker. Off by default.'),
             'statusPageNewServices' => Schema::boolean('A new status page for a machine shows its services as they’re found.'),
             'updates' => Schema::string('automatic; approve to wait for someone to install each daemon update; pinned to stay on pinnedVersion.', MachinePolicy::UPDATES),
             'pinnedVersion' => Schema::string('With updates pinned: the release to stay on, like v0.1.1-pre.24.', maxLength: 40),
@@ -82,6 +83,7 @@ abstract class SaveMachinePolicy extends Tool
             'logIpMasking' => ['sometimes', Rule::in(MachinePolicy::MASKING)],
             'securityWatch' => ['sometimes', 'boolean'],
             'errorReports' => ['sometimes', 'boolean'],
+            'kernelEvents' => ['sometimes', 'boolean'],
             'statusPageNewServices' => ['sometimes', 'boolean'],
             'updates' => ['sometimes', Rule::in(MachinePolicy::UPDATES)],
             'pinnedVersion' => ['sometimes', 'nullable', 'string', Rule::exists('daemon_releases', 'version')->where('channel', 'stable')],
@@ -98,6 +100,7 @@ abstract class SaveMachinePolicy extends Tool
             'log_ip_masking' => $data['logIpMasking'] ?? null,
             'security_watch' => $data['securityWatch'] ?? null,
             'error_reports' => $data['errorReports'] ?? null,
+            'kernel_events' => $data['kernelEvents'] ?? null,
             'status_page_new' => $data['statusPageNewServices'] ?? null,
             'updates' => $data['updates'] ?? null,
             'pinned_version' => $data['pinnedVersion'] ?? null,
@@ -141,7 +144,7 @@ abstract class SaveMachinePolicy extends Tool
 
             return ['policy' => MachinePolicyRefs::present($policy, MachinePolicies::following($policy)->count()), 'note' => 'Nothing to change: it already had those settings.'];
         }
-        $settingsChanged = $policy->isDirty(['discovery', 'logs', 'log_ip_masking', 'security_watch', 'error_reports', 'updates', 'pinned_version']);
+        $settingsChanged = $policy->isDirty(['discovery', 'logs', 'log_ip_masking', 'security_watch', 'error_reports', 'kernel_events', 'updates', 'pinned_version']);
         MachinePolicies::whileChanging($workspace, $workspace->machines()->pluck('id'), fn () => $policy->save());
         $machines = MachinePolicies::following($policy)->pluck('id');
         if ($settingsChanged) {

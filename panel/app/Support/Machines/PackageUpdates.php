@@ -9,9 +9,11 @@ use App\Models\Machine;
 use App\Models\MachinePackageUpdate;
 use App\Models\User;
 use App\Support\DaemonJobQueue;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
+use Throwable;
 
 final class PackageUpdates
 {
@@ -38,20 +40,86 @@ final class PackageUpdates
 
         match (true) {
             $job->kind === 'package_hold' => self::summarise($machine, $result),
-            $job->kind === 'package_updates' && ! (bool) ($result['applied'] ?? false) => self::replace($machine, $result, $job),
-            default => self::installed($machine, $job, $result, $followUp),
+            self::isInstallJob($job) => self::installed($machine, $job, $result, $followUp),
+            self::isReadJob($job) => self::replace($machine, $result, $job),
+            default => null,
         };
+    }
+
+    public static function isReadJob(DaemonJob $job): bool
+    {
+        return $job->kind === 'package_updates' && ! (bool) ($job->command['job']['apply'] ?? false);
+    }
+
+    public static function isInstallJob(DaemonJob $job): bool
+    {
+        return in_array($job->kind, self::INSTALL_KINDS, true)
+            || ($job->kind === 'package_updates' && (bool) ($job->command['job']['apply'] ?? false));
+    }
+
+    /** @param  array<string, mixed>  $result */
+    public static function supportsReadResult(array $result): bool
+    {
+        return is_array($result['packages'] ?? null) || is_array($result['upgradable'] ?? null);
+    }
+
+    public static function jobCompletedAt(DaemonJob $job): CarbonImmutable
+    {
+        return CarbonImmutable::instance($job->finished_at ?? $job->updated_at ?? now());
+    }
+
+    public static function validatedAt(Machine $machine): ?CarbonImmutable
+    {
+        $validated = self::parsedTime($machine->updates_validated_at);
+        if ($validated !== null) {
+            return $validated;
+        }
+
+        return $machine->updates_checked_at === null ? null : CarbonImmutable::instance($machine->updates_checked_at);
+    }
+
+    public static function invalidatedAt(Machine $machine): ?CarbonImmutable
+    {
+        return self::parsedTime($machine->updates_invalidated_at);
+    }
+
+    private static function parsedTime(mixed $value): ?CarbonImmutable
+    {
+        if ($value instanceof \DateTimeInterface) {
+            return CarbonImmutable::instance($value);
+        }
+        if (! is_string($value) || $value === '') {
+            return null;
+        }
+
+        try {
+            return CarbonImmutable::parse($value);
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /** @param  array<string, mixed>  $result */
     private static function replace(Machine $machine, array $result, DaemonJob $job): void
     {
+        if (! self::supportsReadResult($result)) {
+            return;
+        }
         [$rows, $complete] = self::rows($result);
+        $at = self::jobCompletedAt($job);
         $now = now();
 
-        DB::transaction(function () use ($machine, $rows, $complete, $result, $job, $now) {
+        DB::transaction(function () use ($machine, $rows, $complete, $result, $job, $at, $now) {
             // Two checks finishing together would each delete, then each insert: every row twice.
             Machine::query()->whereKey($machine->id)->lockForUpdate()->first();
+            $machine->refresh();
+
+            $validated = self::validatedAt($machine);
+            $invalidated = self::invalidatedAt($machine);
+            if (($validated !== null && $at->lt($validated)) || ($invalidated !== null && $at->lt($invalidated))) {
+                return;
+            }
+
             MachinePackageUpdate::query()->where('machine_id', $machine->id)->delete();
             foreach (array_chunk($rows, 500) as $chunk) {
                 MachinePackageUpdate::query()->insert(array_map(fn (array $row) => [
@@ -61,7 +129,12 @@ final class PackageUpdates
                     'updated_at' => $now,
                 ], $chunk));
             }
-            $machine->forceFill(['updates_checked_at' => $job->finished_at ?? $now, 'updates_complete' => $complete])->save();
+            $machine->forceFill([
+                'updates_checked_at' => $job->finished_at ?? $now,
+                'updates_complete' => $complete,
+                'updates_validated_at' => $at->format('Y-m-d H:i:s.u'),
+                'updates_invalidated_at' => null,
+            ])->save();
             self::summarise($machine, $result);
         });
     }
@@ -70,28 +143,44 @@ final class PackageUpdates
     private static function installed(Machine $machine, DaemonJob $job, array $result, bool $followUp): void
     {
         $spec = is_array($job->command['job'] ?? null) ? $job->command['job'] : [];
-        $rows = MachinePackageUpdate::query()->where('machine_id', $machine->id);
+        $at = self::jobCompletedAt($job);
 
-        if ($job->kind === 'package_add') {
-        } elseif ($job->kind === 'package_install_versions') {
-            $installed = self::versions(is_array($result['installed'] ?? null) ? $result['installed'] : (is_array($spec['packages'] ?? null) ? $spec['packages'] : []));
-            foreach ($installed as $name => $version) {
-                (clone $rows)->where('name', $name)->where('candidate', $version)->delete();
-                (clone $rows)->where('name', $name)->update(['installed' => $version, 'updated_at' => now()]);
+        $applied = DB::transaction(function () use ($machine, $job, $result, $spec, $at) {
+            Machine::query()->whereKey($machine->id)->lockForUpdate()->first();
+            $machine->refresh();
+
+            $validated = self::validatedAt($machine);
+            $invalidated = self::invalidatedAt($machine);
+            if (($validated !== null && $at->lt($validated)) || ($invalidated !== null && $at->lt($invalidated))) {
+                return false;
             }
-        } elseif ($job->kind === 'package_install') {
-            $names = array_values(array_filter(is_array($spec['packages'] ?? null) ? $spec['packages'] : [], 'is_string'));
-            $names = [...$names, ...array_map(fn (string $n) => explode(':', $n)[0], $names)];
-            (clone $rows)->whereIn('name', array_unique($names))->delete();
-        } elseif ((bool) ($spec['security_only'] ?? false)) {
-            (clone $rows)->where('security', true)->delete();
-        } else {
-            (clone $rows)->delete();
-        }
 
-        self::summarise($machine, $result);
+            $rows = MachinePackageUpdate::query()->where('machine_id', $machine->id);
 
-        if ($followUp) {
+            if ($job->kind === 'package_add') {
+            } elseif ($job->kind === 'package_install_versions') {
+                $installed = self::versions(is_array($result['installed'] ?? null) ? $result['installed'] : (is_array($spec['packages'] ?? null) ? $spec['packages'] : []));
+                foreach ($installed as $name => $version) {
+                    (clone $rows)->where('name', $name)->where('candidate', $version)->delete();
+                    (clone $rows)->where('name', $name)->update(['installed' => $version, 'updated_at' => now()]);
+                }
+            } elseif ($job->kind === 'package_install') {
+                $names = array_values(array_filter(is_array($spec['packages'] ?? null) ? $spec['packages'] : [], 'is_string'));
+                $names = [...$names, ...array_map(fn (string $n) => explode(':', $n)[0], $names)];
+                (clone $rows)->whereIn('name', array_unique($names))->delete();
+            } elseif ((bool) ($spec['security_only'] ?? false)) {
+                (clone $rows)->where('security', true)->delete();
+            } else {
+                (clone $rows)->delete();
+            }
+
+            self::summarise($machine, $result);
+            $machine->forceFill(['updates_invalidated_at' => $at->format('Y-m-d H:i:s.u')])->save();
+
+            return true;
+        });
+
+        if ($applied && $followUp) {
             CheckMachineUpdates::dispatch($machine->id)->delay(now()->addSeconds(self::FOLLOW_UP_SECONDS));
         }
     }
@@ -238,7 +327,7 @@ final class PackageUpdates
         return $out;
     }
 
-    /** @return array{checkedAt: string|null, complete: bool, rebootRequired: bool, restarts: array<string, mixed>|null, held: list<string>, os: string|null, packages: list<array{name: string, from: string|null, to: string, security: bool, archs: list<string>}>} */
+    /** @return array{checkedAt: string|null, complete: bool, rebootRequired: bool, restarts: array<string, mixed>|null, held: list<string>, os: string|null, packages: list<array{name: string, from: string|null, to: string, security: bool, archs: list<string>}>, freshness: array{state: string, reason: string, ageSeconds: int|null, estimated: bool}, refresh: array{state: string, reason: string|null, jobId: string|null}} */
     public static function snapshot(Machine $machine): array
     {
         return [
@@ -249,6 +338,7 @@ final class PackageUpdates
             'held' => $machine->held_packages ?? [],
             'os' => self::osName($machine),
             'packages' => self::sorted(self::stored($machine)),
+            ...PackageUpdateFreshness::snapshot($machine),
         ];
     }
 
@@ -298,13 +388,12 @@ final class PackageUpdates
 
     public static function installing(Machine $machine): ?DaemonJob
     {
-        return self::active($machine)->first(fn (DaemonJob $job) => in_array($job->kind, self::INSTALL_KINDS, true)
-            || ($job->kind === 'package_updates' && (bool) ($job->command['job']['apply'] ?? false)));
+        return self::active($machine)->first(fn (DaemonJob $job) => self::isInstallJob($job));
     }
 
     public static function checking(Machine $machine): ?DaemonJob
     {
-        return self::active($machine)->first(fn (DaemonJob $job) => $job->kind === 'package_updates' && ! (bool) ($job->command['job']['apply'] ?? false));
+        return self::active($machine)->first(fn (DaemonJob $job) => self::isReadJob($job));
     }
 
     /** @return Collection<int, DaemonJob> */

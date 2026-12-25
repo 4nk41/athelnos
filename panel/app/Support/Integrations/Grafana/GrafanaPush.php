@@ -2,6 +2,7 @@
 
 namespace App\Support\Integrations\Grafana;
 
+use App\Enums\DestinationFeature;
 use App\Models\Activity;
 use App\Models\Integration;
 use App\Support\Integrations\IntegrationFailed;
@@ -128,7 +129,7 @@ final class GrafanaPush
         $workspace = $integration->workspace;
         $series = $this->metrics->collect($workspace);
         $url = $base.'/v1/metrics';
-        $options = PinnedAddress::options($url, 'endpoint');
+        $options = PinnedAddress::options($url, 'endpoint', DestinationFeature::IntegrationGrafana);
 
         try {
             $response = Http::timeout(self::TIMEOUT)->connectTimeout(5)

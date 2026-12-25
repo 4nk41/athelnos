@@ -2,25 +2,32 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\DestinationFeature;
 use App\Models\Activity;
+use App\Models\AlertDelivery;
 use App\Models\Machine;
 use App\Models\Monitor;
 use App\Models\StatusIncident;
 use App\Models\Workspace;
 use App\Models\WorkspaceStatusPage;
 use App\Support\Activity\ActivityLine;
+use App\Support\Alerts\AlertEscalation;
+use App\Support\Alerts\AlertPolicy;
 use App\Support\Audit\Audited;
 use App\Support\Audit\NotAudited;
 use App\Support\Deploys\AppReleases;
 use App\Support\Deploys\ServiceLabels;
 use App\Support\Integrations\Telegram\TelegramWebhooks;
 use App\Support\Monitors\AlertKinds;
-use App\Support\Monitors\HostResolver;
+use App\Support\Monitors\Heartbeat;
 use App\Support\Monitors\MonitorAlerts;
 use App\Support\Monitors\MonitorReport;
 use App\Support\Monitors\MonitorRunner;
+use App\Support\Monitors\MonitorSchedulerHealth;
 use App\Support\Monitors\MonitorSettings;
 use App\Support\Monitors\TelegramAlerts;
+use App\Support\Network\DestinationDenied;
+use App\Support\Network\DestinationPolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,11 +53,12 @@ class MonitorController extends Controller
         return Inertia::render('workspace/Monitors', [
             'workspace' => $workspace->toPageProps(),
             'monitors' => $monitors->map(fn (Monitor $m) => [
-                ...$m->toPageProps(),
+                ...$this->monitorPageProps($m),
                 'machine' => $m->machine ? ['id' => $m->machine->id, 'name' => $m->machine->name, 'provider' => $m->machine->provider] : null,
                 'service' => $this->serviceFor($m),
                 'pausedBy' => $m->paused ? ($pausedBy[$m->name] ?? null) : null,
             ])->values(),
+            'schedulerHealth' => MonitorSchedulerHealth::snapshot(),
             'uptime' => $this->overallUptime($monitors),
             'machines' => $this->machines($workspace),
             'limit' => $workspace->monitorLimit(),
@@ -131,7 +139,7 @@ class MonitorController extends Controller
             return null;
         }
 
-        $host = strtolower((string) ($monitor->type === 'tcp' ? $monitor->host : parse_url((string) $monitor->url, PHP_URL_HOST)));
+        $host = strtolower((string) (in_array($monitor->type, ['tcp', 'dns'], true) ? $monitor->host : parse_url((string) $monitor->url, PHP_URL_HOST)));
         $label = explode('.', $host)[0];
         $name = fn (array $s) => strtolower(AppReleases::parse($s['name'] ?? null)['app'] ?? (string) ($s['name'] ?? ''));
         $match = collect($services)->first(fn ($s) => is_array($s) && (
@@ -158,7 +166,8 @@ class MonitorController extends Controller
 
         return Inertia::render('workspace/MonitorShow', [
             'workspace' => $workspace->toPageProps(),
-            'monitor' => $monitor->toPageProps(),
+            'monitor' => $this->monitorPageProps($monitor),
+            'schedulerHealth' => MonitorSchedulerHealth::snapshot(),
             'machines' => $this->machines($workspace),
             'minInterval' => $workspace->minMonitorInterval(),
             'range' => $range,
@@ -167,6 +176,7 @@ class MonitorController extends Controller
             'days' => $report->days(),
             'incidents' => $report->incidents(),
             'checks' => $report->checks(),
+            'heartbeatToken' => session('heartbeatToken'),
         ]);
     }
 
@@ -184,12 +194,15 @@ class MonitorController extends Controller
             'status' => 'pending',
             'next_check_at' => now(),
         ]);
+        $heartbeatToken = $monitor->isHeartbeat() ? Heartbeat::rotate($monitor) : null;
 
         Activity::record($workspace, 'monitor.add', $monitor->name, $monitor->machine, meta: ['target' => $monitor->target()]);
 
         defer(fn () => $runner->run(collect([$monitor->fresh(['workspace'])])));
 
-        return to_route('workspace.monitors.show', ['workspace' => $workspace->slug, 'monitor' => $monitor->id]);
+        $redirect = to_route('workspace.monitors.show', ['workspace' => $workspace->slug, 'monitor' => $monitor->id]);
+
+        return $heartbeatToken !== null ? $redirect->with('heartbeatToken', $heartbeatToken) : $redirect;
     }
 
     #[Audited]
@@ -199,9 +212,32 @@ class MonitorController extends Controller
         Gate::authorize('manageMachines', $workspace);
 
         MonitorSettings::update($monitor, $this->validated($request, $workspace));
+        $heartbeatToken = $monitor->isHeartbeat() && blank($monitor->heartbeat_token_hash)
+            ? Heartbeat::rotate($monitor)
+            : null;
         Activity::record($workspace, 'monitor.update', $monitor->name, $monitor->machine);
 
-        return back();
+        $redirect = $heartbeatToken !== null
+            ? to_route('workspace.monitors.show', ['workspace' => $workspace->slug, 'monitor' => $monitor->id])
+            : back();
+
+        return $heartbeatToken !== null ? $redirect->with('heartbeatToken', $heartbeatToken) : $redirect;
+    }
+
+    #[Audited]
+    public function rotateHeartbeat(Workspace $workspace, Monitor $monitor): RedirectResponse
+    {
+        $this->own($workspace, $monitor);
+        Gate::authorize('manageMachines', $workspace);
+
+        if (! $monitor->isHeartbeat()) {
+            throw ValidationException::withMessages(['heartbeat' => 'Only heartbeat monitors have a token.']);
+        }
+
+        $token = Heartbeat::rotate($monitor);
+        Activity::record($workspace, 'monitor.heartbeat.rotate', $monitor->name, $monitor->machine);
+
+        return back()->with('heartbeatToken', $token);
     }
 
     #[Audited]
@@ -241,7 +277,7 @@ class MonitorController extends Controller
     }
 
     #[Audited]
-    public function updateAlerts(Request $request, Workspace $workspace, HostResolver $resolver): RedirectResponse
+    public function updateAlerts(Request $request, Workspace $workspace, DestinationPolicy $destinations): RedirectResponse
     {
         Gate::authorize('manageMachines', $workspace);
 
@@ -254,10 +290,15 @@ class MonitorController extends Controller
         ], TelegramAlerts::messages());
         $webhook = isset($data['webhook']) && trim($data['webhook']) !== '' ? trim($data['webhook']) : null;
 
-        if ($webhook !== null && $resolver->resolve((string) parse_url($webhook, PHP_URL_HOST)) === []) {
-            throw ValidationException::withMessages(['webhook' => 'That address can’t be reached from the panel.']);
+        if ($webhook !== null) {
+            try {
+                $destinations->resolve(DestinationFeature::MonitorWebhook, $webhook);
+            } catch (DestinationDenied) {
+                throw ValidationException::withMessages(['webhook' => 'That address can’t be reached from the panel.']);
+            }
         }
         $telegram = TelegramAlerts::merge($workspace, $data);
+        $policy = AlertPolicy::validateInput($request->only(['routing', 'thresholds', 'escalation']), $workspace);
 
         $muted = array_key_exists('muted', $data)
             ? array_values(array_intersect(AlertKinds::keys(), $data['muted']))
@@ -270,11 +311,36 @@ class MonitorController extends Controller
             'alert_telegram_chat' => $telegram['chat'],
             'alert_telegram_token' => $telegram['token'],
             'alert_muted' => $muted,
+            ...$policy,
         ])->save();
         Activity::record($workspace, 'alerts.update', null, meta: ['email' => (bool) $data['email'], 'webhook' => $webhook !== null, 'telegram' => $telegram['chat'] !== null, 'muted' => $muted]);
         app(TelegramWebhooks::class)->sync($workspace, $previousToken);
 
         return back();
+    }
+
+    #[Audited]
+    public function acknowledgeAlerts(Request $request, Workspace $workspace, AlertEscalation $escalation): JsonResponse
+    {
+        Gate::authorize('manageMachines', $workspace);
+
+        $data = $request->validate([
+            'id' => ['nullable', 'integer'],
+            'event' => ['nullable', 'string', 'max:60'],
+            'target' => ['nullable', 'string', 'max:200'],
+        ]);
+        if (isset($data['event'])) {
+            $count = $escalation->acknowledgeEvent($workspace, $data['event'], $data['target'] ?? null, $request->user());
+            Activity::record($workspace, 'alerts.acknowledge', $data['event'], meta: ['count' => $count]);
+
+            return response()->json(['ok' => true, 'acknowledged' => $count]);
+        }
+
+        $delivery = isset($data['id']) ? $escalation->acknowledge($workspace, (int) $data['id'], $request->user()) : null;
+        abort_if($delivery === null, 404);
+        Activity::record($workspace, 'alerts.acknowledge', $delivery->event, meta: ['delivery' => $delivery->id]);
+
+        return response()->json(['ok' => true, 'acknowledged' => 1]);
     }
 
     #[NotAudited('Sends a test alert; nothing changes')]
@@ -294,6 +360,17 @@ class MonitorController extends Controller
         $error = $alerts->test($workspace, $url);
 
         return response()->json(['ok' => $error === null, 'error' => $error]);
+    }
+
+    /** @return array<string, mixed> */
+    private function monitorPageProps(Monitor $monitor): array
+    {
+        return [
+            ...$monitor->toPageProps(),
+            'status' => $monitor->currentStatus(),
+            'lastStatus' => $monitor->paused ? 'paused' : $monitor->status,
+            'lastScheduledCheckAt' => $monitor->last_scheduled_check_at?->toIso8601String(),
+        ];
     }
 
     private function own(Workspace $workspace, Monitor $monitor): void
@@ -318,9 +395,14 @@ class MonitorController extends Controller
             ->map(fn (Machine $m) => ['id' => $m->id, 'name' => $m->name, 'ip' => $m->ip_address])->all());
     }
 
-    /** @return array{email: bool, webhook: string|null, webhookSet: bool, telegram: array{chat: string|null, set: bool}, telegramBot: array{state: string, username: string|null, error: string|null}|null, muted: list<string>} */
+    /** @return array{email: bool, webhook: string|null, webhookSet: bool, telegram: array{chat: string|null, set: bool}, telegramBot: array{state: string, username: string|null, error: string|null}|null, muted: list<string>, routing: list<array{event: string|null, kind: string|null, severity: string|null, target_type: string|null, target: string|null, channels: list<string>, enabled: bool}>, thresholds: array<string, mixed>, escalation: array{enabled: bool, after_seconds: int, severity: string, channels: list<string>}, thresholdDefaults: array<string, array{critical: int, clear: int, unit: string}>, history: list<array<string, mixed>>} */
     private function alertSettings(Workspace $workspace): array
     {
-        return AlertKinds::props($workspace, Gate::allows('manageMachines', $workspace));
+        $manager = Gate::allows('manageMachines', $workspace);
+
+        return [
+            ...AlertKinds::props($workspace, $manager),
+            'history' => AlertDelivery::history($workspace->id, null, $manager),
+        ];
     }
 }

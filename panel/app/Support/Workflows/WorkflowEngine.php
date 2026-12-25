@@ -2,6 +2,7 @@
 
 namespace App\Support\Workflows;
 
+use App\Enums\DestinationFeature;
 use App\Enums\WorkspacePermission;
 use App\Jobs\OpenAgentPullRequest;
 use App\Models\Activity;
@@ -24,9 +25,10 @@ use App\Support\Edition;
 use App\Support\Extensions\Extensions;
 use App\Support\GitHub\GitHubApp;
 use App\Support\Integrations\N8n\N8nStep;
-use App\Support\Monitors\HostResolver;
 use App\Support\Monitors\MonitorAlerts;
 use App\Support\Monitors\MonitorRunner;
+use App\Support\Network\DestinationDenied;
+use App\Support\Network\DestinationPolicy;
 use App\Support\Projects\Environments;
 use App\Support\Projects\ProjectData;
 use Illuminate\Database\RecordsNotFoundException;
@@ -54,7 +56,7 @@ class WorkflowEngine
         private readonly MonitorRunner $monitors,
         private readonly MonitorAlerts $alerts,
         private readonly BackupRunner $backups,
-        private readonly HostResolver $resolver,
+        private readonly DestinationPolicy $destinations,
         private readonly ProjectData $data,
         private readonly Environments $environments,
     ) {}
@@ -837,12 +839,11 @@ class WorkflowEngine
         if (! is_string($host) || ! in_array($scheme, ['http', 'https'], true)) {
             return ['state' => 'failed', 'message' => 'Not a valid address.'];
         }
-        $addresses = $this->resolver->resolve($host);
-        if ($addresses === []) {
+        try {
+            $destination = $this->destinations->resolve(DestinationFeature::WorkflowHttp, $url);
+        } catch (DestinationDenied) {
             return ['state' => 'failed', 'message' => 'Private and internal addresses can’t be called from the panel.'];
         }
-        $ip = str_contains($addresses[0], ':') ? "[{$addresses[0]}]" : $addresses[0];
-        $port = parse_url($url, PHP_URL_PORT) ?? ($scheme === 'https' ? 443 : 80);
 
         $body = trim((string) ($rules['body'] ?? ''));
         $payload = $body === '' ? [
@@ -855,7 +856,7 @@ class WorkflowEngine
         try {
             $request = Http::timeout(15)
                 ->withHeaders(['User-Agent' => 'AthelnOS-Workflows/1.0'])
-                ->withOptions(['allow_redirects' => false, 'curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]]]);
+                ->withOptions(['allow_redirects' => false, ...$destination->curlOptions()]);
             if (is_string($payload)) {
                 $request = $request->withBody($payload, json_validate($payload) ? 'application/json' : 'text/plain');
             }

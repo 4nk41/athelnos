@@ -155,11 +155,17 @@ final class ActivityLine
             'machine.offline' => $set('stopped reporting', null, 'bad'),
             'machine.online' => $set('is reporting again', isset($meta['seconds']) ? $t('after :duration', ['duration' => MonitorAlerts::duration((int) $meta['seconds'])]) : null, 'good'),
             'machine.disk_full' => $set('is running out of disk', isset($meta['percent']) ? $t(':percent% full', ['percent' => $meta['percent']]) : null, 'warn'),
+            'machine.mount' => $set('has a mount problem on', isset($meta['mount']) ? $t(':mount', ['mount' => $meta['mount']]) : null, 'warn'),
+            'machine.mount_ok' => $set('has a healthy mount on', isset($meta['mount']) ? $t(':mount', ['mount' => $meta['mount']]) : null, 'good'),
+            'expected_mount.create' => $set('expects the mount', isset($meta['mount']) ? $t(':mount', ['mount' => $meta['mount']]) : null),
+            'expected_mount.update' => $set('changed the expected mount', isset($meta['mount']) ? $t(':mount', ['mount' => $meta['mount']]) : null),
+            'expected_mount.remove' => $set('stopped expecting the mount', isset($meta['mount']) ? $t(':mount', ['mount' => $meta['mount']]) : null, 'warn'),
             'service.down' => $set('stopped unexpectedly', null, 'bad'),
             'service.up' => $set('is running again', isset($meta['seconds']) ? $t('after :duration', ['duration' => MonitorAlerts::duration((int) $meta['seconds'])]) : null, 'good'),
             'service.crash_loop' => $set('keeps restarting', isset($meta['restarts']) ? $t(':count restarts', ['count' => $meta['restarts']]) : null, 'bad'),
             'monitor.add' => $set('added the monitor'),
             'monitor.update' => $set('changed the monitor'),
+            'monitor.heartbeat.rotate' => $set('rotated the heartbeat token for the monitor'),
             'monitor.pause' => $set('paused the monitor'),
             'status_page.fleet' => $set(($meta['enabled'] ?? false) ? 'updated the fleet status page' : 'turned off the fleet status page'),
             'issues.dismiss' => $set('marked as read', 'in Needs attention'),
@@ -581,7 +587,7 @@ final class ActivityLine
             $out['detail'] = $t(($meta['reason'] ?? null) === 'left' ? 'They left the workspace.' : 'Their access expired.');
         }
 
-        if (! $a->byPerson() && in_array($a->action, ['machine.offline', 'machine.online', 'machine.disk_full', 'monitor.down', 'monitor.up', 'backup.failed', 'backup.restore_failed', 'backup.drill_failed', 'machine.connect', 'service.down', 'service.up', 'service.crash_loop', 'workflow.run', 'workflow.failed', 'workflow.skipped', 'app.push_skipped', 'app.push_replaced', 'app.schedule_skipped', 'fix.done', 'fix.failed', 'mcp.revoke', 'domain.active', 'machine.daemon_updated', 'daemon.update_waiting', 'panel.updated', 'panel.update_failed', 'panel.certificate_expiring', 'email_domain.unverified', 'cloud.suspend', 'cloud.resume', 'cloud.end', 'cloud.throttle', 'machine.ssh_access.failed', 'machine.ssh_access.end'], true)) {
+        if (! $a->byPerson() && in_array($a->action, ['machine.offline', 'machine.online', 'machine.disk_full', 'machine.mount', 'machine.mount_ok', 'monitor.down', 'monitor.up', 'backup.failed', 'backup.restore_failed', 'backup.drill_failed', 'machine.connect', 'service.down', 'service.up', 'service.crash_loop', 'workflow.run', 'workflow.failed', 'workflow.skipped', 'app.push_skipped', 'app.push_replaced', 'app.schedule_skipped', 'fix.done', 'fix.failed', 'mcp.revoke', 'domain.active', 'machine.daemon_updated', 'daemon.update_waiting', 'panel.updated', 'panel.update_failed', 'panel.certificate_expiring', 'email_domain.unverified', 'cloud.suspend', 'cloud.resume', 'cloud.end', 'cloud.throttle', 'machine.ssh_access.failed', 'machine.ssh_access.end'], true)) {
             $out['leads'] = true;
         }
 

@@ -2,13 +2,15 @@
 
 namespace App\Support\Backups;
 
-use App\Support\Monitors\HostResolver;
+use App\Enums\DestinationFeature;
+use App\Support\Network\DestinationDenied;
+use App\Support\Network\DestinationPolicy;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
 class S3Probe
 {
-    public function __construct(private readonly HostResolver $resolver) {}
+    public function __construct(private readonly DestinationPolicy $destinations) {}
 
     /**
      * @param  array{endpoint: string, region: string, bucket: string, access_key: string, secret_key: string, path_style: bool, prefix: string}  $s
@@ -21,19 +23,22 @@ class S3Probe
         $path = '/'.($s['path_style'] ? $s['bucket'].'/' : '').implode('/', array_map('rawurlencode', explode('/', $key)));
         $headers = $this->sign($s, $host, $path, $body, gmdate('Ymd\THis\Z'));
 
-        $name = (string) parse_url("https://{$host}", PHP_URL_HOST);
-        $port = parse_url("https://{$host}", PHP_URL_PORT) ?? 443;
-        $addresses = $name === '' ? [] : $this->resolver->resolveOnLan($name);
-        if ($addresses === []) {
+        $target = "https://{$host}";
+        $name = (string) parse_url($target, PHP_URL_HOST);
+        if ($name === '') {
             return "Couldn't reach {$s['endpoint']}, or it points into a private network.";
         }
-        $ip = str_contains($addresses[0], ':') ? "[{$addresses[0]}]" : $addresses[0];
+        try {
+            $destination = $this->destinations->resolve(DestinationFeature::BackupStorage, $target);
+        } catch (DestinationDenied) {
+            return "Couldn't reach {$s['endpoint']}, or it points into a private network.";
+        }
 
         try {
             $response = Http::withHeaders($headers)
                 ->withBody($body, 'text/plain')
                 ->timeout(15)
-                ->withOptions(['allow_redirects' => false, 'curl' => [CURLOPT_RESOLVE => ["{$name}:{$port}:{$ip}"]]])
+                ->withOptions(['allow_redirects' => false, ...$destination->curlOptions()])
                 ->put("https://{$host}{$path}");
         } catch (ConnectionException) {
             return "Couldn't reach {$s['endpoint']}. Check the endpoint.";

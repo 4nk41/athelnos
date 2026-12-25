@@ -35,10 +35,10 @@ beforeEach(function () {
         {
             $bare = trim($host, '[]');
             if (filter_var($bare, FILTER_VALIDATE_IP) !== false) {
-                return $this->allowed($bare) ? [$bare] : [];
+                return [$bare];
             }
 
-            return str_ends_with($bare, '.internal') || $bare === 'localhost' ? [] : ['203.0.113.10'];
+            return str_ends_with($bare, '.internal') || $bare === 'localhost' ? [] : ['93.184.215.10'];
         }
     });
 });

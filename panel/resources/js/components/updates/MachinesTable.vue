@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import { Lock, RotateCw } from '@lucide/vue';
+import { trans } from 'laravel-vue-i18n';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
 import DashTable from '@/components/dash/DashTable.vue';
 import DashTd from '@/components/dash/DashTd.vue';
 import DashTh from '@/components/dash/DashTh.vue';
 import DashTr from '@/components/dash/DashTr.vue';
 import SpinnerArc from '@/components/summary/SpinnerArc.vue';
-import { machineOnline, shortAgo } from './updates';
+import {
+    freshnessLabel,
+    freshnessReasonLabel,
+    machineOnline,
+    shortAgo,
+} from './updates';
 import type { UpdatesMachine } from './updates';
 
 const { machines, checking } = defineProps<{
@@ -15,6 +21,16 @@ const { machines, checking } = defineProps<{
 }>();
 
 defineEmits<{ open: [machine: UpdatesMachine] }>();
+
+function isCurrent(machine: UpdatesMachine): boolean {
+    return machine.freshness.state === 'current';
+}
+
+function updateCount(count: number): string {
+    return count === 1
+        ? trans('1 update')
+        : trans(':count updates', { count: String(count) });
+}
 </script>
 
 <template>
@@ -55,27 +71,36 @@ defineEmits<{ open: [machine: UpdatesMachine] }>();
                 <span class="truncate">{{ machine.os ?? '–' }}</span>
             </DashTd>
             <DashTd>
-                <span v-if="!machine.checkedAt" class="text-fg-faint">{{
-                    $t('Not checked yet')
-                }}</span>
-                <span v-else-if="machine.updates === 0" class="text-fg-muted">{{
-                    $t('Up to date')
-                }}</span>
-                <span
-                    v-else
-                    class="font-medium tracking-[-0.01em] tabular-nums"
-                    >{{
-                        machine.updates === 1
-                            ? $t('1 update')
-                            : $t(':count updates', {
-                                  count: String(machine.updates),
-                              })
-                    }}</span
-                >
+                <template v-if="isCurrent(machine)">
+                    <span v-if="machine.updates === 0" class="text-fg-muted">{{
+                        $t('Up to date')
+                    }}</span>
+                    <span
+                        v-else
+                        class="font-medium tracking-[-0.01em] tabular-nums"
+                        >{{ updateCount(machine.updates) }}</span
+                    >
+                </template>
+                <template v-else-if="machine.freshness.state === 'never'">
+                    <span class="text-fg-faint">{{
+                        $t('Not checked yet')
+                    }}</span>
+                </template>
+                <template v-else>
+                    <span class="block text-fg-tertiary">{{
+                        freshnessLabel(machine.freshness.state)
+                    }}</span>
+                    <span
+                        v-if="machine.checkedAt"
+                        class="block text-[11.5px]/4 text-fg-faint"
+                        >{{ $t('last list') }}:
+                        {{ updateCount(machine.updates) }}</span
+                    >
+                </template>
             </DashTd>
             <DashTd>
                 <span
-                    v-if="machine.security"
+                    v-if="isCurrent(machine) && machine.security"
                     class="flex items-center gap-2 font-medium text-fg-primary tabular-nums"
                 >
                     <span
@@ -83,6 +108,18 @@ defineEmits<{ open: [machine: UpdatesMachine] }>();
                         aria-hidden="true"
                     />
                     {{ machine.security }}
+                </span>
+                <span
+                    v-else-if="
+                        machine.freshness.state !== 'never' && machine.security
+                    "
+                    class="flex items-center gap-1.5 text-fg-muted tabular-nums"
+                    :title="$t('From the last check, not current')"
+                >
+                    {{ machine.security }}
+                    <span class="text-[11px] text-fg-faint">{{
+                        $t('last')
+                    }}</span>
                 </span>
                 <span v-else class="font-medium text-fg-faint">–</span>
             </DashTd>
@@ -105,6 +142,31 @@ defineEmits<{ open: [machine: UpdatesMachine] }>();
                 <template v-if="checking.includes(machine.id)">
                     <SpinnerArc />
                     <span class="text-fg-tertiary">{{ $t('Checking…') }}</span>
+                </template>
+                <template v-else-if="!isCurrent(machine)">
+                    <span
+                        class="size-1.5 shrink-0 rounded-full"
+                        :class="
+                            machine.freshness.state === 'never'
+                                ? 'bg-fg-muted'
+                                : 'bg-(--ds-amber)'
+                        "
+                        aria-hidden="true"
+                    />
+                    <span
+                        class="font-medium"
+                        :class="
+                            machine.freshness.state === 'never'
+                                ? 'text-fg-tertiary'
+                                : 'text-status-pending'
+                        "
+                        >{{ freshnessLabel(machine.freshness.state) }}</span
+                    >
+                    <span
+                        v-if="freshnessReasonLabel(machine.freshness)"
+                        class="truncate text-[12px]/4 text-fg-muted"
+                        >{{ freshnessReasonLabel(machine.freshness) }}</span
+                    >
                 </template>
                 <template v-else-if="machine.rebootRequired">
                     <RotateCw
@@ -149,9 +211,13 @@ defineEmits<{ open: [machine: UpdatesMachine] }>();
                     class="ml-auto text-[12px]/4 text-fg-muted"
                     :title="new Date(machine.checkedAt).toLocaleString()"
                     >{{
-                        $t('checked :when', {
-                            when: shortAgo(machine.checkedAt),
-                        })
+                        isCurrent(machine)
+                            ? $t('checked :when', {
+                                  when: shortAgo(machine.checkedAt),
+                              })
+                            : $t('last check :when', {
+                                  when: shortAgo(machine.checkedAt),
+                              })
                     }}</span
                 >
             </DashTd>

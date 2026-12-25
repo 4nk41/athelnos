@@ -506,8 +506,10 @@ test('machines without a daemon still show on the Updates page, but nothing is s
     $this->actingAs($workspace->owner)->get(pkgUrl($workspace, '/updates'))->assertInertia(fn (Assert $page) => $page
         ->where('machines.0.name', 'demo-1')
         ->where('machines.0.connection', 'demo')
-        ->where('packages.0.name', 'openssl')
-        ->where('summary.updates', 1));
+        ->where('machines.0.freshness.state', 'never')
+        ->has('packages', 0)
+        ->where('summary.updates', 0)
+        ->where('summary.freshness.never', 1));
 
     $this->postJson(pkgUrl($workspace, '/updates/check'))->assertStatus(409);
 });

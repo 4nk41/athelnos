@@ -9,6 +9,7 @@ use App\Models\ServiceGroup;
 use App\Models\Workspace;
 use App\Support\DaemonJobQueue;
 use App\Support\Deploys\AppReleases;
+use App\Support\Machines\WatchOnly;
 use App\Support\ServiceTemplates\ServiceTemplateCatalog;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -30,6 +31,7 @@ class ServiceController extends Controller
                     ...$service,
                     'machine' => ['id' => $machine->id, 'name' => $machine->name],
                     'stat' => $machine->serviceStatsNow()[$service['key']] ?? null,
+                    ...WatchOnly::service($machine, $service),
                 ]))->values(),
             'groups' => ServiceGroup::query()->whereIn('machine_id', $machines->modelKeys())->orderBy('name')->get()
                 ->map(fn (ServiceGroup $group) => [...$group->toPageProps(), 'machineId' => $group->machine_id]),

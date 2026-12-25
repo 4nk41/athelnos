@@ -1,10 +1,47 @@
 import { trans } from 'laravel-vue-i18n';
-export type MonitorStatus = 'pending' | 'up' | 'down' | 'paused';
+export type MonitorLastStatus =
+    | 'pending'
+    | 'up'
+    | 'down'
+    | 'paused'
+    | 'late'
+    | 'disabled';
+export type MonitorStatus =
+    | MonitorLastStatus
+    | 'stale'
+    | 'unknown'
+    | 'late'
+    | 'disabled';
+
+export type HeartbeatState =
+    | 'never'
+    | 'ok'
+    | 'late'
+    | 'failed'
+    | 'missing'
+    | 'paused'
+    | 'disabled';
+
+export type SchedulerHealthState = 'healthy' | 'stale' | 'unknown';
+export type ProbeHealthState = 'healthy' | 'stale' | 'unknown' | 'failed';
+
+export type SchedulerHealth = {
+    scheduler: SchedulerHealthState;
+    probe: ProbeHealthState;
+    lastTickAt: string | null;
+    lastStartedAt: string | null;
+    lastSuccessfulRunAt: string | null;
+    lastFailedRunAt: string | null;
+};
+
+export type MonitorType = 'http' | 'tcp' | 'dns' | 'heartbeat';
+
+export type DnsRecordType = 'A' | 'AAAA' | 'CNAME' | 'MX' | 'TXT';
 
 export type Monitor = {
     id: number;
     name: string;
-    type: 'http' | 'tcp';
+    type: MonitorType;
     url: string | null;
     host: string | null;
     port: number | null;
@@ -14,17 +51,36 @@ export type Monitor = {
     timeout: number;
     expectedStatus: number | null;
     keyword: string | null;
+    expectedHeaderName: string | null;
+    expectedHeaderValue: string | null;
+    followRedirects: boolean;
+    expectedRedirectLocation: string | null;
+    expectedFinalUrl: string | null;
+    expectedFinalOrigin: string | null;
+    dnsRecordType: DnsRecordType | null;
+    expectedDnsValue: string | null;
     paused: boolean;
     alerts: boolean;
     status: MonitorStatus;
+    lastStatus: MonitorLastStatus;
     since: string | null;
     lastCheckedAt: string | null;
+    lastScheduledCheckAt: string | null;
     responseMs: number | null;
     error: string | null;
     sslExpiresAt: string | null;
     mutedUntil: string | null;
     uptime30: number | null;
     days: (number | null)[];
+    cadence: number | null;
+    grace: number | null;
+    heartbeatState: HeartbeatState | null;
+    lastHeartbeatAt: string | null;
+    lastHeartbeatResult: string | null;
+    lastHeartbeatSource: string | null;
+    lastHeartbeatMessage: string | null;
+    heartbeatTokenSet: boolean;
+    heartbeatEndpoint: string | null;
 };
 
 export type MachineOption = { id: number; name: string; ip: string | null };
@@ -52,6 +108,26 @@ export const statusLook: Record<
         dot: 'bg-(--ds-text-faint)',
         label: trans('Paused'),
         text: 'text-(--ds-text-muted)',
+    },
+    stale: {
+        dot: 'bg-(--ds-amber)',
+        label: trans('Stale'),
+        text: 'text-(--ds-amber)',
+    },
+    late: {
+        dot: 'bg-(--ds-amber)',
+        label: trans('Late'),
+        text: 'text-(--ds-amber)',
+    },
+    disabled: {
+        dot: 'bg-(--ds-text-faint)',
+        label: trans('Disabled'),
+        text: 'text-fg-tertiary',
+    },
+    unknown: {
+        dot: 'bg-(--ds-text-faint)',
+        label: trans('Unknown'),
+        text: 'text-fg-tertiary',
     },
 };
 
@@ -140,15 +216,19 @@ export function uptimeTone(value: number | null): string {
 }
 
 export function address(
-    monitor: Pick<Monitor, 'type' | 'url' | 'target'>,
+    monitor: Pick<Monitor, 'type' | 'url' | 'host' | 'target'>,
 ): string {
     if (monitor.type === 'tcp') return monitor.target;
+    if (monitor.type === 'dns') return monitor.host ?? monitor.target;
+    if (monitor.type === 'heartbeat') return monitor.target;
 
     return (monitor.url ?? '').replace(/^https?:\/\//, '').replace(/\/$/, '');
 }
 
 export function host(monitor: Pick<Monitor, 'type' | 'url' | 'host'>): string {
-    if (monitor.type === 'tcp') return monitor.host ?? '';
+    if (monitor.type === 'tcp' || monitor.type === 'dns') {
+        return monitor.host ?? '';
+    }
     try {
         return new URL(monitor.url ?? '').host;
     } catch {
@@ -190,9 +270,13 @@ export function relative(iso: string | null, now = Date.now()): string {
 
 const ORDER: Record<MonitorStatus, number> = {
     down: 0,
-    pending: 1,
-    up: 2,
-    paused: 3,
+    late: 1,
+    stale: 1,
+    unknown: 2,
+    pending: 3,
+    disabled: 3,
+    up: 4,
+    paused: 5,
 };
 
 export function byUrgency<T extends Pick<Monitor, 'status' | 'name'>>(
@@ -229,6 +313,44 @@ export type MonitorIncidentRow = {
     issues?: { key: string; url: string }[];
 };
 
+export type MonitorCheckDetails = {
+    header?: {
+        name: string;
+        expected: string;
+        actual: string | null;
+        matched: boolean;
+    };
+    redirects?: { status: number; location: string; url: string }[];
+    redirectCount?: number;
+    finalUrl?: string;
+    finalOrigin?: string | null;
+    redirectLocation?: {
+        expected: string;
+        actual: string | null;
+        matched: boolean;
+    };
+    finalUrlAssertion?: {
+        expected: string;
+        actual: string;
+        matched: boolean;
+    };
+    finalOriginAssertion?: {
+        expected: string;
+        actual: string | null;
+        matched: boolean;
+    };
+    dns?: {
+        host: string;
+        recordType: string;
+        records: { value: string; ttl: number | null; priority?: number }[];
+        values: string[];
+        expected: string | null;
+        matched: boolean | null;
+        ttl: number | null;
+        durationMs?: number;
+    };
+};
+
 export type MonitorCheckRow = {
     id: number;
     at: string;
@@ -237,7 +359,43 @@ export type MonitorCheckRow = {
     code: number | null;
     label: string;
     error: string | null;
+    details?: MonitorCheckDetails | null;
 };
+
+export function evidence(
+    details: MonitorCheckDetails | null | undefined,
+): string {
+    if (!details) return '';
+    const parts: string[] = [];
+    if (details.header) {
+        parts.push(
+            `${details.header.name}: ${details.header.matched ? trans('matched') : trans('not matched')}`,
+        );
+    }
+    if (details.dns) {
+        const values = details.dns.values.length
+            ? details.dns.values.join(', ')
+            : trans('no records');
+        const matched =
+            details.dns.matched === false
+                ? ` (${trans('no match')})`
+                : details.dns.matched === true
+                  ? ` (${trans('matched')})`
+                  : '';
+        const ttl = details.dns.ttl !== null ? ` · TTL ${details.dns.ttl}` : '';
+        parts.push(`${details.dns.recordType} ${values}${matched}${ttl}`);
+    }
+    if (details.redirectCount !== undefined || details.finalUrl) {
+        const count = details.redirectCount ?? 0;
+        const redirects =
+            count === 0
+                ? trans('no redirects')
+                : trans(':count redirects', { count: String(count) });
+        const final = details.finalUrl ? ` · ${details.finalUrl}` : '';
+        parts.push(`${redirects}${final}`);
+    }
+    return parts.join(' · ');
+}
 
 export function cadence(seconds: number): string {
     if (seconds < 60) {

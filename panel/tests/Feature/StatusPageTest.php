@@ -228,7 +228,7 @@ test('a page that is not turned on is not served', function () {
 test('monitors on the machine lead the page, with their own uptime and incidents', function () {
     [$workspace, $machine] = statusMachine();
     $make = fn (array $attrs) => $workspace->monitors()->create([
-        'machine_id' => $machine->id, 'type' => 'http', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'alerts' => true, ...$attrs,
+        'machine_id' => $machine->id, 'type' => 'http', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'alerts' => true, 'last_scheduled_check_at' => now(), ...$attrs,
     ]);
     $shop = $make(['name' => 'Shop', 'url' => 'https://shop.example.com/', 'status' => 'down', 'last_response_ms' => 120]);
     $api = $make(['name' => 'API', 'url' => 'https://api.example.com/', 'status' => 'up', 'last_response_ms' => 87]);
@@ -538,7 +538,7 @@ test('a service the last scan caught restarting shows as operational when it has
 test('a workspace with no machines can show a site hosted elsewhere on its status page', function () {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $make = fn (array $attrs) => $workspace->monitors()->create([
-        'type' => 'http', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'alerts' => true, 'status' => 'up', ...$attrs,
+        'type' => 'http', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'alerts' => true, 'status' => 'up', 'last_scheduled_check_at' => now(), ...$attrs,
     ]);
     $site = $make(['name' => 'Website', 'url' => 'https://www.example.com/', 'last_response_ms' => 140]);
     $make(['name' => 'Staging', 'url' => 'https://staging.example.com/']);

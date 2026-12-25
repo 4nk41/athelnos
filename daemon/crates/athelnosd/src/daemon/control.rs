@@ -205,6 +205,7 @@ async fn backfill(app: &App, link: &Link, from: i64, to: i64) {
                 traffic: Vec::new(),
                 traffic_sites: None,
                 other: None,
+                drives: Vec::new(),
             }))
             .await;
     }
@@ -283,6 +284,7 @@ async fn dispatch(app: &Arc<App>, inbound: Inbound) {
                         traffic: Vec::new(),
                         traffic_sites: None,
                         other: None,
+                        drives: Vec::new(),
                     }))
                     .await;
                 }

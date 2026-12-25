@@ -25,7 +25,7 @@ final class CheckMonitorNow extends Tool
 
     public function description(): string
     {
-        return 'Checks an uptime monitor straight away instead of waiting for its next round, and returns what it found (ok, response time, status code, error) and the monitor as it is after. The check counts like any other: two failed checks in a row take it down (an incident opens and alerts go out) and a passing one brings it back. Takes up to the monitor’s timeout. A paused monitor isn’t checked: resume_monitor first.';
+        return 'Checks an uptime monitor straight away instead of waiting for its next round, and returns what it found (ok, response time, status code, error, and details such as matched header, redirect chain/final URL or DNS records, without secrets), the monitor as it is after (including currentStatus, status, lastCheckedAt and lastScheduledCheckAt) and a note saying whether the manual probe passed or failed. The probe counts like any other: two failed checks in a row take it down (an incident opens and alerts go out) and a passing one brings it back. A manual probe updates lastCheckedAt and may update the debounced result, but it does not update lastScheduledCheckAt, restore a stale or unknown currentStatus, or change scheduled health. Takes up to the monitor’s timeout. A paused monitor isn’t checked: resume_monitor first.';
     }
 
     public function inputSchema(): array
@@ -65,6 +65,7 @@ final class CheckMonitorNow extends Tool
                 'ms' => $check->response_ms,
                 'statusCode' => $check->status_code,
                 'error' => $check->error,
+                'details' => $check->details,
             ] : null,
             'monitor' => Monitors::row($monitor, $context),
             'note' => $this->note($monitor, $check?->ok),
@@ -73,13 +74,38 @@ final class CheckMonitorNow extends Tool
 
     private function note(Monitor $monitor, ?bool $ok): string
     {
+        if ($ok === null) {
+            return 'No result came back.';
+        }
+
+        $current = $monitor->currentStatus();
+
+        if ($ok) {
+            if ($current === 'stale') {
+                return "The manual probe passed ({$monitor->name}); the current status is stale. A manual check doesn’t restore scheduled health.";
+            }
+            if ($current === 'unknown') {
+                return "The manual probe passed ({$monitor->name}); the current status is unknown. A manual check doesn’t change scheduled health.";
+            }
+            if ($current === 'up') {
+                return "The manual probe passed ({$monitor->name}).";
+            }
+
+            return "The manual probe passed ({$monitor->name}); the current status is {$current}.";
+        }
+
+        if ($current === 'stale') {
+            return "The manual probe failed ({$monitor->last_error}); the current status is stale. A manual check doesn’t restore scheduled health.";
+        }
+        if ($current === 'unknown') {
+            return "The manual probe failed ({$monitor->last_error}); the current status is unknown. A manual check doesn’t change scheduled health.";
+        }
+        if ($monitor->status === 'down') {
+            return "The manual probe failed ({$monitor->last_error}); the current status is {$current}.";
+        }
+
         $left = max(1, Monitor::CONFIRM_AFTER - $monitor->failures);
 
-        return match (true) {
-            $ok === null => 'No result came back.',
-            $ok => "{$monitor->name} is up.",
-            $monitor->status === 'down' => "{$monitor->name} is down: {$monitor->last_error}",
-            default => "The check failed ({$monitor->last_error}). {$left} more failed ".($left === 1 ? 'check' : 'checks').' in a row and it counts as down; it’s looked at again within '.min(30, $monitor->interval_seconds).' s.',
-        };
+        return "The manual probe failed ({$monitor->last_error}); the current status is {$current}. {$left} more failed ".($left === 1 ? 'check' : 'checks').' in a row and it counts as down.';
     }
 }

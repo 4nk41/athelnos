@@ -69,7 +69,15 @@ use Illuminate\Support\Facades\Storage;
  * @property array<string, array<string, int|float|null>>|null $service_stats
  * @property array{cpu: float, memUsed: int, processes: int, at: int, top: list<array{name: string, user: string, kernel: bool, cpu: float, memUsed: int, processes: int}>}|null $other_processes what runs outside its services, from daemons that report it
  * @property list<array{mount: string, used: int, total: int}>|null $disks
+ * @property array<mixed>|null $drive_health latest read-only per-drive SMART/NVMe health snapshot
  * @property int|null $disk_percent
+ * @property array<mixed>|null $filesystem_snapshot the newest measured filesystem sample
+ * @property CarbonImmutable|null $filesystem_snapshot_at when that sample was taken
+ * @property array<mixed>|null $filesystem_metrics newest per-mount inode and I/O readings
+ * @property array<mixed>|null $mount_snapshot bounded per-mount measurements including CIFS/NFS shares
+ * @property CarbonImmutable|null $mount_snapshot_at when that mount sample was taken
+ * @property array<mixed>|null $mount_probe_snapshot the newest daemon-reported bounded mount probe state
+ * @property CarbonImmutable|null $mount_probe_snapshot_at when that probe report was taken
  * @property float|null $load_1 load average over 1, 5 and 15 minutes, as last reported
  * @property float|null $load_5
  * @property float|null $load_15
@@ -79,7 +87,7 @@ use Illuminate\Support\Facades\Storage;
  * @property int|null $net_rx_bytes the interface counters as last read (they restart at boot)
  * @property int|null $net_tx_bytes
  * @property int|null $telemetry_ts when its newest machine reading was taken, unix seconds
- * @property array<string, int>|null $alert_state
+ * @property array<string, mixed>|null $alert_state
  * @property CarbonImmutable|null $maintenance_until
  * @property string|null $maintenance_reason
  * @property bool $maintenance_public
@@ -91,6 +99,8 @@ use Illuminate\Support\Facades\Storage;
  * @property list<string>|null $held_packages packages held at their version
  * @property array{id: string|null, version_id: string|null, pretty_name: string|null}|null $os_release
  * @property bool $updates_complete false when the list came from an older daemon's capped lines
+ * @property string|null $updates_validated_at when the newest accepted update check finished, with microseconds
+ * @property string|null $updates_invalidated_at when an install finished after the last accepted check, with microseconds
  * @property CarbonImmutable|null $vulns_scanned_at when its waiting updates were last matched against known vulnerabilities
  * @property string|null $hosted_by the package that runs it for the workspace (AthelnOS's agent machines); it doesn't use the machine allowance
  * @property CarbonImmutable|null $created_at
@@ -186,6 +196,14 @@ class Machine extends Model
             'service_stats' => 'array',
             'other_processes' => 'array',
             'disks' => 'array',
+            'drive_health' => 'array',
+            'filesystem_snapshot' => 'array',
+            'filesystem_snapshot_at' => 'datetime',
+            'filesystem_metrics' => 'array',
+            'mount_snapshot' => 'array',
+            'mount_snapshot_at' => 'datetime',
+            'mount_probe_snapshot' => 'array',
+            'mount_probe_snapshot_at' => 'datetime',
             'load_1' => 'float',
             'load_5' => 'float',
             'load_15' => 'float',
@@ -231,6 +249,12 @@ class Machine extends Model
         return $this->hasMany(MachinePackageUpdate::class);
     }
 
+    /** @return HasMany<MachineKernelEvent, $this> */
+    public function kernelEvents(): HasMany
+    {
+        return $this->hasMany(MachineKernelEvent::class);
+    }
+
     /**
      * Known vulnerabilities its waiting updates fix.
      *
@@ -245,6 +269,12 @@ class Machine extends Model
     public function containerImages(): HasMany
     {
         return $this->hasMany(ContainerImage::class);
+    }
+
+    /** @return HasMany<DiagnosticCheckResult, $this> */
+    public function diagnosticCheckResults(): HasMany
+    {
+        return $this->hasMany(DiagnosticCheckResult::class);
     }
 
     /** @return HasMany<ImageVulnerability, $this> */

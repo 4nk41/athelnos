@@ -24,11 +24,12 @@ beforeEach(function () {
     {
         public function resolve(string $host): array
         {
-            if (str_contains($host, 'internal') || str_contains($host, 'nowhere')) {
+            $bare = trim($host, '[]');
+            if (str_contains($bare, 'internal') || str_contains($bare, 'nowhere')) {
                 return [];
             }
-            if (filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) !== false) {
-                return $this->allowed(trim($host, '[]')) ? [trim($host, '[]')] : [];
+            if (filter_var($bare, FILTER_VALIDATE_IP) !== false) {
+                return [$bare];
             }
 
             return ['93.184.215.14'];
@@ -116,6 +117,7 @@ test('the plan sets how many monitors and how often they check', function () {
 
 test('two failures in a row take it down and alert; the next pass brings it back', function () {
     Notification::fake();
+    config()->set('mail.default', 'smtp');
     $workspace = monitorWorkspace();
     $workspace->forceFill(['alert_webhook_url' => 'https://hooks.slack.com/services/T/B/x'])->save();
     $monitor = makeMonitor($workspace);
@@ -169,16 +171,20 @@ test('a keyword or an exact status can be required', function () {
 });
 
 test('a port is checked by connecting to it', function () {
-    config()->set(['monitors.allow_private' => true, 'athelnos.edition' => 'self-hosted']);
     $workspace = monitorWorkspace();
-    $server = stream_socket_server('tcp://127.0.0.1:0');
+    $ip = collect(gethostbynamel(gethostname()) ?: [])->first(fn (string $address): bool => str_starts_with($address, '10.') || str_starts_with($address, '172.') || str_starts_with($address, '192.168.'));
+    if (! is_string($ip)) {
+        $this->markTestSkipped('No non-loopback private interface is available for the TCP listener.');
+    }
+    $server = stream_socket_server("tcp://{$ip}:0");
     $port = (int) substr(strrchr(stream_socket_get_name($server, false), ':'), 1);
+    config()->set('destinations.allowed.monitor_probe', ["tcp://{$ip}:{$port}"]);
 
-    $open = runMonitor(makeMonitor($workspace, ['type' => 'tcp', 'url' => null, 'host' => '127.0.0.1', 'port' => $port]));
+    $open = runMonitor(makeMonitor($workspace, ['type' => 'tcp', 'url' => null, 'host' => $ip, 'port' => $port]));
     expect($open->status)->toBe('up');
 
     fclose($server);
-    $closed = runMonitor(makeMonitor($workspace, ['type' => 'tcp', 'url' => null, 'host' => '127.0.0.1', 'port' => $port]));
+    $closed = runMonitor(makeMonitor($workspace, ['type' => 'tcp', 'url' => null, 'host' => $ip, 'port' => $port]));
     expect($closed->last_error)->toBe('Connection refused.');
 });
 
@@ -200,7 +206,7 @@ test('only due monitors in workspaces with a plan are checked', function () {
     makeMonitor(monitorWorkspace(), ['next_check_at' => now()->addMinute()]);
     makeMonitor(monitorWorkspace(null), ['next_check_at' => now()->subSecond()]);
 
-    $this->artisan('monitors:run')->expectsOutput('Checked 1 monitor.')->assertSuccessful();
+    $this->artisan('monitors:run --scheduled')->expectsOutput('Checked 1 monitor.')->assertSuccessful();
 
     expect($due->fresh()->status)->toBe('up')
         ->and($due->fresh()->next_check_at->isFuture())->toBeTrue();
@@ -209,7 +215,12 @@ test('only due monitors in workspaces with a plan are checked', function () {
 test('the monitors pages show status, uptime and history', function () {
     $workspace = monitorWorkspace();
     Http::fake(['*' => Http::response('ok')]);
-    $monitor = runMonitor(makeMonitor($workspace));
+    $monitor = makeMonitor($workspace);
+
+    $this->artisan('monitors:run --scheduled')
+        ->expectsOutput('Checked 1 monitor.')
+        ->assertSuccessful();
+    $monitor = $monitor->fresh();
 
     $this->actingAs($workspace->owner)->get(monitorsUrl($workspace))
         ->assertInertia(fn (Assert $page) => $page

@@ -165,9 +165,8 @@ test('an n8n address in a private network, or one that isn’t https, is refused
     'a password in it' => ['https://user:secret@n8n.example.com'],
 ]);
 
-test('a self-hosted panel can reach its own n8n on a private address when it allows that', function () {
-    config()->set('athelnos.edition', 'self-hosted');
-    config()->set('monitors.allow_private', true);
+test('a private n8n origin works only when its exact origin is allowlisted', function () {
+    config()->set(['athelnos.edition' => 'self-hosted', 'destinations.allowed.integration_n8n' => ['http://10.0.0.5:5678']]);
     $n8n = FakeN8n::install();
     $workspace = Workspace::factory()->create();
 

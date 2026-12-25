@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $log_ip_masking
  * @property bool $security_watch
  * @property bool $error_reports
+ * @property bool $kernel_events opt-in host kernel/OOM/boot/reboot-required events (off by default)
  * @property bool $status_page_new
  * @property string $updates
  * @property string|null $pinned_version
@@ -35,14 +36,14 @@ class MachinePolicy extends Model
     /** @var list<string> */
     public const UPDATES = ['automatic', 'approve', 'pinned'];
 
-    public const SETTINGS = ['discovery', 'logs', 'log_ip_masking', 'security_watch', 'error_reports', 'status_page_new', 'updates'];
+    public const SETTINGS = ['discovery', 'logs', 'log_ip_masking', 'security_watch', 'error_reports', 'kernel_events', 'status_page_new', 'updates'];
 
     /** @var array<string, array<string, bool|string|null>> */
     public const PRESETS = [
-        'own' => ['discovery' => true, 'logs' => true, 'log_ip_masking' => 'off', 'security_watch' => true, 'error_reports' => true, 'status_page_new' => false, 'updates' => 'automatic', 'pinned_version' => null],
-        'agency' => ['discovery' => true, 'logs' => true, 'log_ip_masking' => 'off', 'security_watch' => true, 'error_reports' => true, 'status_page_new' => false, 'updates' => 'automatic', 'pinned_version' => null],
-        'hosting' => ['discovery' => true, 'logs' => false, 'log_ip_masking' => 'partial', 'security_watch' => true, 'error_reports' => true, 'status_page_new' => false, 'updates' => 'approve', 'pinned_version' => null],
-        'exploring' => ['discovery' => true, 'logs' => true, 'log_ip_masking' => 'off', 'security_watch' => true, 'error_reports' => true, 'status_page_new' => false, 'updates' => 'automatic', 'pinned_version' => null],
+        'own' => ['discovery' => true, 'logs' => true, 'log_ip_masking' => 'off', 'security_watch' => true, 'error_reports' => true, 'kernel_events' => false, 'status_page_new' => false, 'updates' => 'automatic', 'pinned_version' => null],
+        'agency' => ['discovery' => true, 'logs' => true, 'log_ip_masking' => 'off', 'security_watch' => true, 'error_reports' => true, 'kernel_events' => false, 'status_page_new' => false, 'updates' => 'automatic', 'pinned_version' => null],
+        'hosting' => ['discovery' => true, 'logs' => false, 'log_ip_masking' => 'partial', 'security_watch' => true, 'error_reports' => true, 'kernel_events' => false, 'status_page_new' => false, 'updates' => 'approve', 'pinned_version' => null],
+        'exploring' => ['discovery' => true, 'logs' => true, 'log_ip_masking' => 'off', 'security_watch' => true, 'error_reports' => true, 'kernel_events' => false, 'status_page_new' => false, 'updates' => 'automatic', 'pinned_version' => null],
     ];
 
     protected $guarded = ['id', 'workspace_id'];
@@ -54,6 +55,7 @@ class MachinePolicy extends Model
         'log_ip_masking' => 'off',
         'security_watch' => true,
         'error_reports' => true,
+        'kernel_events' => false,
         'status_page_new' => false,
         'updates' => 'automatic',
     ];
@@ -66,6 +68,7 @@ class MachinePolicy extends Model
             'logs' => 'boolean',
             'security_watch' => 'boolean',
             'error_reports' => 'boolean',
+            'kernel_events' => 'boolean',
             'status_page_new' => 'boolean',
             'applies_to' => 'array',
             'position' => 'integer',
@@ -90,7 +93,7 @@ class MachinePolicy extends Model
         return self::PRESETS[$segment] ?? self::PRESETS['own'];
     }
 
-    /** @return array{discovery: bool, logs: bool, log_ip_masking: string, security_watch: bool, error_reports: bool, status_page_new: bool, updates: string, pinned_version: string|null} */
+    /** @return array{discovery: bool, logs: bool, log_ip_masking: string, security_watch: bool, error_reports: bool, kernel_events: bool, status_page_new: bool, updates: string, pinned_version: string|null} */
     public function settings(): array
     {
         return [
@@ -99,16 +102,17 @@ class MachinePolicy extends Model
             'log_ip_masking' => $this->log_ip_masking,
             'security_watch' => $this->security_watch,
             'error_reports' => $this->error_reports,
+            'kernel_events' => $this->kernel_events,
             'status_page_new' => $this->status_page_new,
             'updates' => $this->updates,
             'pinned_version' => $this->updates === 'pinned' ? $this->pinned_version : null,
         ];
     }
 
-    /** @return array{discovery: bool, logs: bool, log_ip_masking: string, security_watch: bool, error_reports: bool, updates_automatic: bool, pinned_version: string|null} */
+    /** @return array{discovery: bool, logs: bool, log_ip_masking: string, security_watch: bool, error_reports: bool, kernel_events?: bool, updates_automatic: bool, pinned_version: string|null} */
     public function toDaemon(): array
     {
-        return [
+        $settings = [
             'discovery' => $this->discovery,
             'logs' => $this->logs,
             'log_ip_masking' => $this->log_ip_masking,
@@ -117,6 +121,11 @@ class MachinePolicy extends Model
             'updates_automatic' => $this->updates === 'automatic',
             'pinned_version' => $this->updates === 'pinned' ? $this->pinned_version : null,
         ];
+        if ($this->kernel_events) {
+            $settings['kernel_events'] = true;
+        }
+
+        return $settings;
     }
 
     public function appliesTo(Machine $machine): bool

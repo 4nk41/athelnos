@@ -21,6 +21,10 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import AppButton from '@/components/workspace/AppButton.vue';
+import type {
+    UpdateFreshness,
+    UpdateRefresh,
+} from '@/components/machines/MachineOverview.vue';
 import StaleServicesNote from '@/components/machines/StaleServicesNote.vue';
 import type { Restarts } from '@/components/machines/StaleServicesNote.vue';
 import TickBox from '@/components/workspace/TickBox.vue';
@@ -61,6 +65,8 @@ type Snapshot = {
     held: string[];
     packages: Package[];
     canPick: boolean;
+    freshness: UpdateFreshness;
+    refresh: UpdateRefresh;
 };
 type JobStatus = {
     state: string;
@@ -93,6 +99,8 @@ const refreshing = ref(false);
 const checkedAt = ref<string | null>(null);
 const held = ref<string[]>([]);
 const refreshError = ref<string | null>(null);
+const cachedFreshness = ref<UpdateFreshness | null>(null);
+const cachedRefresh = ref<UpdateRefresh | null>(null);
 const logBox = useTemplateRef<HTMLElement>('logBox');
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
 let active = false;
@@ -105,6 +113,90 @@ const total = computed(() => sorted.value.length);
 const selected = ref<string[]>([]);
 const canPick = ref(false);
 const allSelected = computed(() => allPicked(selected.value, sorted.value));
+
+const notCurrent = computed(() => {
+    const freshness = cachedFreshness.value;
+
+    return freshness !== null && freshness.state !== 'current';
+});
+
+const freshnessTitle = computed(() => {
+    const freshness = cachedFreshness.value;
+    if (!freshness || freshness.state === 'current') return null;
+    if (freshness.state === 'never')
+        return trans('Updates haven’t been checked yet.');
+    if (freshness.state === 'unknown') return trans('Partly checked');
+
+    return trans('Last check');
+});
+
+const freshnessReason = computed(() => {
+    const freshness = cachedFreshness.value;
+    if (
+        !freshness ||
+        freshness.state === 'current' ||
+        freshness.state === 'never' ||
+        freshness.state === 'unknown'
+    )
+        return null;
+    if (freshness.reason === 'offline') return trans('Offline');
+    if (
+        ['refresh_failed', 'refresh_cancelled', 'refresh_invalid'].includes(
+            freshness.reason,
+        )
+    )
+        return trans('The last check didn’t work');
+
+    return null;
+});
+
+function refreshLabel(refresh: UpdateRefresh): string | null {
+    if (refresh.state === 'idle') return null;
+    if (refresh.state === 'queued') return trans('Queued');
+    if (refresh.state === 'running') return trans('Running');
+
+    const reason =
+        refresh.reason === 'cancelled'
+            ? trans('Cancelled')
+            : refresh.reason === 'timed_out'
+              ? trans('Timed out')
+              : refresh.reason === 'refused'
+                ? trans('Refused')
+                : refresh.reason === 'invalid_result'
+                  ? trans('Check failed.')
+                  : refresh.reason === 'stale'
+                    ? trans(
+                          'The machine stopped answering. Check it’s online and try again.',
+                      )
+                    : null;
+
+    return reason
+        ? `${trans('The last check didn’t work')} · ${reason}`
+        : trans('The last check didn’t work');
+}
+
+const refreshNote = computed(() =>
+    cachedRefresh.value ? refreshLabel(cachedRefresh.value) : null,
+);
+
+const historicalCount = computed(() =>
+    total.value === 0
+        ? trans('Nothing waiting')
+        : total.value === 1
+          ? trans('1 update waiting')
+          : trans(':count updates waiting', { count: String(total.value) }),
+);
+
+const statusDot = computed(() => {
+    if (notCurrent.value)
+        return cachedFreshness.value?.state === 'never'
+            ? 'bg-fg-muted'
+            : 'bg-(--ds-amber)';
+    if (security.value.length) return 'bg-(--ds-amber)';
+    if (total.value) return 'bg-(--ds-blue)';
+
+    return 'bg-(--ds-green)';
+});
 
 function pick(name: string, on: boolean): void {
     selected.value = toggle(selected.value, name, on);
@@ -205,8 +297,12 @@ async function snapshot(): Promise<Snapshot | null> {
 async function check(): Promise<void> {
     error.value = null;
     refreshError.value = null;
+    cachedFreshness.value = null;
+    cachedRefresh.value = null;
     const kept = await snapshot();
     if (!active) return;
+    cachedFreshness.value = kept?.freshness ?? null;
+    cachedRefresh.value = kept?.refresh ?? null;
     if (kept?.checkedAt) {
         report.value = {
             manager: null,
@@ -226,7 +322,14 @@ async function check(): Promise<void> {
         step.value = 'checking';
     }
     try {
-        const jobId = await post(machinesRoutes.updates.check(machineArgs()));
+        const activeRefresh =
+            kept?.refresh.jobId &&
+            ['queued', 'running'].includes(kept.refresh.state)
+                ? kept.refresh.jobId
+                : null;
+        const jobId =
+            activeRefresh ??
+            (await post(machinesRoutes.updates.check(machineArgs())));
         if (!jobId) throw new Error('Couldn’t start the check.');
         const status = await follow(jobId);
         if (status.state !== 'succeeded' || !status.report) {
@@ -241,6 +344,13 @@ async function check(): Promise<void> {
         checkedAt.value = new Date().toISOString();
         held.value = status.report.held ?? held.value;
         step.value = 'ready';
+        cachedFreshness.value = {
+            state: 'current',
+            reason: 'checked_recently',
+            ageSeconds: 0,
+            estimated: false,
+        };
+        cachedRefresh.value = { state: 'idle', reason: null, jobId: null };
     } catch (cause) {
         if (!active) return;
         if (refreshing.value && step.value === 'ready') {
@@ -414,43 +524,63 @@ onBeforeUnmount(() => {
                 </DialogDescription>
             </DialogHeader>
 
-            <p
-                v-if="step === 'checking'"
-                class="flex items-center gap-2 py-6 text-[13px]/5 text-(--ds-text-muted)"
-                role="status"
-            >
-                <LoaderCircle
-                    class="size-3.5 animate-spin motion-reduce:animate-none"
-                    :stroke-width="2"
-                />
-                {{ $t('Checking for updates. This can take a minute.') + ' ' }}
-            </p>
+            <template v-if="step === 'checking'">
+                <p
+                    class="flex items-center gap-2 py-6 text-[13px]/5 text-(--ds-text-muted)"
+                    role="status"
+                >
+                    <LoaderCircle
+                        class="size-3.5 animate-spin motion-reduce:animate-none"
+                        :stroke-width="2"
+                    />
+                    {{
+                        $t('Checking for updates. This can take a minute.') +
+                        ' '
+                    }}
+                </p>
+                <div
+                    v-if="freshnessTitle || refreshNote"
+                    class="rounded-[10px] border border-(--ds-border) px-3.5 py-2.5 text-[12.5px]/4.5 text-(--ds-text-muted)"
+                >
+                    <p
+                        v-if="freshnessTitle"
+                        class="font-medium text-(--ds-text-secondary)"
+                    >
+                        {{ freshnessTitle }}
+                    </p>
+                    <p v-if="freshnessReason">{{ freshnessReason }}</p>
+                    <p v-if="!checkedAt">{{ $t('Not checked yet') }}</p>
+                    <p v-if="refreshNote">{{ refreshNote }}</p>
+                </div>
+            </template>
 
             <template v-else-if="step === 'ready' && report">
-                <p class="flex items-center gap-2 text-[13px]/5">
+                <p class="flex flex-wrap items-center gap-2 text-[13px]/5">
                     <span
                         class="size-2 rounded-full"
-                        :class="
-                            security.length
-                                ? 'bg-(--ds-amber)'
-                                : total
-                                  ? 'bg-(--ds-blue)'
-                                  : 'bg-(--ds-green)'
-                        "
+                        :class="statusDot"
                         aria-hidden="true"
                     />
-                    <span class="font-medium">{{
-                        total === 0
-                            ? $t('Everything is up to date')
-                            : $t(
-                                  total === 1
-                                      ? ':total update waiting'
-                                      : ':total updates waiting',
-                                  { total: String(total) },
-                              )
-                    }}</span>
+                    <span class="font-medium">
+                        <template v-if="notCurrent">{{
+                            freshnessTitle
+                        }}</template>
+                        <template v-else>{{
+                            total === 0
+                                ? $t('Everything is up to date')
+                                : $t(
+                                      total === 1
+                                          ? ':total update waiting'
+                                          : ':total updates waiting',
+                                      { total: String(total) },
+                                  )
+                        }}</template>
+                    </span>
+                    <span v-if="notCurrent" class="text-(--ds-text-muted)"
+                        >· {{ historicalCount }}</span
+                    >
                     <span
-                        v-if="security.length"
+                        v-else-if="security.length"
                         class="text-(--ds-text-muted)"
                         >{{
                             $t('· :length for security', {
@@ -461,7 +591,7 @@ onBeforeUnmount(() => {
                 </p>
 
                 <p
-                    class="-mt-2 flex items-center gap-2 text-[12.5px]/4.5 text-(--ds-text-muted)"
+                    class="-mt-2 flex flex-wrap items-center gap-2 text-[12.5px]/4.5 text-(--ds-text-muted)"
                     role="status"
                 >
                     <template v-if="refreshing">
@@ -487,7 +617,47 @@ onBeforeUnmount(() => {
                             )
                         }}
                     </span>
+                    <span v-else-if="checkedAt">
+                        {{
+                            $t('Checked :ago', {
+                                ago: timeAgo(checkedAt),
+                            })
+                        }}
+                    </span>
+                    <span v-if="refreshNote">{{ refreshNote }}</span>
                 </p>
+
+                <div
+                    v-if="notCurrent"
+                    class="rounded-[10px] border border-(--ds-border) px-3.5 py-2.5 text-[12.5px]/4.5 text-(--ds-text-muted)"
+                >
+                    <p class="font-medium text-(--ds-text-secondary)">
+                        {{ $t('Last check') }}
+                        <template v-if="checkedAt">
+                            · {{ timeAgo(checkedAt) }}</template
+                        >
+                    </p>
+                    <p>
+                        {{
+                            $t('This is the list from the last time it worked.')
+                        }}
+                    </p>
+                    <p>
+                        {{ $t('Last check') }}: {{ historicalCount }}
+                        <template v-if="security.length">
+                            ·
+                            {{
+                                $t(':count for security', {
+                                    count: String(security.length),
+                                })
+                            }}
+                        </template>
+                        <template v-if="report.rebootRequired">
+                            · {{ $t('Restart needed') }}
+                        </template>
+                    </p>
+                    <p v-if="freshnessReason">{{ freshnessReason }}</p>
+                </div>
 
                 <div
                     v-if="canPick && total > 1"
@@ -576,13 +746,13 @@ onBeforeUnmount(() => {
                     }}
                 </p>
                 <StaleServicesNote
-                    v-if="report.restarts"
+                    v-if="!notCurrent && report.restarts"
                     :restarts="report.restarts"
                     :busy="refreshing"
                     @restart="restartServices"
                 />
                 <p
-                    v-else-if="report.rebootRequired"
+                    v-else-if="!notCurrent && report.rebootRequired"
                     class="text-[13px]/5 text-(--ds-amber)"
                 >
                     {{
@@ -610,7 +780,15 @@ onBeforeUnmount(() => {
 
                 <div class="flex flex-wrap items-center justify-end gap-2">
                     <AppButton
-                        v-if="report.rebootRequired"
+                        v-if="notCurrent"
+                        size="sm"
+                        :disabled="refreshing"
+                        @click="check"
+                    >
+                        {{ $t('Check again') }}
+                    </AppButton>
+                    <AppButton
+                        v-if="!notCurrent && report.rebootRequired"
                         size="sm"
                         @click="reboot"
                     >
@@ -624,7 +802,9 @@ onBeforeUnmount(() => {
                         v-if="total"
                         size="sm"
                         variant="primary"
-                        :disabled="selected.length === 0 || refreshing"
+                        :disabled="
+                            selected.length === 0 || refreshing || notCurrent
+                        "
                         @click="install"
                     >
                         {{

@@ -85,6 +85,7 @@ mod tests {
             unknown: vec![],
             warnings: vec![],
             firewall: None,
+            systemd_membership: None,
         }
     }
 

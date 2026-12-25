@@ -18,6 +18,7 @@ return [
         Tools\AgentTools::class,
         Tools\BackupTools::class,
         Tools\LogTools::class,
+        Tools\DiagnosticsTools::class,
         Tools\TeamTools::class,
     ],
 

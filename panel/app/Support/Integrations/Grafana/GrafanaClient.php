@@ -2,6 +2,7 @@
 
 namespace App\Support\Integrations\Grafana;
 
+use App\Enums\DestinationFeature;
 use App\Support\Integrations\IntegrationFailed;
 use App\Support\Integrations\PinnedAddress;
 use App\Support\Integrations\ProviderClient;
@@ -67,6 +68,6 @@ final class GrafanaClient extends ProviderClient
 
     protected function request(): PendingRequest
     {
-        return parent::request()->withOptions(PinnedAddress::options($this->address));
+        return parent::request()->withOptions(PinnedAddress::options($this->address, 'url', DestinationFeature::IntegrationGrafana));
     }
 }

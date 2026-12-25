@@ -7,7 +7,12 @@ import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { every, intervals } from '@/components/monitors/monitors';
 import { workspacePath } from '@/lib/workspaceRoute';
-import type { MachineOption, Monitor } from '@/components/monitors/monitors';
+import type {
+    DnsRecordType,
+    MachineOption,
+    Monitor,
+    MonitorType,
+} from '@/components/monitors/monitors';
 import {
     Dialog,
     DialogContent,
@@ -32,17 +37,31 @@ const open = defineModel<boolean>('open', { default: false });
 
 const form = useForm({
     name: '',
-    type: 'http' as 'http' | 'tcp',
+    type: 'http' as MonitorType,
     url: '',
     host: '',
     port: undefined as number | undefined,
     interval: 60,
+    cadence: 300,
+    grace: 60,
     timeout: 10,
     expected_status: undefined as number | undefined,
     keyword: '',
+    expected_header_name: '',
+    expected_header_value: '',
+    follow_redirects: false,
+    expected_redirect_location: '',
+    expected_final_url: '',
+    expected_final_origin: '',
+    dns_record_type: 'A' as DnsRecordType,
+    expected_dns_value: '',
     machine_id: null as number | null,
     alerts: true,
 });
+
+const dnsRecordTypes = (
+    ['A', 'AAAA', 'CNAME', 'MX', 'TXT'] as DnsRecordType[]
+).map((value) => ({ value, label: value }));
 
 const more = ref(false);
 const nameTouched = ref(false);
@@ -59,20 +78,50 @@ watch(open, (isOpen) => {
         host: m?.host ?? '',
         port: m?.port ?? undefined,
         interval: m?.interval ?? Math.max(60, props.minInterval),
+        cadence: m?.cadence ?? 300,
+        grace: m?.grace ?? 60,
         timeout: m?.timeout ?? 10,
         expected_status: m?.expectedStatus ?? undefined,
         keyword: m?.keyword ?? '',
+        expected_header_name: m?.expectedHeaderName ?? '',
+        expected_header_value: m?.expectedHeaderValue ?? '',
+        follow_redirects: m?.followRedirects ?? false,
+        expected_redirect_location: m?.expectedRedirectLocation ?? '',
+        expected_final_url: m?.expectedFinalUrl ?? '',
+        expected_final_origin: m?.expectedFinalOrigin ?? '',
+        dns_record_type: m?.dnsRecordType ?? 'A',
+        expected_dns_value: m?.expectedDnsValue ?? '',
         machine_id: m?.machineId ?? null,
         alerts: m?.alerts ?? true,
     });
     form.reset();
     nameTouched.value = !!m;
-    more.value = !!(m && (m.expectedStatus || m.keyword || m.machineId));
+    more.value = !!(
+        m &&
+        (m.expectedStatus ||
+            m.keyword ||
+            m.machineId ||
+            m.expectedHeaderName ||
+            m.followRedirects ||
+            m.expectedRedirectLocation ||
+            m.expectedFinalUrl ||
+            m.expectedFinalOrigin)
+    );
 });
 
 function suggestName(): void {
     if (nameTouched.value) return;
 
+    if (form.type === 'heartbeat') {
+        form.name = 'Heartbeat';
+
+        return;
+    }
+    if (form.type === 'dns') {
+        form.name = form.host ? form.host.replace(/^www\./, '') : '';
+
+        return;
+    }
     if (form.type === 'tcp') {
         form.name = form.host && form.port ? `${form.host}:${form.port}` : '';
 
@@ -145,7 +194,7 @@ const focusRing =
                         {{
                             ' ' +
                             $t(
-                                'Checked from AthelnOS, outside your machines, so it sees what your visitors see.',
+                                'Checked from AthelnOS outside your machines, or received as an authenticated heartbeat from your service. ',
                             ) +
                             ' '
                         }}
@@ -176,6 +225,24 @@ const focusRing =
                         >
                             {{ ' ' + $t('Port') + ' ' }}
                         </button>
+                        <button
+                            type="button"
+                            class="cursor-pointer"
+                            :class="focusRing"
+                            :aria-pressed="form.type === 'dns'"
+                            @click="form.type = 'dns'"
+                        >
+                            {{ ' ' + $t('DNS record') + ' ' }}
+                        </button>
+                        <button
+                            type="button"
+                            class="cursor-pointer"
+                            :class="focusRing"
+                            :aria-pressed="form.type === 'heartbeat'"
+                            @click="form.type = 'heartbeat'"
+                        >
+                            {{ ' ' + $t('Heartbeat') + ' ' }}
+                        </button>
                     </div>
 
                     <div
@@ -200,7 +267,7 @@ const focusRing =
                     </div>
 
                     <div
-                        v-else
+                        v-else-if="form.type === 'tcp'"
                         class="grid grid-cols-[minmax(0,1fr)_7rem] gap-3"
                     >
                         <div class="flex flex-col gap-1.5">
@@ -238,6 +305,132 @@ const focusRing =
                         />
                     </div>
 
+                    <div
+                        v-else-if="form.type === 'dns'"
+                        class="flex flex-col gap-3"
+                    >
+                        <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
+                            <div class="flex flex-col gap-1.5">
+                                <label
+                                    for="monitor-dns-host"
+                                    :class="labelClass"
+                                >
+                                    {{ ' ' + $t('Hostname') + ' ' }}
+                                </label>
+                                <Input
+                                    id="monitor-dns-host"
+                                    v-model="form.host"
+                                    :placeholder="$t('example.com')"
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                    class="font-ui-mono text-[13px]"
+                                    required
+                                />
+                            </div>
+                            <div class="flex flex-col gap-1.5">
+                                <label
+                                    for="monitor-dns-type"
+                                    :class="labelClass"
+                                >
+                                    {{ ' ' + $t('Record') + ' ' }}
+                                </label>
+                                <SelectMenu
+                                    id="monitor-dns-type"
+                                    v-model="form.dns_record_type"
+                                    :options="dnsRecordTypes"
+                                    class="ds-raised-button h-8 text-[13px]"
+                                />
+                            </div>
+                        </div>
+                        <div class="flex flex-col gap-1.5">
+                            <label for="monitor-dns-value" :class="labelClass">
+                                {{
+                                    ' ' + $t('Expected value (optional)') + ' '
+                                }}
+                            </label>
+                            <Input
+                                id="monitor-dns-value"
+                                v-model="form.expected_dns_value"
+                                maxlength="500"
+                                placeholder="mail.example.com"
+                                autocomplete="off"
+                                spellcheck="false"
+                                class="font-ui-mono text-[13px]"
+                            />
+                            <span class="text-xs/4 text-(--ds-text-muted)">
+                                {{
+                                    ' ' +
+                                    $t(
+                                        'At least one record must match this value when set.',
+                                    ) +
+                                    ' '
+                                }}
+                            </span>
+                        </div>
+                        <InputError
+                            :message="
+                                form.errors.host ??
+                                form.errors.dns_record_type ??
+                                form.errors.expected_dns_value
+                            "
+                        />
+                    </div>
+
+                    <div
+                        v-else
+                        class="flex flex-col gap-3 rounded-[10px] border border-(--ds-border) px-4 py-3"
+                    >
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="flex flex-col gap-1.5">
+                                <label
+                                    for="monitor-cadence"
+                                    :class="labelClass"
+                                >
+                                    {{
+                                        ' ' +
+                                        $t('Expected every (seconds)') +
+                                        ' '
+                                    }}
+                                </label>
+                                <Input
+                                    id="monitor-cadence"
+                                    v-model.number="form.cadence"
+                                    type="number"
+                                    min="30"
+                                    max="86400"
+                                    class="font-ui-mono text-[13px]"
+                                    required
+                                />
+                            </div>
+                            <div class="flex flex-col gap-1.5">
+                                <label for="monitor-grace" :class="labelClass">
+                                    {{ ' ' + $t('Grace (seconds)') + ' ' }}
+                                </label>
+                                <Input
+                                    id="monitor-grace"
+                                    v-model.number="form.grace"
+                                    type="number"
+                                    min="0"
+                                    max="86400"
+                                    class="font-ui-mono text-[13px]"
+                                    required
+                                />
+                            </div>
+                        </div>
+                        <span class="text-xs/4 text-(--ds-text-muted)">
+                            {{
+                                ' ' +
+                                $t(
+                                    'A missing heartbeat alerts after cadence plus grace. If the panel itself is down, no missing-heartbeat alert can fire; use an independent observer for that.',
+                                ) +
+                                ' '
+                            }}
+                        </span>
+                        <InputError
+                            :message="form.errors.cadence ?? form.errors.grace"
+                        />
+                    </div>
+
                     <div class="flex flex-col gap-1.5">
                         <label for="monitor-name" :class="labelClass">
                             {{ ' ' + $t('Name') + ' ' }}
@@ -254,7 +447,10 @@ const focusRing =
                         <InputError :message="form.errors.name" />
                     </div>
 
-                    <div class="flex flex-col gap-1.5">
+                    <div
+                        v-if="form.type !== 'heartbeat'"
+                        class="flex flex-col gap-1.5"
+                    >
                         <span :class="labelClass">{{ $t('Check every') }}</span>
                         <div class="max-w-full overflow-x-auto">
                             <div
@@ -374,9 +570,144 @@ const focusRing =
                                 </span>
                                 <InputError :message="form.errors.keyword" />
                             </div>
+                            <div class="flex flex-col gap-1.5 px-4 py-3">
+                                <label
+                                    for="monitor-header-name"
+                                    class="text-[13px]/5 font-medium"
+                                >
+                                    {{ ' ' + $t('Header must match') + ' ' }}
+                                </label>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <Input
+                                        id="monitor-header-name"
+                                        v-model="form.expected_header_name"
+                                        maxlength="100"
+                                        :placeholder="$t('X-Version')"
+                                        autocomplete="off"
+                                        spellcheck="false"
+                                        class="font-ui-mono text-[13px]"
+                                        :aria-label="$t('Header name')"
+                                    />
+                                    <Input
+                                        v-model="form.expected_header_value"
+                                        maxlength="200"
+                                        :placeholder="$t('1.2.3')"
+                                        autocomplete="off"
+                                        spellcheck="false"
+                                        class="font-ui-mono text-[13px]"
+                                        :aria-label="$t('Header value')"
+                                    />
+                                </div>
+                                <span class="text-xs/4 text-(--ds-text-muted)">
+                                    {{
+                                        ' ' +
+                                        $t(
+                                            'Name is matched without case; value must match exactly.',
+                                        ) +
+                                        ' '
+                                    }}
+                                </span>
+                                <InputError
+                                    :message="
+                                        form.errors.expected_header_name ??
+                                        form.errors.expected_header_value
+                                    "
+                                />
+                            </div>
+                            <div
+                                class="flex items-center justify-between gap-4 px-4 py-3"
+                            >
+                                <span class="flex flex-col">
+                                    <span class="text-[13px]/5 font-medium">
+                                        {{ ' ' + $t('Follow redirects') + ' ' }}
+                                    </span>
+                                    <span
+                                        class="text-xs/4 text-(--ds-text-muted)"
+                                    >
+                                        {{
+                                            ' ' +
+                                            $t(
+                                                'At most 3 hops, each checked and pinned to a public address.',
+                                            ) +
+                                            ' '
+                                        }}
+                                    </span>
+                                </span>
+                                <ToggleSwitch
+                                    v-model="form.follow_redirects"
+                                    :label="$t('Follow redirects')"
+                                />
+                            </div>
+                            <div class="flex flex-col gap-2 px-4 py-3">
+                                <label
+                                    class="text-[13px]/5 font-medium"
+                                    for="monitor-redirect-location"
+                                >
+                                    {{
+                                        ' ' +
+                                        $t('Expected redirect Location') +
+                                        ' '
+                                    }}
+                                </label>
+                                <Input
+                                    id="monitor-redirect-location"
+                                    v-model="form.expected_redirect_location"
+                                    maxlength="2048"
+                                    :placeholder="$t('/new-home')"
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                    class="font-ui-mono text-[13px]"
+                                />
+                                <InputError
+                                    :message="
+                                        form.errors.expected_redirect_location
+                                    "
+                                />
+                                <label
+                                    class="text-[13px]/5 font-medium"
+                                    for="monitor-final-url"
+                                >
+                                    {{ ' ' + $t('Expected final URL') + ' ' }}
+                                </label>
+                                <Input
+                                    id="monitor-final-url"
+                                    v-model="form.expected_final_url"
+                                    maxlength="2048"
+                                    :placeholder="
+                                        $t('https://example.com/new-home')
+                                    "
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                    class="font-ui-mono text-[13px]"
+                                />
+                                <InputError
+                                    :message="form.errors.expected_final_url"
+                                />
+                                <label
+                                    class="text-[13px]/5 font-medium"
+                                    for="monitor-final-origin"
+                                >
+                                    {{
+                                        ' ' + $t('Expected final origin') + ' '
+                                    }}
+                                </label>
+                                <Input
+                                    id="monitor-final-origin"
+                                    v-model="form.expected_final_origin"
+                                    maxlength="255"
+                                    :placeholder="$t('https://example.com')"
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                    class="font-ui-mono text-[13px]"
+                                />
+                                <InputError
+                                    :message="form.errors.expected_final_origin"
+                                />
+                            </div>
                         </template>
 
                         <div
+                            v-if="form.type !== 'heartbeat'"
                             class="flex items-center justify-between gap-4 px-4 py-3"
                         >
                             <label

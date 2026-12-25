@@ -28,7 +28,11 @@ import RolloutDetailDialog from '@/components/updates/RolloutDetailDialog.vue';
 import RolloutDialog from '@/components/updates/RolloutDialog.vue';
 import RolloutsTable from '@/components/updates/RolloutsTable.vue';
 import UpdatesCards from '@/components/updates/UpdatesCards.vue';
-import { sendJson, shortAgo } from '@/components/updates/updates';
+import {
+    freshnessLabel,
+    sendJson,
+    shortAgo,
+} from '@/components/updates/updates';
 import type {
     Rollout,
     RolloutDetail,
@@ -114,8 +118,10 @@ const packageTests: Record<Filter, (p: UpdatesPackage) => boolean> = {
 
 const machineTests: Record<Filter, (m: UpdatesMachine) => boolean> = {
     all: () => true,
-    security: (m) => m.security > 0,
-    restart: (m) => m.rebootRequired || m.staleServices > 0,
+    security: (m) => m.freshness.state === 'current' && m.security > 0,
+    restart: (m) =>
+        m.freshness.state === 'current' &&
+        (m.rebootRequired || m.staleServices > 0),
     held: (m) => m.held.length > 0,
 };
 
@@ -403,9 +409,33 @@ const checkedLine = computed(() => {
               });
     }
 
-    return props.summary.newestCheck
-        ? trans('Checked :when', { when: shortAgo(props.summary.newestCheck) })
+    const newest =
+        props.summary.newestCurrentCheck ?? props.summary.newestCheck;
+    if (newest) {
+        return trans('Checked :when', { when: shortAgo(newest) });
+    }
+
+    return props.summary.freshness.stale > 0 ||
+        props.summary.freshness.unknown > 0
+        ? trans('No current checks')
         : trans('Not checked yet');
+});
+
+const emptyPackagesText = computed(() => {
+    if (props.packages.length) return trans('No packages match.');
+    if (props.summary.freshness.current > 0) {
+        return trans('Nothing to update. Every machine checked is up to date.');
+    }
+    if (
+        props.summary.freshness.stale > 0 ||
+        props.summary.freshness.unknown > 0
+    ) {
+        return trans('No current checks. Check machines to see their updates.');
+    }
+
+    return trans(
+        'No machine has been checked yet. Checks run on their own about once a day, or check all now.',
+    );
 });
 
 const machinesHref = computed(
@@ -563,9 +593,13 @@ const machinesHref = computed(
                                 machine.name
                             }}</span>
                             <span
+                                v-if="machine.freshness.state === 'current'"
                                 class="font-ui-mono text-[11.5px] text-fg-faint"
                                 >{{ machine.updates }}</span
                             >
+                            <span v-else class="text-[11px] text-fg-faint">{{
+                                freshnessLabel(machine.freshness.state)
+                            }}</span>
                             <Check
                                 v-if="machineId === machine.id"
                                 class="size-4 text-fg-secondary"
@@ -630,20 +664,17 @@ const machinesHref = computed(
                     v-else
                     class="border-t-[0.5px] border-edge px-5 py-10 text-center text-[13px]/5 text-fg-muted"
                 >
-                    {{
-                        !packages.length
-                            ? summary.checkedAt
-                                ? $t(
-                                      'Nothing to update. Every machine checked is up to date.',
-                                  )
-                                : $t(
-                                      'No machine has been checked yet. Checks run on their own about once a day, or check all now.',
-                                  )
-                            : $t('No packages match.')
-                    }}
+                    {{ emptyPackagesText }}
                 </p>
                 <p
-                    v-if="machines.some((m) => !m.complete && m.updates)"
+                    v-if="
+                        machines.some(
+                            (m) =>
+                                m.freshness.state === 'current' &&
+                                !m.complete &&
+                                m.updates,
+                        )
+                    "
                     class="px-5 py-4 text-[12px]/4 text-fg-muted"
                 >
                     {{

@@ -98,7 +98,10 @@ class WorkspaceHomeController extends Controller
         $connections = $machines->mapWithKeys(fn (Machine $machine) => [$machine->id => MachineResource::connection($machine)]);
         $offline = $machines->filter(fn (Machine $machine) => $connections[$machine->id] === 'offline');
         $reporting = $machines->filter(fn (Machine $machine) => $machine->cpu_percent !== null && $machine->isReporting());
-        $monitors = $workspace->monitors()->get(['id', 'status', 'paused', 'daily']);
+        $monitors = $workspace->monitors()->get([
+            'id', 'name', 'type', 'status', 'paused', 'daily', 'interval_seconds', 'cadence_seconds', 'grace_seconds',
+            'heartbeat_token_hash', 'last_heartbeat_at', 'last_heartbeat_result', 'last_heartbeat_source', 'last_heartbeat_message',
+        ]);
         $watched = $monitors->where('paused', false);
 
         return [
@@ -113,7 +116,7 @@ class WorkspaceHomeController extends Controller
             ))),
             'serviceProblems' => count(array_filter($issues, fn (array $issue) => preg_match('/^service-\d+-.+-(loop|down|repair)$/', $issue['id']) === 1)),
             'monitors' => $monitors->count(),
-            'monitorsDown' => $watched->where('status', 'down')->count(),
+            'monitorsDown' => $watched->filter(fn (Monitor $m) => $m->currentStatus() === 'down')->count(),
             'uptime' => $this->uptime($watched),
             'averageCpu' => $reporting->isEmpty() ? null : (int) round((float) $reporting->avg('cpu_percent')),
             'reporting' => $reporting->count(),

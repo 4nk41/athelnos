@@ -187,6 +187,23 @@ const focusRing =
 
         <div :class="row">
             <div class="flex grow flex-col">
+                <span :class="title">{{ $t('Kernel and boot events') }}</span>
+                <span :class="body">{{
+                    $t(
+                        'OOM kills, boot changes and the reboot-required marker, with source and time.',
+                    )
+                }}</span>
+            </div>
+            <ToggleSwitch
+                :model-value="settings.kernel_events"
+                :label="$t('Kernel and boot events')"
+                :disabled="disabled"
+                @update:model-value="set('kernel_events', $event)"
+            />
+        </div>
+
+        <div :class="row">
+            <div class="flex grow flex-col">
                 <span :class="title">{{
                     $t('Add new services to status pages')
                 }}</span>

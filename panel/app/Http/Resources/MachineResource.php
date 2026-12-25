@@ -6,6 +6,7 @@ use App\Models\DaemonJob;
 use App\Models\Machine;
 use App\Support\Deploys\AppReleases;
 use App\Support\Machines\MachineDisks;
+use App\Support\Machines\WatchOnly;
 use App\Support\SecurityScan;
 use App\Support\Tags\Tags;
 use Illuminate\Http\Request;
@@ -49,7 +50,10 @@ class MachineResource extends JsonResource
             'lastSeen' => $this->last_seen_at?->diffForHumans(['short' => true]),
             'inventory' => $this->inventory === null ? null : [
                 ...$this->inventory,
-                'services' => AppReleases::visible($this->resource),
+                'services' => array_map(
+                    fn ($service) => [...$service, ...WatchOnly::service($this->resource, $service)],
+                    AppReleases::visible($this->resource),
+                ),
             ],
             'facts' => is_array($this->facts['disks'] ?? null) ? [...$this->facts, 'disks' => MachineDisks::facts($this->facts)] : $this->facts,
             'disks' => $this->volumes(),
@@ -59,6 +63,7 @@ class MachineResource extends JsonResource
                 'reason' => $this->maintenance_reason,
                 'public' => $this->maintenance_public,
             ] : null,
+            ...WatchOnly::machine($this->resource),
             ...$this->setup(),
         ];
     }
@@ -78,7 +83,7 @@ class MachineResource extends JsonResource
             return null;
         }
 
-        $fields = array_flip(['key', 'name', 'app', 'label', 'found', 'icon', 'hidden', 'logsMuted', 'kind', 'manager', 'status', 'ports', 'confidence']);
+        $fields = array_flip(['key', 'name', 'app', 'label', 'found', 'icon', 'hidden', 'logsMuted', 'kind', 'manager', 'status', 'ports', 'confidence', 'watchOnly', 'capabilityStates', 'watch']);
         $services = is_array($inventory['services'] ?? null) ? $inventory['services'] : [];
 
         return [

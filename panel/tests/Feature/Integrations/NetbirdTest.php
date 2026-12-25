@@ -95,14 +95,14 @@ test('a token NetBird turns down is never saved', function () {
     expect(Integration::query()->count())->toBe(0);
 });
 
-test('a private management URL is refused unless MONITORS_ALLOW_PRIVATE is set', function () {
+test('a private management URL works only when its exact origin is allowlisted', function () {
     $workspace = Workspace::factory()->create();
 
     netbirdConnect($workspace, url: 'https://10.0.0.5')->assertSessionHasErrors('credentials.url');
     expect(Integration::query()->count())->toBe(0);
     Http::assertNothingSent();
 
-    config()->set(['athelnos.edition' => 'self-hosted', 'monitors.allow_private' => true]);
+    config()->set('destinations.allowed.integration_netbird', ['https://10.0.0.5']);
     netbirdConnect($workspace, url: 'https://10.0.0.5')->assertSessionHasNoErrors();
 
     expect(Integration::query()->sole()->credential('url'))->toBe('https://10.0.0.5')

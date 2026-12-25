@@ -2,15 +2,20 @@
 
 namespace App\Support\Monitors;
 
+use App\Enums\DestinationFeature;
 use App\Enums\WorkspaceRole;
 use App\Models\Monitor;
 use App\Models\MonitorIncident;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Notifications\MonitorAlert;
+use App\Support\Alerts\AlertDeliveryQueue;
+use App\Support\Alerts\AlertRouter;
 use App\Support\Integrations\Chat\ChatAlert;
 use App\Support\Integrations\Chat\ChatTargets;
 use App\Support\Integrations\Incidents\IncidentRouter;
+use App\Support\Network\DestinationDenied;
+use App\Support\Network\DestinationPolicy;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -19,14 +24,14 @@ use Throwable;
 
 class MonitorAlerts
 {
-    public function __construct(private readonly HostResolver $resolver, private readonly ChatTargets $chats) {}
+    public function __construct(private readonly DestinationPolicy $destinations, private readonly ChatTargets $chats) {}
 
     public function down(Monitor $monitor, MonitorIncident $incident): void
     {
         $this->send($monitor, 'monitor.down', "{$monitor->name} is down", [
             $monitor->target(),
             $incident->cause,
-        ], bad: true);
+        ], bad: true, anchor: 'incident:'.$incident->id);
         app(IncidentRouter::class)->monitorDown($monitor, $incident);
     }
 
@@ -39,7 +44,36 @@ class MonitorAlerts
         $this->send($monitor, 'monitor.up', "{$monitor->name} is back up", [
             $monitor->target(),
             $after,
-        ], bad: false);
+        ], bad: false, anchor: 'incident:'.($incident->id ?? 'none'));
+        app(IncidentRouter::class)->monitorUp($monitor, $incident);
+    }
+
+    public function heartbeatDown(Monitor $monitor, MonitorIncident $incident, bool $missing = false): void
+    {
+        $this->send(
+            $monitor,
+            'monitor.down',
+            $missing ? "{$monitor->name} missed its heartbeat" : "{$monitor->name} reported a failure",
+            [
+                $monitor->target(),
+                $incident->cause,
+            ],
+            bad: true,
+            anchor: 'heartbeat:incident:'.$incident->id,
+        );
+        app(IncidentRouter::class)->monitorDown($monitor, $incident);
+    }
+
+    public function heartbeatRecovered(Monitor $monitor, ?MonitorIncident $incident): void
+    {
+        $after = $incident !== null
+            ? 'Reporting again after '.self::duration((int) $incident->started_at->diffInSeconds($incident->resolved_at ?? now())).'.'
+            : 'Reporting again.';
+
+        $this->send($monitor, 'monitor.up', "{$monitor->name} is reporting again", [
+            $monitor->target(),
+            $after,
+        ], bad: false, anchor: 'heartbeat:incident:'.($incident->id ?? 'none'));
         app(IncidentRouter::class)->monitorUp($monitor, $incident);
     }
 
@@ -47,10 +81,15 @@ class MonitorAlerts
     {
         $days = max(0, (int) floor(now()->diffInDays($monitor->ssl_expires_at, false)));
 
-        $this->send($monitor, 'certificate.expiring', "{$monitor->name}’s certificate expires in {$days} ".($days === 1 ? 'day' : 'days'), [
+        $queued = $this->send($monitor, 'certificate.expiring', "{$monitor->name}’s certificate expires in {$days} ".($days === 1 ? 'day' : 'days'), [
             $monitor->target(),
             'It expires on '.$monitor->ssl_expires_at?->toFormattedDayDateString().'. Renew it before then, or visitors get a security warning.',
-        ], bad: true);
+        ], bad: true, anchor: 'expires:'.($monitor->ssl_expires_at?->toIso8601String() ?? 'none'));
+
+        if ($queued > 0) {
+            $monitor->ssl_alerted_at = now();
+            $monitor->save();
+        }
     }
 
     public function test(Workspace $workspace, string $url): ?string
@@ -65,7 +104,7 @@ class MonitorAlerts
     /**
      * @param  list<string>  $lines
      */
-    private function send(Monitor $monitor, string $event, string $subject, array $lines, bool $bad): void
+    private function send(Monitor $monitor, string $event, string $subject, array $lines, bool $bad, string $anchor): int
     {
         $workspace = $monitor->workspace;
         if (! $monitor->alerts || $monitor->muted()) {
@@ -75,11 +114,11 @@ class MonitorAlerts
                 ]);
             }
 
-            return;
+            return 0;
         }
 
         $service = $bad ? rescue(fn () => MonitorService::of($monitor), null, false) : null;
-        $this->notify($workspace, $event, $subject, $lines, $workspace->url('/monitors/'.$monitor->id), $bad, 'Open the monitor', [
+        $extra = [
             'monitor' => [
                 'id' => $monitor->id,
                 'name' => $monitor->name,
@@ -90,20 +129,35 @@ class MonitorAlerts
                 'machine' => ['id' => $service['machine'], 'name' => $service['machineName']],
                 'service' => ['key' => $service['key'], 'name' => $service['name']],
             ] : []),
-        ]);
+        ];
+
+        return count(app(AlertDeliveryQueue::class)->enqueueMonitor(
+            $monitor,
+            $event,
+            $subject,
+            $lines,
+            $workspace->url('/monitors/'.$monitor->id),
+            $bad,
+            'Open the monitor',
+            $extra,
+            $anchor,
+        ));
     }
 
     /**
      * @param  list<string>  $lines
      * @param  array<string, mixed>  $extra  more fields for the webhook body
      */
-    public function notify(Workspace $workspace, string $event, string $subject, array $lines, string $url, bool $bad, string $actionLabel, array $extra = []): void
+    public function notify(Workspace $workspace, string $event, string $subject, array $lines, string $url, bool $bad, string $actionLabel, array $extra = [], ?string $severity = null): void
     {
         if (! AlertKinds::allows($workspace, $event)) {
             return;
         }
 
-        if ($workspace->alert_email ?? true) {
+        $severity = AlertRouter::severityFor($event, $bad, $severity);
+        $channels = AlertRouter::channelsFor($workspace, $event, $severity, $extra);
+
+        if (in_array('mail', $channels, true) && ($workspace->alert_email ?? true)) {
             $recipients = $this->recipients($workspace, $bad);
             if ($recipients->isNotEmpty()) {
                 try {
@@ -114,8 +168,13 @@ class MonitorAlerts
             }
         }
 
-        $this->webhook($workspace, $event, $subject.': '.implode(' ', $lines).' '.$url, $url, $extra,
-            new ChatAlert($workspace, $event, $subject, $lines, $url, $bad, $actionLabel, $extra));
+        if (in_array('chat', $channels, true)) {
+            $this->chats->deliver(new ChatAlert($workspace, $event, $subject, $lines, $url, $bad, $actionLabel, $extra));
+        }
+
+        if (in_array('webhook', $channels, true)) {
+            $this->postWebhook($workspace, $event, $subject.': '.implode(' ', $lines).' '.$url, $url, $extra);
+        }
     }
 
     /**
@@ -149,10 +208,25 @@ class MonitorAlerts
      *
      * @param  array<string, mixed>  $extra  more fields for the body
      */
-    public function webhook(Workspace $workspace, string $event, string $text, string $url, array $extra = [], ?ChatAlert $alert = null): void
+    public function webhook(Workspace $workspace, string $event, string $text, string $url, array $extra = [], ?ChatAlert $alert = null, ?bool $bad = null, ?string $severity = null): void
     {
-        $this->chats->deliver($alert ?? ChatAlert::plain($workspace, $event, $text, $url, $extra));
+        $severity = AlertRouter::severityFor($event, $bad ?? $alert->bad ?? true, $severity);
+        $channels = AlertRouter::channelsFor($workspace, $event, $severity, $extra);
 
+        if (in_array('chat', $channels, true)) {
+            $this->chats->deliver($alert ?? ChatAlert::plain($workspace, $event, $text, $url, $extra));
+        }
+
+        if (in_array('webhook', $channels, true)) {
+            $this->postWebhook($workspace, $event, $text, $url, $extra);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    private function postWebhook(Workspace $workspace, string $event, string $text, string $url, array $extra): void
+    {
         if (! is_string($workspace->alert_webhook_url) || $workspace->alert_webhook_url === '') {
             return;
         }
@@ -194,16 +268,15 @@ class MonitorAlerts
         if (! str_starts_with(strtolower($url), 'https://') || ! is_string($host)) {
             return 'The webhook needs an https:// address.';
         }
-        $addresses = $this->resolver->resolve($host);
-        if ($addresses === []) {
+        try {
+            $destination = $this->destinations->resolve(DestinationFeature::MonitorWebhook, $url);
+        } catch (DestinationDenied) {
             return 'That address can’t be reached from the panel.';
         }
-        $ip = str_contains($addresses[0], ':') ? "[{$addresses[0]}]" : $addresses[0];
-        $port = parse_url($url, PHP_URL_PORT) ?? 443;
 
         try {
             $response = Http::timeout(8)
-                ->withOptions(['allow_redirects' => false, 'curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]]])
+                ->withOptions(['allow_redirects' => false, ...$destination->curlOptions()])
                 ->withHeaders(['User-Agent' => MonitorProbe::USER_AGENT])
                 ->post($url, $body);
         } catch (Throwable $e) {

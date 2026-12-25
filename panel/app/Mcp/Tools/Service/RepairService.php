@@ -6,6 +6,8 @@ use App\Mcp\McpContext;
 use App\Mcp\Schema;
 use App\Mcp\Scopes;
 use App\Mcp\Tool;
+use App\Mcp\ToolError;
+use App\Support\Machines\WatchOnly;
 
 final class RepairService extends Tool
 {
@@ -49,6 +51,9 @@ final class RepairService extends Tool
             'wait' => ServiceWork::waitRules(),
         ]);
         [$machine, $service] = ServiceWork::find($context, $data);
+        if (($reason = WatchOnly::serviceRefusal($machine, $service, 'repair')) !== null) {
+            throw new ToolError($reason);
+        }
         ServiceWork::requireManaged($service);
         ServiceWork::requireContainer($service);
 

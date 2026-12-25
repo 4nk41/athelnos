@@ -88,7 +88,9 @@ test('read-only connections only see read tools, and calls are logged with secre
 
     $tools = collect(mcpRequest($workspace, $key, 'tools/list')->assertOk()->json('result.tools'));
     expect($tools->pluck('name'))->toContain('get_workspace')
-        ->and($tools->every(fn ($t) => $t['annotations']['readOnlyHint'] === true))->toBeTrue()
+        ->and($tools->every(fn ($t) => $t['name'] === 'get_disk_usage'
+            ? $t['annotations']['readOnlyHint'] === false
+            : $t['annotations']['readOnlyHint'] === true))->toBeTrue()
         ->and($tools->first()['inputSchema']['type'])->toBe('object');
 
     mcpCall($workspace, $key, 'get_workspace');

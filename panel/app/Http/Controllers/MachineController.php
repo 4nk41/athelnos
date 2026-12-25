@@ -21,6 +21,11 @@ use App\Support\Health\WorkspaceHealth;
 use App\Support\Imports\Dokploy\DokployInstalls;
 use App\Support\Integrations\Servers\CloudServers;
 use App\Support\Integrations\Tailscale\TailscaleDevices;
+use App\Support\Machines\FilesystemCapacity;
+use App\Support\Machines\KernelEvents;
+use App\Support\Machines\MachineDriveHealth;
+use App\Support\Machines\MountHealth;
+use App\Support\Machines\PackageUpdateFreshness;
 use App\Support\Machines\PackageUpdates;
 use App\Support\Machines\Readme\MachineReadmes;
 use App\Support\Machines\SshAccess;
@@ -76,9 +81,13 @@ class MachineController extends Controller
             'workspace' => $workspace->toPageProps(),
             'machine' => [
                 ...(new MachineResource($machine))->resolve(),
+                'filesystemCapacity' => FilesystemCapacity::of($machine),
                 'firewall' => Firewall::view($machine),
                 'serviceStats' => (object) $machine->serviceStatsNow(),
                 'otherProcesses' => $machine->otherProcessesNow(),
+                'driveHealth' => MachineDriveHealth::view($machine),
+                'kernelEvents' => KernelEvents::view($machine),
+                'mountHealth' => MountHealth::of($machine),
                 'plannedMaintenance' => MaintenanceWindow::query()
                     ->where('machine_id', $machine->id)
                     ->whereIn('state', ['scheduled', 'active'])
@@ -187,6 +196,7 @@ class MachineController extends Controller
                 'checkedAt' => $machine->updates_checked_at?->toIso8601String(),
                 'rebootRequired' => $machine->needsReboot(),
                 'packages' => array_slice(PackageUpdates::sorted(PackageUpdates::stored($machine)), 0, 200),
+                ...PackageUpdateFreshness::snapshot($machine),
             ],
             'backup' => [
                 'schedule' => $machine->backup_schedule,

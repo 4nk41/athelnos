@@ -65,10 +65,27 @@ fn decode_address(hex: &str, v6: bool) -> Option<String> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ExeStatus {
+    #[default]
+    Unknown,
+    Present,
+    Deleted,
+    Replaced,
+}
+
+impl ExeStatus {
+    pub fn is_warning(self) -> bool {
+        matches!(self, Self::Deleted | Self::Replaced)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ProcessInfo {
     pub pid: u32,
     pub exe: Option<String>,
+    pub exe_status: ExeStatus,
+    pub cgroup: Option<String>,
     pub cmdline: Vec<String>,
     pub cwd: Option<String>,
     pub user: Option<String>,
@@ -153,19 +170,130 @@ pub fn parse_passwd(text: &str) -> HashMap<u32, String> {
         .collect()
 }
 
+#[cfg(target_os = "linux")]
+mod executable {
+    use std::ffi::OsString;
+    use std::os::unix::ffi::{OsStrExt, OsStringExt};
+    use std::os::unix::fs::MetadataExt;
+    use std::path::{Path, PathBuf};
+
+    use daemon_core::safefs::Dir;
+
+    use super::ExeStatus;
+
+    const DELETED_SUFFIX: &[u8] = b" (deleted)";
+
+    #[derive(Clone, Copy)]
+    enum Target {
+        Found((u64, u64)),
+        Missing,
+        Unavailable,
+    }
+
+    pub(super) fn status(dir: &Path, raw: &Path, exe_link: &Path) -> ExeStatus {
+        let Ok(before) = std::fs::metadata(exe_link) else {
+            return ExeStatus::Unknown;
+        };
+        if std::fs::read_link(exe_link).ok().as_deref() != Some(raw) {
+            return ExeStatus::Unknown;
+        }
+        let Ok(after) = std::fs::metadata(exe_link) else {
+            return ExeStatus::Unknown;
+        };
+        if (before.dev(), before.ino()) != (after.dev(), after.ino()) {
+            return ExeStatus::Unknown;
+        }
+
+        compare(&dir.join("root"), raw, (after.dev(), after.ino()))
+    }
+
+    pub(super) fn compare(root: &Path, raw: &Path, running: (u64, u64)) -> ExeStatus {
+        if !raw.is_absolute() {
+            return ExeStatus::Unknown;
+        }
+
+        let Ok(root_dir) = Dir::open(root) else {
+            return ExeStatus::Unknown;
+        };
+        let literal = target_identity(&root_dir, raw);
+
+        if matches!(literal, Target::Found(id) if id == running) {
+            return ExeStatus::Present;
+        }
+
+        let trimmed = strip_deleted_suffix(raw).map(|path| target_identity(&root_dir, &path));
+
+        if matches!(trimmed, Some(Target::Found(id)) if id == running) {
+            return ExeStatus::Present;
+        }
+
+        match (literal, trimmed) {
+            (Target::Unavailable, _) => ExeStatus::Unknown,
+            (Target::Found(_), Some(Target::Unavailable)) => ExeStatus::Unknown,
+            (Target::Found(_), _) => ExeStatus::Replaced,
+            (Target::Missing, Some(Target::Unavailable)) => ExeStatus::Unknown,
+            (Target::Missing, Some(Target::Found(_))) => ExeStatus::Replaced,
+            (Target::Missing, _) => ExeStatus::Deleted,
+        }
+    }
+
+    fn strip_deleted_suffix(path: &Path) -> Option<PathBuf> {
+        let bytes = path.as_os_str().as_bytes();
+        let stem = bytes.strip_suffix(DELETED_SUFFIX)?;
+        Some(PathBuf::from(OsString::from_vec(stem.to_vec())))
+    }
+
+    fn target_identity(root: &Dir, inside: &Path) -> Target {
+        let found = match root.locate(inside) {
+            Ok(found) => found,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Target::Missing,
+            Err(_) => return Target::Unavailable,
+        };
+        let path = match found.dir.path_through(&found.name) {
+            Ok(path) => path,
+            Err(_) => return Target::Unavailable,
+        };
+
+        match std::fs::symlink_metadata(path) {
+            Ok(meta) if meta.is_file() => Target::Found((meta.dev(), meta.ino())),
+            Ok(_) => Target::Unavailable,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Target::Missing,
+            Err(_) => Target::Unavailable,
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn executable_status(dir: &Path, raw: &Path, exe_link: &Path) -> ExeStatus {
+    executable::status(dir, raw, exe_link)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn executable_status(_dir: &Path, _raw: &Path, _exe_link: &Path) -> ExeStatus {
+    ExeStatus::Unknown
+}
+
 pub fn read_process(proc_root: &Path, pid: u32, users: &HashMap<u32, String>) -> ProcessInfo {
     let dir = proc_root.join(pid.to_string());
     let (uid, ppid) = std::fs::read_to_string(dir.join("status"))
         .map(|t| parse_status(&t))
         .unwrap_or((None, None));
+    let exe_link = dir.join("exe");
+    let raw_exe = std::fs::read_link(&exe_link).ok();
+    let exe_status = raw_exe
+        .as_deref()
+        .map(|raw| executable_status(&dir, raw, &exe_link))
+        .unwrap_or_default();
 
     ProcessInfo {
         pid,
-        exe: std::fs::read_link(dir.join("exe")).ok().map(|p| {
+        exe: raw_exe.map(|p| {
             p.to_string_lossy()
                 .trim_end_matches(" (deleted)")
                 .to_string()
         }),
+        exe_status,
+        cgroup: std::fs::read_to_string(dir.join("cgroup")).ok(),
         cmdline: std::fs::read(dir.join("cmdline"))
             .map(|b| parse_cmdline(&b))
             .unwrap_or_default(),
@@ -434,5 +562,271 @@ mod tests {
             Some("shop-api".into())
         );
         assert_eq!(pm2_name_from_environ(b"PATH=/bin\0name=shop-api\0"), None);
+    }
+
+    #[cfg(target_os = "linux")]
+    fn fake_process(
+        tmp: &Path,
+        pid: u32,
+        exe_name: &str,
+    ) -> (std::path::PathBuf, std::path::PathBuf) {
+        let proc_root = tmp.join("proc");
+        let dir = proc_root.join(pid.to_string());
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("cmdline"), b"nginx\0").unwrap();
+
+        let raw_exe = tmp.join("bin").join(exe_name);
+        std::fs::create_dir_all(raw_exe.parent().unwrap()).unwrap();
+        std::fs::write(&raw_exe, b"fixture binary").unwrap();
+        std::os::unix::fs::symlink(&raw_exe, dir.join("exe")).unwrap();
+
+        (proc_root, raw_exe)
+    }
+
+    #[cfg(target_os = "linux")]
+    fn process_root_target(proc_root: &Path, pid: u32, raw: &Path) -> std::path::PathBuf {
+        proc_root
+            .join(pid.to_string())
+            .join("root")
+            .join(raw.strip_prefix("/").unwrap())
+    }
+
+    #[cfg(target_os = "linux")]
+    fn classify_listener(
+        proc_root: &Path,
+        pid: u32,
+    ) -> (ProcessInfo, daemon_protocol::DiscoveredService) {
+        let info = read_process(proc_root, pid, &std::collections::HashMap::new());
+        let mut findings = crate::classify::Findings::default();
+        findings.processes.insert(pid, info.clone());
+        findings.listeners.push(Listener {
+            proto: "tcp".into(),
+            address: "0.0.0.0".into(),
+            port: 8080,
+            pid: Some(pid),
+            exe: None,
+            user: None,
+            cmdline: None,
+        });
+        let classified = crate::classify::classify(&findings);
+
+        (info, classified.services.into_iter().next().unwrap())
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn matching_process_root_identity_wins_over_a_missing_or_different_host_path() {
+        use std::os::unix::fs::MetadataExt;
+
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("root");
+        let raw = tmp.path().join("outside/bin/nginx");
+        let inside = root.join(raw.strip_prefix("/").unwrap());
+        std::fs::create_dir_all(inside.parent().unwrap()).unwrap();
+        std::fs::write(&inside, b"process-root executable").unwrap();
+        let meta = std::fs::metadata(&inside).unwrap();
+        let running = (meta.dev(), meta.ino());
+
+        assert!(!raw.exists());
+        assert_eq!(
+            super::executable::compare(&root, &raw, running),
+            ExeStatus::Present
+        );
+
+        std::fs::create_dir_all(raw.parent().unwrap()).unwrap();
+        std::fs::write(&raw, b"different host file").unwrap();
+        let host = std::fs::metadata(&raw).unwrap();
+        assert_ne!((host.dev(), host.ino()), running);
+        assert_eq!(
+            super::executable::compare(&root, &raw, running),
+            ExeStatus::Present
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_fake_process_root_with_matching_identity_is_classified_without_a_warning() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pid = 4242;
+        let (proc_root, raw) = fake_process(tmp.path(), pid, "nginx");
+        let target = process_root_target(&proc_root, pid, &raw);
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        std::fs::hard_link(&raw, &target).unwrap();
+
+        let (info, service) = classify_listener(&proc_root, pid);
+
+        assert_eq!(info.exe_status, ExeStatus::Present);
+        assert!(!service.details.contains_key("warning"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_literal_deleted_suffix_filename_still_matches_its_identity() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pid = 4243;
+        let (proc_root, raw) = fake_process(tmp.path(), pid, "nginx (deleted)");
+        let target = process_root_target(&proc_root, pid, &raw);
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        std::fs::hard_link(&raw, &target).unwrap();
+
+        let (info, service) = classify_listener(&proc_root, pid);
+
+        assert_eq!(info.exe_status, ExeStatus::Present);
+        assert!(!service.details.contains_key("warning"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn deleted_and_replaced_executables_warn_from_namespace_identity() {
+        let tmp = tempfile::tempdir().unwrap();
+
+        let deleted_pid = 4244;
+        let (deleted_proc, deleted_raw) = fake_process(tmp.path(), deleted_pid, "nginx");
+        std::fs::create_dir_all(
+            process_root_target(&deleted_proc, deleted_pid, &deleted_raw)
+                .parent()
+                .unwrap(),
+        )
+        .unwrap();
+        let (deleted_info, deleted_service) = classify_listener(&deleted_proc, deleted_pid);
+        assert_eq!(deleted_info.exe_status, ExeStatus::Deleted);
+        assert_eq!(
+            deleted_service.details.get("warning").map(String::as_str),
+            Some("binary has been deleted or replaced on disk; a restart may fail")
+        );
+
+        let marker_pid = 4245;
+        let (marker_proc, marker_raw) = fake_process(tmp.path(), marker_pid, "nginx (deleted)");
+        std::fs::create_dir_all(
+            process_root_target(&marker_proc, marker_pid, &marker_raw)
+                .parent()
+                .unwrap(),
+        )
+        .unwrap();
+        let (marker_info, marker_service) = classify_listener(&marker_proc, marker_pid);
+        assert_eq!(marker_info.exe_status, ExeStatus::Deleted);
+        assert!(marker_service.details.contains_key("warning"));
+
+        let replaced_pid = 4246;
+        let (replaced_proc, replaced_raw) = fake_process(tmp.path(), replaced_pid, "nginx");
+        let replaced_target = process_root_target(&replaced_proc, replaced_pid, &replaced_raw);
+        std::fs::create_dir_all(replaced_target.parent().unwrap()).unwrap();
+        std::fs::write(&replaced_target, b"new executable at the same name").unwrap();
+        let (replaced_info, replaced_service) = classify_listener(&replaced_proc, replaced_pid);
+        assert_eq!(replaced_info.exe_status, ExeStatus::Replaced);
+        assert!(replaced_service.details.contains_key("warning"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn unavailable_root_or_metadata_is_unknown_and_never_a_deleted_warning() {
+        use std::os::unix::ffi::OsStringExt;
+
+        let tmp = tempfile::tempdir().unwrap();
+
+        let missing_root_pid = 4247;
+        let (missing_root_proc, _) = fake_process(tmp.path(), missing_root_pid, "nginx");
+        let (missing_root_info, missing_root_service) =
+            classify_listener(&missing_root_proc, missing_root_pid);
+        assert_eq!(missing_root_info.exe_status, ExeStatus::Unknown);
+        assert!(!missing_root_service.details.contains_key("warning"));
+
+        let dangling_pid = 4248;
+        let dangling_proc = tmp.path().join("proc");
+        let dangling_dir = dangling_proc.join(dangling_pid.to_string());
+        std::fs::create_dir_all(dangling_dir.join("root")).unwrap();
+        std::fs::write(dangling_dir.join("cmdline"), b"nginx\0").unwrap();
+        std::os::unix::fs::symlink(
+            "/athelnos-disc01-fixture/absent/exe",
+            dangling_dir.join("exe"),
+        )
+        .unwrap();
+        let (dangling_info, dangling_service) = classify_listener(&dangling_proc, dangling_pid);
+        assert_eq!(dangling_info.exe_status, ExeStatus::Unknown);
+        assert!(!dangling_service.details.contains_key("warning"));
+
+        let root = tmp.path().join("loop-root");
+        std::fs::create_dir_all(&root).unwrap();
+        std::os::unix::fs::symlink("loop", root.join("loop")).unwrap();
+        let raw = std::path::PathBuf::from("/loop/bin/nginx");
+        assert_eq!(
+            super::executable::compare(&root, &raw, (0, 0)),
+            ExeStatus::Unknown
+        );
+
+        let relative = std::path::Path::new("bin/nginx");
+        assert_eq!(
+            super::executable::compare(&root, relative, (0, 0)),
+            ExeStatus::Unknown
+        );
+
+        let non_utf8_name = std::ffi::OsString::from_vec(b"nginx-\xff".to_vec());
+        let non_utf8_raw = std::path::PathBuf::from("/opt/bin").join(&non_utf8_name);
+        let non_utf8_inside = root.join(non_utf8_raw.strip_prefix("/").unwrap());
+        std::fs::create_dir_all(non_utf8_inside.parent().unwrap()).unwrap();
+        std::fs::write(&non_utf8_inside, b"non utf8 fixture").unwrap();
+        use std::os::unix::fs::MetadataExt;
+        let meta = std::fs::metadata(&non_utf8_inside).unwrap();
+        assert_eq!(
+            super::executable::compare(&root, &non_utf8_raw, (meta.dev(), meta.ino())),
+            ExeStatus::Present
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_process_root_symlink_never_escapes_to_the_host_filesystem() {
+        use std::os::unix::fs::MetadataExt;
+
+        let tmp = tempfile::tempdir().unwrap();
+        let outside_dir = tmp.path().join("outside/bin");
+        std::fs::create_dir_all(&outside_dir).unwrap();
+        let outside = outside_dir.join("nginx");
+        std::fs::write(&outside, b"host file that must not be reached").unwrap();
+        let meta = std::fs::metadata(&outside).unwrap();
+
+        let first = outside_dir
+            .components()
+            .find_map(|component| match component {
+                std::path::Component::Normal(name) => Some(name.to_string_lossy().into_owned()),
+                _ => None,
+            });
+        let mut alias = "disc01-root-link".to_string();
+        while first.as_deref() == Some(alias.as_str()) {
+            alias.push('-');
+        }
+
+        let root = tmp.path().join("root");
+        std::fs::create_dir_all(&root).unwrap();
+        std::os::unix::fs::symlink(&outside_dir, root.join(&alias)).unwrap();
+
+        let raw = std::path::PathBuf::from(format!("/{alias}/nginx"));
+        let unconfined = root.join(raw.strip_prefix("/").unwrap());
+        let reached = std::fs::metadata(&unconfined).unwrap();
+        assert_eq!((reached.dev(), reached.ino()), (meta.dev(), meta.ino()));
+
+        assert_eq!(
+            super::executable::compare(&root, &raw, (meta.dev(), meta.ino())),
+            ExeStatus::Deleted
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn read_process_captures_the_cgroup_for_owner_correlation() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pid = 4249;
+        let (proc_root, _) = fake_process(tmp.path(), pid, "nginx");
+        let id = "a".repeat(64);
+        std::fs::write(
+            proc_root.join(pid.to_string()).join("cgroup"),
+            format!("0::/system.slice/docker-{id}.scope\n"),
+        )
+        .unwrap();
+
+        let info = read_process(&proc_root, pid, &std::collections::HashMap::new());
+
+        let expected = format!("0::/system.slice/docker-{id}.scope\n");
+        assert_eq!(info.cgroup.as_deref(), Some(expected.as_str()));
     }
 }

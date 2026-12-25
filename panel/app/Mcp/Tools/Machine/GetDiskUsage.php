@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Tools\Machine;
 
+use App\Enums\WorkspacePermission;
 use App\Mcp\McpContext;
 use App\Mcp\Schema;
 use App\Mcp\Scopes;
@@ -10,6 +11,7 @@ use App\Mcp\ToolError;
 use App\Models\DaemonJob;
 use App\Support\Audit\NotAudited;
 use App\Support\Machines\DiskUsage;
+use Illuminate\Auth\Access\AuthorizationException;
 
 final class GetDiskUsage extends Tool
 {
@@ -27,7 +29,7 @@ final class GetDiskUsage extends Tool
 
     public function description(): string
     {
-        return 'Scans a machine’s disk, read-only, like “See what’s using it” on its page: how full the filesystem is (total, used, available bytes), its biggest folders up to three levels deep (dirs, biggest first; partial is true when a huge disk took longer than 45 seconds and some were skipped), the systemd journal’s size, Docker’s usage and what it could reclaim, and suggestions: what looks safe to clear and the command that does it. It deletes nothing: show the person the suggestions and let them decide (or run the command on the machine if they ask). path scans one folder instead of the whole root filesystem, to look deeper. Runs as a job, usually 5–45 seconds: pass wait (up to 25 seconds), or follow it with get_job and call this again with job set to its id for the formatted answer. Needs the machine online, with daemon v0.1.1-pre.19 or newer.';
+        return 'Scans a machine’s disk, read-only, like “See what’s using it” on its page: how full the filesystem is (total, used, available bytes), its biggest folders up to three levels deep (dirs, biggest first; partial is true when a huge disk took longer than 45 seconds and some were skipped), the systemd journal’s size, Docker’s usage and what it could reclaim, and suggestions: what looks safe to clear and the command that does it. It deletes nothing: show the person the suggestions and let them decide (or run the command on the machine if they ask). path scans one folder instead of the whole root filesystem, to look deeper. With job set, this is a passive status read (workspace:read): it creates no job and does not contact the machine, and returns requestedAt, finishedAt, activeAgeSeconds while active, resultAgeSeconds once succeeded, the daemon-reported durationSeconds (scan time only, not queue delay), partial, and the existing state fields. Without job it dispatches a new scan (workspace:write and manage machines), usually 5–45 seconds: pass wait (up to 25 seconds), or follow it with get_job and call this again with job set to its id for the formatted answer. Needs the machine online, with daemon v0.1.1-pre.19 or newer.';
     }
 
     public function inputSchema(): array
@@ -35,19 +37,28 @@ final class GetDiskUsage extends Tool
         return Schema::object([
             'machine' => Schema::machine(),
             'path' => Schema::string('A folder to scan instead of the whole root filesystem, like /var/lib. Absolute.', null, 500),
-            'job' => Schema::string('A disk scan already started (its jobId), to read its answer instead of starting another.', null, 64),
+            'job' => Schema::string('A disk scan already started (its jobId), to read its status and answer passively instead of starting another.', null, 64),
             'wait' => ServerWork::waitSchema(),
         ], ['machine']);
     }
 
     public function scope(): string
     {
-        return Scopes::WRITE;
+        return Scopes::READ;
     }
 
     public function idempotent(): bool
     {
         return false;
+    }
+
+    /** @return array<string, mixed> */
+    public function definition(): array
+    {
+        $definition = parent::definition();
+        $definition['annotations']['readOnlyHint'] = false;
+
+        return $definition;
     }
 
     #[NotAudited('A read-only scan of the disk')]
@@ -60,11 +71,18 @@ final class GetDiskUsage extends Tool
             'wait' => ServerWork::waitRules(),
         ]);
         $machine = $context->machine($data['machine']);
+        $dispatched = ($data['job'] ?? '') === '';
 
-        if (($data['job'] ?? '') !== '') {
+        if (! $dispatched) {
             $job = DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'disk_usage')->whereKey($data['job'])->first()
                 ?? throw new ToolError('No disk scan with that id on this machine.');
         } else {
+            if (! $context->allows(Scopes::WRITE)) {
+                throw new ToolError('This connection is read-only. To dispatch a disk scan, reconnect and allow “Make changes”, or use an API key that allows them. Pass job to read an existing scan.');
+            }
+            if (! $context->can(WorkspacePermission::ManageMachines)) {
+                throw new AuthorizationException('Your role doesn’t allow that.');
+            }
             if (($reason = DiskUsage::unavailable($machine)) !== null) {
                 throw new ToolError($reason);
             }
@@ -75,6 +93,7 @@ final class GetDiskUsage extends Tool
 
         return [
             'machine' => ['id' => $machine->id, 'name' => $machine->name],
+            'mode' => $dispatched ? 'dispatch' : 'status',
             ...DiskUsage::present($job),
         ];
     }

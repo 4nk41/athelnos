@@ -48,6 +48,7 @@ class PlanEntitlements implements Entitlements
             },
             Limit::LogRetentionDays => $plan?->logRetentionDays() ?? 1,
             Limit::LogLinesPerDay => $plan?->logLinesPerDay() ?? 50_000,
+            Limit::LogStorageBytes => $plan?->logStorageBytes() ?? 128 * 1024 * 1024,
             Limit::ActivityRetentionDays => $plan?->activityRetentionDays() ?? Activity::KEEP_DAYS,
             Limit::Monitors => $plan?->monitorLimit() ?? 0,
             Limit::MinMonitorInterval => $plan?->minMonitorInterval() ?? 300,

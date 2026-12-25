@@ -72,14 +72,14 @@ test('lines and their counts land in the workspace\'s own store, not ours', func
         ->and($store->fresh()->last_ok_at)->not->toBeNull();
 });
 
-test('the daily allowance doesn\'t apply to a workspace with its own store', function () {
+test('the daily allowance applies to a workspace with its own store too', function () {
     [$workspace, $machine] = lsiMachine();
-    Cache::put('log-quota:'.$workspace->id.':'.now('UTC')->format('Ymd').':kept', $workspace->logLinesPerDay(), now()->addDay());
+    Cache::put('log-quota:'.$workspace->id.':'.now('UTC')->format('Ymd').':kept', $workspace->logLinesPerDay() - 2, now()->addDay());
 
     lsiShip($machine, ['one', 'two', 'three']);
 
-    expect(LogStore::entries($workspace)->count())->toBe(3)
-        ->and(LogQuota::today($workspace))->toMatchArray(['exempt' => true, 'dropped' => 0, 'kept' => $workspace->logLinesPerDay()]);
+    expect(LogStore::entries($workspace)->count())->toBe(2)
+        ->and(LogQuota::today($workspace))->toMatchArray(['exempt' => false, 'dropped' => 1, 'kept' => $workspace->logLinesPerDay()]);
 });
 
 test('an unreachable store gets its lines buffered, never written to ours', function () {

@@ -9,6 +9,7 @@ use App\Support\Activity\ActivityGroups;
 use App\Support\Activity\ActivityLine;
 use App\Support\Audit\AuditContext;
 use App\Support\Audit\Device;
+use App\Support\Export\CsvCell;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -124,9 +125,7 @@ class ActivityController extends Controller
     // A leading =, +, - or @ would run as a spreadsheet formula: the apostrophe stops it.
     private static function cell(mixed $value): string
     {
-        $value = (string) $value;
-
-        return preg_match('/^[=+\-@\t\r]/', $value) === 1 ? "'".$value : $value;
+        return CsvCell::cell($value);
     }
 
     /** @return array{source: string|null, client: string|null, workflow: string|null} */

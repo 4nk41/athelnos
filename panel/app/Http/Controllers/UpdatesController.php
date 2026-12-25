@@ -17,6 +17,7 @@ use App\Support\DaemonJobQueue;
 use App\Support\Images\ImageUpdates;
 use App\Support\Machines\PackageHolds;
 use App\Support\Machines\PackageRollouts;
+use App\Support\Machines\PackageUpdateFreshness;
 use App\Support\Machines\PackageUpdates;
 use App\Support\Machines\StaleServices;
 use Illuminate\Http\JsonResponse;
@@ -38,17 +39,33 @@ class UpdatesController extends Controller
         $rows = MachinePackageUpdate::query()->whereIn('machine_id', $ids)
             ->orderBy('name')->get(['machine_id', 'name', 'installed', 'candidate', 'security']);
         $findings = MachineVulnerability::query()->whereIn('machine_id', $ids)->whereNull('resolved_at')->with('vulnerability')->get();
+        $jobs = DaemonJob::query()
+            ->whereIn('machine_id', $ids)->where('kind', 'package_updates')
+            ->whereIn('state', ['queued', 'running', 'succeeded', 'failed', 'cancelled', 'timed_out', 'refused'])
+            ->orderByDesc('created_at')->orderByDesc('id')->get()
+            ->filter(fn (DaemonJob $job) => PackageUpdates::isReadJob($job))
+            ->groupBy('machine_id');
+        $snapshots = $machines->mapWithKeys(function (Machine $machine) use ($jobs) {
+            /** @var Collection<int, DaemonJob> $machineJobs */
+            $machineJobs = $jobs->get($machine->id, collect());
+
+            return [$machine->id => PackageUpdateFreshness::snapshot($machine, $machineJobs)];
+        });
+        $currentMachines = $machines->filter(fn (Machine $machine) => $snapshots[$machine->id]['freshness']['state'] === PackageUpdateFreshness::CURRENT)->values();
+        $currentIds = $currentMachines->pluck('id');
+        $currentRows = $rows->whereIn('machine_id', $currentIds)->values();
+        $currentFindings = $findings->whereIn('machine_id', $currentIds)->values();
         $checking = DaemonJob::query()
             ->whereIn('machine_id', $ids)->whereIn('kind', PackageUpdates::KINDS)
             ->whereIn('state', ['queued', 'running'])->where('updated_at', '>=', now()->subMinutes(DaemonJob::STALE_AFTER_MINUTES))
             ->pluck('machine_id')->unique()->values();
-        $packages = self::packages($machines, $rows, $findings);
+        $packages = self::packages($machines, $currentRows, $currentFindings);
 
         return Inertia::render('workspace/Updates', [
             'workspace' => $workspace->toPageProps(),
-            'summary' => self::summary($machines, $rows),
-            'security' => self::security($rows, $findings, $machines),
-            'machines' => $machines->map(fn (Machine $machine) => self::machine($machine))->values()->all(),
+            'summary' => self::summary($machines, $currentMachines, $currentRows, $snapshots),
+            'security' => self::security($currentRows, $currentFindings, $currentMachines),
+            'machines' => $machines->map(fn (Machine $machine) => self::machine($machine, $snapshots[$machine->id]))->values()->all(),
             'packages' => $packages,
             'checking' => $checking->all(),
             'rollouts' => PackageRollout::query()->where('workspace_id', $workspace->id)->with('creator:id,name')
@@ -153,32 +170,47 @@ class UpdatesController extends Controller
 
     /**
      * @param  Collection<int, Machine>  $machines
-     * @param  Collection<int, MachinePackageUpdate>  $rows
+     * @param  Collection<int, Machine>  $currentMachines
+     * @param  Collection<int, MachinePackageUpdate>  $currentRows
+     * @param  Collection<int, array{freshness: array{state: string, reason: string, ageSeconds: int|null, estimated: bool}, refresh: array{state: string, reason: string|null, jobId: string|null}}>  $snapshots
      * @return array<string, mixed>
      */
-    private static function summary(Collection $machines, Collection $rows): array
+    private static function summary(Collection $machines, Collection $currentMachines, Collection $currentRows, Collection $snapshots): array
     {
-        $checked = $machines->whereNotNull('updates_checked_at');
         // A package listed once per architecture is still one update on that machine.
         $perMachine = fn (MachinePackageUpdate $row) => $row->machine_id.'|'.$row->name;
+        $checked = $currentMachines->whereNotNull('updates_checked_at');
+        $oldest = $checked->min('updates_checked_at');
+        $newest = $checked->max('updates_checked_at');
+        $freshness = ['current' => 0, 'stale' => 0, 'unknown' => 0, 'never' => 0];
+        foreach ($machines as $machine) {
+            $state = $snapshots[$machine->id]['freshness']['state'] ?? 'unknown';
+            $freshness[$state] = ($freshness[$state] ?? 0) + 1;
+        }
 
         return [
-            'updates' => $rows->unique($perMachine)->count(),
-            'packages' => $rows->pluck('name')->unique()->count(),
-            'security' => $rows->where('security', true)->unique($perMachine)->count(),
-            'machines' => $rows->pluck('machine_id')->unique()->count(),
+            'updates' => $currentRows->unique($perMachine)->count(),
+            'packages' => $currentRows->pluck('name')->unique()->count(),
+            'security' => $currentRows->where('security', true)->unique($perMachine)->count(),
+            'machines' => $currentRows->pluck('machine_id')->unique()->count(),
             'total' => $machines->count(),
-            'unchecked' => $machines->count() - $checked->count(),
-            'rebootRequired' => $machines->filter(fn (Machine $m) => $m->needsReboot())->count(),
-            'restartNeeded' => $machines->filter(fn (Machine $m) => $m->needsReboot() || StaleServices::count($m) > 0)->count(),
+            'unchecked' => $freshness['never'],
+            'rebootRequired' => $currentMachines->filter(fn (Machine $m) => $m->needsReboot())->count(),
+            'restartNeeded' => $currentMachines->filter(fn (Machine $m) => $m->needsReboot() || StaleServices::count($m) > 0)->count(),
             'held' => $machines->flatMap(fn (Machine $machine) => $machine->held_packages ?? [])->unique()->count(),
-            'checkedAt' => $checked->min('updates_checked_at')?->toIso8601String(),
-            'newestCheck' => $checked->max('updates_checked_at')?->toIso8601String(),
+            'checkedAt' => $oldest?->toIso8601String(),
+            'newestCheck' => $newest?->toIso8601String(),
+            'freshness' => $freshness,
+            'oldestCurrentCheck' => $oldest?->toIso8601String(),
+            'newestCurrentCheck' => $newest?->toIso8601String(),
         ];
     }
 
-    /** @return array<string, mixed> */
-    private static function machine(Machine $machine): array
+    /**
+     * @param  array{freshness: array{state: string, reason: string, ageSeconds: int|null, estimated: bool}, refresh: array{state: string, reason: string|null, jobId: string|null}}  $snapshot
+     * @return array<string, mixed>
+     */
+    private static function machine(Machine $machine, array $snapshot): array
     {
         return [
             'id' => $machine->id,
@@ -199,6 +231,7 @@ class UpdatesController extends Controller
             'held' => $machine->held_packages ?? [],
             'canVersions' => DaemonJobQueue::canInstallVersions($machine),
             'canPick' => MachineUpdatesController::canPick($machine),
+            ...$snapshot,
         ];
     }
 

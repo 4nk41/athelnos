@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\DestinationFeature;
 use App\Enums\Plan;
 use App\Models\Activity;
 use App\Models\Workspace;
@@ -10,7 +11,8 @@ use App\Support\Audit\AuditContext;
 use App\Support\Audit\Audited;
 use App\Support\Edition;
 use App\Support\Logs\LogStore;
-use App\Support\Monitors\HostResolver;
+use App\Support\Network\DestinationDenied;
+use App\Support\Network\DestinationPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -213,11 +215,13 @@ class WorkspaceLogStoreController extends Controller
         ]);
 
         $host = strtolower(trim($data['host'], " []\t\n"));
-        if (app(HostResolver::class)->resolve($host) === []) {
-            throw ValidationException::withMessages(['host' => __('That host doesn’t resolve to a public address.')]);
-        }
-
         $port = (int) $data['port'];
+        $targetHost = str_contains($host, ':') ? "[{$host}]" : $host;
+        try {
+            app(DestinationPolicy::class)->resolve(DestinationFeature::LogStore, "postgresql://{$targetHost}:{$port}");
+        } catch (DestinationDenied) {
+            throw ValidationException::withMessages(['host' => __('That host doesn’t resolve to a public address, or needs its exact origin allowlisted in ATHELNOS_ALLOWED_LOG_STORE_ORIGINS.')]);
+        }
         $username = trim($data['username']);
         $password = filled($data['password'] ?? null) ? (string) $data['password'] : null;
         $sameServer = $store !== null && $host === $store->host && $port === (int) $store->port && $username === $store->username;

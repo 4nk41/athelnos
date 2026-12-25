@@ -214,6 +214,19 @@ Uptime checks for sites, ports and machines.
 | `POST`   | `/api/v1/monitors/{monitor}/mute`   | `mute_monitor`      |
 | `DELETE` | `/api/v1/monitors/{monitor}/mute`   | `unmute_monitor`    |
 
+Monitor objects carry both the authoritative current state and the legacy recorded result:
+
+- `currentStatus` is authoritative for current state: `up`, `down`, `pending`, `paused`, `stale` (scheduled checks stopped arriving) or `unknown` (no result and the initial grace has elapsed).
+- `status`, `since` and `lastCheckedAt` are preserved for API v1 clients. `status` is the last debounced result (`up`, `down`, `pending`, `paused`), `since` is when that result changed and `lastCheckedAt` is the last probe time, including manual checks. Manual check paths may update the stored `status`/`since` and always update `lastCheckedAt` when the result is persisted, but they do not update `lastScheduledCheckAt`, restore a stale result or change scheduled health.
+- `lastScheduledCheckAt` is the last scheduled probe time. It changes only for scheduled checks and is reset on monitor reconfiguration or resume. An old stored result without a scheduled timestamp becomes `stale` after the freshness grace; existing rows keep their result and do not get a historical `lastScheduledCheckAt` backfilled.
+- A no-target probe failure is still a successful sweep result: the sweep ran and recorded the failure, so it counts for scheduled freshness and probe health even though the target check failed.
+
+`GET /api/v1/monitors` filters with `status` on the legacy last recorded `status` value, and with `currentStatus` on the authoritative current status. Both filters apply before `limit` and `offset` paging. `type`, `machine`, `query` and `muted` work as before.
+
+`GET /api/v1/monitors` and `GET /api/v1/monitors/{monitor}` also include top-level `schedulerHealth`: `scheduler` (`healthy`, `stale` or `unknown`), `probe` (`healthy`, `stale`, `unknown` or `failed`) and ISO timestamps `lastTickAt`, `lastStartedAt`, `lastSuccessfulRunAt` and `lastFailedRunAt`. It reports health and timestamps only.
+
+`POST /api/v1/monitors/{monitor}/check` runs a manual probe. Its `note` reports that the manual probe passed or failed and the monitor's actual current state when that state is stale, unknown or pending; a manual probe does not make a stale monitor current and does not change `schedulerHealth` or `lastScheduledCheckAt`.
+
 ## Alerts
 
 Where alerts go.

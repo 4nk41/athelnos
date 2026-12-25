@@ -8,6 +8,7 @@ use App\Mcp\Scopes;
 use App\Mcp\Tool;
 use App\Mcp\ToolError;
 use App\Support\Machines\ServiceClones;
+use App\Support\Machines\WatchOnly;
 use Illuminate\Support\Facades\Validator;
 
 final class CloneService extends Tool
@@ -63,6 +64,9 @@ final class CloneService extends Tool
             'wait' => ServiceWork::waitRules(),
         ]);
         [$machine, $service] = ServiceWork::find($context, $data);
+        if (($reason = WatchOnly::serviceRefusal($machine, $service, 'clone')) !== null) {
+            throw new ToolError($reason);
+        }
         if (($reason = ServiceClones::unavailable($machine, $service)) !== null) {
             throw new ToolError($reason);
         }

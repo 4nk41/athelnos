@@ -71,6 +71,9 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $alert_telegram_chat
  * @property string|null $alert_telegram_token
  * @property list<string>|null $alert_muted
+ * @property array<mixed>|null $alert_routing
+ * @property array<string, mixed>|null $alert_thresholds
+ * @property array<string, mixed>|null $alert_escalation
  * @property string|null $company_legal_name
  * @property string|null $company_number
  * @property string|null $company_tax_id
@@ -121,6 +124,9 @@ class Workspace extends Model
             'alert_webhook_url' => 'encrypted',
             'alert_telegram_token' => 'encrypted',
             'alert_muted' => 'array',
+            'alert_routing' => 'array',
+            'alert_thresholds' => 'array',
+            'alert_escalation' => 'array',
             'dismissed_issues' => 'array',
             'code_repository' => 'array',
             'welcome' => 'array',
@@ -283,6 +289,18 @@ class Workspace extends Model
     public function machines(): HasMany
     {
         return $this->hasMany(Machine::class);
+    }
+
+    /** @return HasMany<DiagnosticCheckResult, $this> */
+    public function diagnosticCheckResults(): HasMany
+    {
+        return $this->hasMany(DiagnosticCheckResult::class);
+    }
+
+    /** @return HasMany<ExpectedMount, $this> */
+    public function expectedMounts(): HasMany
+    {
+        return $this->hasMany(ExpectedMount::class);
     }
 
     /** @return HasMany<Project, $this> */
@@ -508,6 +526,11 @@ class Workspace extends Model
     public function logLinesPerDay(): int
     {
         return (int) $this->limitOf(Limit::LogLinesPerDay);
+    }
+
+    public function logStorageBytes(): int
+    {
+        return (int) $this->limitOf(Limit::LogStorageBytes);
     }
 
     public function activityRetentionDays(): int

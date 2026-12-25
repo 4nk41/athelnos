@@ -24,7 +24,7 @@ final class FakeProxmox
 
     public const string HOST = 'pve.example.com';
 
-    public const string IP = '203.0.113.20';
+    public const string IP = '93.184.215.14';
 
     public const string FINGERPRINT = 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90';
 

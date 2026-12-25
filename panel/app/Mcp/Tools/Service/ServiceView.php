@@ -45,6 +45,7 @@ final class ServiceView
         return array_filter([
             'managedBy' => ($service['managed'] ?? false) ? (($service['origin'] ?? null) === 'created' ? 'created by AthelnOS' : 'adopted') : 'discovered only',
             'composeProject' => $details['compose_project'] ?? null,
+            'owner' => $details['owner'] ?? null,
             'restartPolicy' => $details['restart_policy'] ?? null,
             'version' => $service['version'] ?? null,
             'runAs' => $service['user'] ?? null,

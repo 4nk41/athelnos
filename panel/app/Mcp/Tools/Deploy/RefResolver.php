@@ -2,11 +2,13 @@
 
 namespace App\Mcp\Tools\Deploy;
 
+use App\Enums\DestinationFeature;
 use App\Mcp\ToolError;
 use App\Models\Workspace;
 use App\Support\Deploys\DeployRequest;
 use App\Support\GitHub\GitHubApp;
-use App\Support\Monitors\HostResolver;
+use App\Support\Network\DestinationDenied;
+use App\Support\Network\DestinationPolicy;
 use App\Support\ServiceTemplates\RepositoryDetector;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -24,7 +26,7 @@ final class RefResolver
 
     private ?string $token = null;
 
-    public function __construct(private readonly HostResolver $hosts) {}
+    public function __construct(private readonly DestinationPolicy $destinations) {}
 
     /**
      * @return array{commit: string, ref: string|null}
@@ -167,12 +169,11 @@ final class RefResolver
             throw new ToolError('Only public HTTPS repositories can be deployed.');
         }
 
-        $addresses = $this->hosts->resolve($host);
-        if ($addresses === []) {
+        try {
+            $destination = $this->destinations->resolve(DestinationFeature::DeployRef, $url);
+        } catch (DestinationDenied) {
             throw new ToolError("Couldn’t reach {$host}, or it points into a private network. Only public repositories can be deployed.");
         }
-        $ip = str_contains($addresses[0], ':') ? "[{$addresses[0]}]" : $addresses[0];
-        $port = $parts['port'] ?? 443;
 
         $tooBig = false;
         try {
@@ -180,7 +181,7 @@ final class RefResolver
                 ->withHeaders(['User-Agent' => 'git/2.0 (AthelnOS)', 'Accept' => 'application/x-git-upload-pack-advertisement'])
                 ->withOptions([
                     'allow_redirects' => false,
-                    'curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]],
+                    ...$destination->curlOptions(),
                     // Guzzle turns down CURLOPT_MAXFILESIZE, so the cap is kept as it downloads.
                     'progress' => function (int $total, int $downloaded) use (&$tooBig): void {
                         if ($total > self::MAX_BYTES || $downloaded > self::MAX_BYTES) {

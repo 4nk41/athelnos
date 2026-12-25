@@ -8,11 +8,12 @@ use App\Mcp\Scopes;
 use App\Mcp\Tool;
 use App\Mcp\ToolError;
 use App\Support\Audit\AuditContext;
+use App\Support\Monitors\Heartbeat;
 use App\Support\Monitors\MonitorSettings;
 
 final class UpdateMonitor extends Tool
 {
-    private const FIELDS = ['name', 'type', 'url', 'host', 'port', 'interval', 'timeout', 'expected_status', 'keyword', 'machine', 'alerts'];
+    private const FIELDS = ['name', 'type', 'url', 'host', 'port', 'interval', 'cadence', 'grace', 'timeout', 'expected_status', 'keyword', 'expected_header_name', 'expected_header_value', 'follow_redirects', 'expected_redirect_location', 'expected_final_url', 'expected_final_origin', 'dns_record_type', 'expected_dns_value', 'machine', 'alerts'];
 
     public function name(): string
     {
@@ -27,7 +28,7 @@ final class UpdateMonitor extends Tool
     public function description(): string
     {
         return 'Changes an uptime monitor’s settings, as its Edit dialog does: give only what changes, everything else stays. The same rules as create_monitor apply to the result (a public address, an interval the plan allows, a timeout of 2–30 s); a plan that now allows less than its current interval needs a longer one before anything else can change. '
-            .'Switching between http and tcp needs the new target (url, or host and port). expected_status 0 and keyword "" go back to “any 2xx or 3xx” and no keyword; machine "" unlinks it. A new target starts its record fresh (failure count and certificate details) and is checked at the next round. Pausing, muting and checking have their own tools. Returns the monitor and what changed.';
+            .'Switching between http, tcp and dns needs the new target (url, or host and port, or host and dns_record_type). expected_status 0, keyword "", header fields "" and expected_dns_value "" clear them; machine "" unlinks it. Header, redirect/final-destination assertions and dns_record_type stay optional. A new target starts its record fresh (failure count and certificate details) and is checked at the next round. Pausing, muting and checking have their own tools. Returns the monitor and what changed.';
     }
 
     public function inputSchema(): array
@@ -63,11 +64,14 @@ final class UpdateMonitor extends Tool
         $before = Monitors::detail($monitor, $context)['settings'] + ['name' => $monitor->name];
 
         $changedTarget = MonitorSettings::update($monitor, $data);
+        $heartbeatToken = $monitor->isHeartbeat() && blank($monitor->heartbeat_token_hash)
+            ? Heartbeat::rotate($monitor)
+            : null;
         $monitor->load('machine');
         $after = Monitors::detail($monitor, $context)['settings'] + ['name' => $monitor->name];
         $changed = array_keys(array_filter($after, fn ($value, $key) => $before[$key] !== $value, ARRAY_FILTER_USE_BOTH));
 
-        if ($changed === []) {
+        if ($changed === [] && $heartbeatToken === null) {
             AuditContext::nothingChanged();
 
             return [
@@ -81,10 +85,16 @@ final class UpdateMonitor extends Tool
 
         return [
             'monitor' => Monitors::detail($monitor, $context),
+            ...($heartbeatToken !== null ? [
+                'heartbeatToken' => $heartbeatToken,
+                'heartbeatEndpoint' => url('/api/heartbeat'),
+            ] : []),
             'changed' => $changed,
-            'note' => $changedTarget
-                ? "Saved. {$monitor->name} now checks {$monitor->target()}: it’s checked at the next round (check_monitor_now checks it straight away)."
-                : "Saved {$monitor->name}.",
+            'note' => $heartbeatToken !== null
+                ? "Saved {$monitor->name}. Use POST ".url('/api/heartbeat').' with Authorization: Bearer <heartbeatToken>; the token is shown only in this response. '.Heartbeat::CAVEAT
+                : ($changedTarget
+                    ? "Saved. {$monitor->name} now checks {$monitor->target()}: it’s checked at the next round (check_monitor_now checks it straight away)."
+                    : "Saved {$monitor->name}."),
         ];
     }
 }

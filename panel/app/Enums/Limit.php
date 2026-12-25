@@ -12,6 +12,8 @@ enum Limit: string
 
     case LogLinesPerDay = 'log_lines_per_day';
 
+    case LogStorageBytes = 'log_storage_bytes';
+
     case ActivityRetentionDays = 'activity_retention_days';
 
     case Monitors = 'monitors';

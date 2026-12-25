@@ -80,6 +80,14 @@ domain as a fallback, and do not test egress by calling a real endpoint; use a
 local fake. `ATHELNOS_SUPPORT_EMAIL` is the only reply-to address for
 vulnerability mail.
 
+Outbound panel connections use `App\Support\Network\DestinationPolicy` with
+per-feature `ATHELNOS_ALLOWED_<FEATURE>_ORIGINS` exact-origin allowlists
+(`config/destinations.php`). Public addresses are allowed by default; private
+addresses only when their exact origin is allowlisted for that feature;
+loopback, link-local/metadata, multicast, reserved/documentation/benchmark and
+transition ranges are always denied. Never reintroduce `MONITORS_ALLOW_PRIVATE`
+or store allowlists in workspace data.
+
 ## Self-hosted MSP features
 
 `SelfHostedEntitlements::FREE_FEATURES` includes every `Feature` case, so a

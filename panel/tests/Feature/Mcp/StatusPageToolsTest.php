@@ -63,7 +63,7 @@ function statusToolsViewer(Workspace $workspace): string
 function statusToolsMonitor(Workspace $workspace, Machine $machine, array $attributes): Monitor
 {
     return $workspace->monitors()->create([
-        'machine_id' => $machine->id, 'type' => 'http', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'alerts' => true, 'status' => 'up', ...$attributes,
+        'machine_id' => $machine->id, 'type' => 'http', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'alerts' => true, 'status' => 'up', 'last_scheduled_check_at' => now(), ...$attributes,
     ]);
 }
 
@@ -716,7 +716,7 @@ test('a fleet page covering one machine shows that machine’s own sections, not
 
 test('the fleet page can show uptime monitors that aren’t on a machine', function () {
     [$workspace, , $key] = statusToolsSetup(Plan::Business);
-    $site = $workspace->monitors()->create(['name' => 'Website', 'type' => 'http', 'url' => 'https://www.example.com/', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'status' => 'up']);
+    $site = $workspace->monitors()->create(['name' => 'Website', 'type' => 'http', 'url' => 'https://www.example.com/', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'status' => 'up', 'last_scheduled_check_at' => now()]);
 
     expect(mcpCall($workspace, $key, 'get_fleet_status_page', [])['data']['monitors'])
         ->toBe([['id' => $site->id, 'name' => 'Website', 'paused' => false, 'onPage' => false]]);

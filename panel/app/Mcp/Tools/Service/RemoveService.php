@@ -9,6 +9,7 @@ use App\Mcp\Tool;
 use App\Mcp\ToolError;
 use App\Support\DaemonJobQueue;
 use App\Support\Deploys\AppNodes;
+use App\Support\Machines\WatchOnly;
 
 final class RemoveService extends Tool
 {
@@ -65,6 +66,9 @@ final class RemoveService extends Tool
             'wait' => ServiceWork::waitRules(),
         ]);
         [$machine, $service] = ServiceWork::find($context, $data);
+        if (($reason = WatchOnly::serviceRefusal($machine, $service, 'remove')) !== null) {
+            throw new ToolError($reason);
+        }
         ServiceWork::confirm($data, [(string) ($service['name'] ?? $service['key'])], 'service');
         $key = (string) $service['key'];
         $container = str_starts_with($key, 'docker:');

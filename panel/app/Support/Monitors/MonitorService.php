@@ -22,7 +22,7 @@ final class MonitorService
         if ($machine === null) {
             return null;
         }
-        $host = strtolower(trim((string) ($monitor->type === 'tcp' ? $monitor->host : parse_url((string) $monitor->url, PHP_URL_HOST)), '.'));
+        $host = strtolower(trim((string) (in_array($monitor->type, ['tcp', 'dns'], true) ? $monitor->host : parse_url((string) $monitor->url, PHP_URL_HOST)), '.'));
         $services = array_values(array_filter(AppReleases::visible($machine), fn (array $s) => is_string($s['key'] ?? null)));
         $found = null;
 

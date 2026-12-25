@@ -9,6 +9,8 @@ use App\Models\Monitor;
 use App\Models\Workspace;
 use App\Support\Deploys\AppReleases;
 use App\Support\Firewall;
+use App\Support\Machines\MountHealth;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -175,6 +177,31 @@ class WorkspaceHealth
                 "{$machine->name}’s disk is {$machine->disk_percent}% full. Find what’s using the space and free some safely. Ask me before deleting anything that isn’t clearly safe to remove.");
         }
 
+        foreach (MountHealth::of($machine)['mounts'] as $mount) {
+            if (! in_array($mount['state'], MountHealth::PROBLEM_STATES, true)) {
+                continue;
+            }
+            $severity = ($mount['severity'] ?? null) === 'critical' ? self::CRITICAL : self::WARNING;
+            $label = match ($mount['state']) {
+                'missing' => 'is missing',
+                'unreachable' => 'is unreachable',
+                'hung' => 'is hung or stale',
+                'low-space' => 'is low on space',
+                default => 'is low on inodes',
+            };
+            $reason = is_string($mount['reason'] ?? null) ? $mount['reason'] : 'The expected mount is not healthy.';
+            $issues[] = $this->issue(
+                "machine-{$machine->id}-mount-".substr(sha1((string) $mount['mount']), 0, 12),
+                $severity,
+                "{$machine->name}’s mount {$mount['mount']} {$label}",
+                "{$reason} The panel only reads daemon-reported mount state; check the mount or share on the machine.",
+                $href,
+                'Open machine',
+                is_string($mount['since'] ?? null) ? CarbonImmutable::parse($mount['since']) : null,
+                $machine,
+            );
+        }
+
         $exposed = Firewall::exposedDatabases($machine);
         if ($exposed !== []) {
             $list = implode(', ', array_map(fn (array $p) => "{$p['what']} ({$p['port']})", $exposed));
@@ -247,11 +274,12 @@ class WorkspaceHealth
         $href = "/monitors/{$monitor->id}";
         $issues = [];
 
-        if ($monitor->status === 'down') {
+        if ($monitor->currentStatus() === 'down') {
+            $title = $monitor->isHeartbeat() ? "{$monitor->name} is not reporting" : "{$monitor->name} is down";
+            $detail = ($monitor->last_error ?? ($monitor->isHeartbeat() ? 'Its heartbeat is missing.' : 'Checks are failing.'))
+                .($monitor->isHeartbeat() ? '' : ' Visitors to '.$monitor->target().' are likely seeing an error.');
             $issues[] = $this->issue("monitor-{$monitor->id}-down", self::CRITICAL,
-                "{$monitor->name} is down",
-                ($monitor->last_error ?? 'Checks are failing.').' Visitors to '.$monitor->target().' are likely seeing an error.',
-                $href, 'Open monitor', $monitor->status_changed_at, null);
+                $title, $detail, $href, 'Open monitor', $monitor->status_changed_at, null);
         }
 
         if ($monitor->ssl_expires_at !== null && $monitor->ssl_expires_at->lt(now()->addDays(Monitor::SSL_WARN_DAYS))) {

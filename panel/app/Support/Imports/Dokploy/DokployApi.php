@@ -2,6 +2,7 @@
 
 namespace App\Support\Imports\Dokploy;
 
+use App\Enums\DestinationFeature;
 use App\Support\Imports\ImportFailed;
 use App\Support\Integrations\IntegrationFailed;
 use App\Support\Integrations\PinnedAddress;
@@ -129,7 +130,7 @@ final class DokployApi
     {
         $address = "{$this->url}/api/{$procedure}";
         try {
-            $options = PinnedAddress::options($address);
+            $options = PinnedAddress::options($address, 'url', DestinationFeature::IntegrationDokploy);
         } catch (IntegrationFailed $e) {
             throw new ImportFailed($e->getMessage(), 'url');
         }

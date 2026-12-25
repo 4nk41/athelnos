@@ -39,6 +39,7 @@ pub async fn run(app: Arc<App>) {
                 traffic: Vec::new(),
                 traffic_sites: None,
                 other,
+                drives: Vec::new(),
             }))
             .await;
         }

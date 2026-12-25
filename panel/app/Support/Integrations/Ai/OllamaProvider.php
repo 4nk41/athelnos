@@ -9,8 +9,8 @@ use App\Support\Integrations\ConnectField;
 
 /**
  * An Ollama server the workspace runs itself. Its address is resolved and
- * pinned for every request (CompatibleEndpoint), so private addresses work
- * only on a self-hosted panel with MONITORS_ALLOW_PRIVATE on.
+ * pinned for every request (CompatibleEndpoint); private addresses work only
+ * when their exact origin is in ATHELNOS_ALLOWED_INTEGRATION_AI_ORIGINS.
  */
 final class OllamaProvider extends AiModelProvider
 {
@@ -27,7 +27,7 @@ final class OllamaProvider extends AiModelProvider
                 label: self::t('Address'),
                 secret: false,
                 help: Edition::selfHosted()
-                    ? self::t('Where Ollama listens, like http://10.0.0.5:11434. A private address needs MONITORS_ALLOW_PRIVATE=true on this AthelnOS.')
+                    ? self::t('Where Ollama listens, like http://10.0.0.5:11434. A private address needs its exact scheme://host[:port] in ATHELNOS_ALLOWED_INTEGRATION_AI_ORIGINS; loopback, link-local and reserved ranges are always refused.')
                     : self::t('Where Ollama listens, over https, like https://ollama.example.com. Put it behind a proxy that asks for a token.'),
                 placeholder: Edition::selfHosted() ? 'http://10.0.0.5:11434' : 'https://ollama.example.com',
                 rules: ['required', 'string', 'max:255'],

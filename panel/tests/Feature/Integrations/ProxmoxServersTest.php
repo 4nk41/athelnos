@@ -31,19 +31,13 @@ beforeEach(function () {
         {
             $bare = trim($host, '[]');
             if (filter_var($bare, FILTER_VALIDATE_IP) !== false) {
-                return $this->allowed($bare) ? [$bare] : [];
+                return [$bare];
             }
             if ($bare === FakeProxmox::HOST) {
                 return [FakeProxmox::IP];
             }
-            $ips = ['pve.lan' => ['192.168.1.10'], 'metadata.example.com' => ['169.254.169.254']][$bare] ?? [];
-            foreach ($ips as $ip) {
-                if (! $this->allowed($ip)) {
-                    return [];
-                }
-            }
 
-            return $ips;
+            return ['pve.lan' => ['192.168.1.10'], 'metadata.example.com' => ['169.254.169.254']][$bare] ?? [];
         }
     });
 });
@@ -230,15 +224,14 @@ test('a Proxmox address in a private network is refused on the hosted panel befo
     'a password in it' => ['https://root:secret@pve.example.com'],
 ]);
 
-test('a self-hosted panel reaches Proxmox on its own network once private addresses are allowed, but never link-local', function () {
+test('a private Proxmox address works only when its exact origin is allowlisted, and link-local never does', function () {
     $pve = FakeProxmox::install()->vm(100, 'web-1');
-    config()->set(['athelnos.edition' => 'self-hosted', 'monitors.allow_private' => false]);
     $workspace = Workspace::factory()->create();
 
-    pveConnect($workspace, ['url' => 'pve.lan'])->assertSessionHasErrors(['credentials.url' => 'AthelnOS can’t reach pve.lan, or it points into a private network. To use a private address, set MONITORS_ALLOW_PRIVATE=true.']);
+    pveConnect($workspace, ['url' => 'pve.lan'])->assertSessionHasErrors(['credentials.url' => 'AthelnOS can’t reach pve.lan, or it points into a private network. To allow a private address, add its exact scheme://host[:port] to ATHELNOS_ALLOWED_INTEGRATION_PROXMOX_ORIGINS.']);
     Http::assertNothingSent();
 
-    config()->set('monitors.allow_private', true);
+    config()->set('destinations.allowed.integration_proxmox', ['https://pve.lan:8006', 'https://metadata.example.com:8006']);
     pveConnect($workspace, ['url' => 'https://metadata.example.com'])->assertSessionHasErrors('credentials.url');
     Http::assertNothingSent();
 

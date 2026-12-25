@@ -36,7 +36,7 @@ final class LogIngest
             return 0;
         }
 
-        $now = (int) floor(microtime(true) * 1000);
+        $now = now()->getTimestampMs();
         $services = self::inventoryServices($machine);
         $muted = $machine->log_muted_services ?? [];
         $rows = [];
@@ -53,7 +53,7 @@ final class LogIngest
 
             $priority = is_int($line['priority'] ?? null) ? $line['priority'] : null;
             $stream = in_array($line['stream'] ?? null, ['stdout', 'stderr', 'journal'], true) ? $line['stream'] : 'stdout';
-            $at = is_int($line['ts'] ?? null) && abs($line['ts'] - $now) < 86_400_000 ? $line['ts'] : $now;
+            $at = is_int($line['ts'] ?? null) ? $line['ts'] : $now;
 
             $key = substr($line['service'], 0, 300);
             $name = is_string($line['name'] ?? null) && $line['name'] !== '' ? $line['name'] : ($services[$key]['name'] ?? $key);
@@ -73,8 +73,9 @@ final class LogIngest
         }
 
         $workspace = $machine->workspace;
-        if ($workspace !== null) {
-            $rows = array_slice($rows, 0, LogQuota::take($workspace, count($rows)));
+        $rows = LogAdmission::admit($machine, $rows, $now);
+        if ($rows === []) {
+            return 0;
         }
 
         $connection = $workspace === null ? LogStore::ours() : LogStore::connection($workspace);

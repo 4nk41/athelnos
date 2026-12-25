@@ -164,9 +164,8 @@ test('an OpenBao address in a private network, or one that isn’t https, is ref
     'a name that points inside' => ['https://bao.internal:8200'],
 ]);
 
-test('a self-hosted panel can reach its own OpenBao on a private address when it allows that', function () {
-    config()->set('athelnos.edition', 'self-hosted');
-    config()->set('monitors.allow_private', true);
+test('a private OpenBao origin works only when its exact origin is allowlisted', function () {
+    config()->set(['athelnos.edition' => 'self-hosted', 'destinations.allowed.integration_openbao' => ['http://10.0.0.7:8200']]);
     $bao = FakeOpenBao::install();
     $workspace = Workspace::factory()->create();
 

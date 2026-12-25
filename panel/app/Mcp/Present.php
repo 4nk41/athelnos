@@ -5,6 +5,7 @@ namespace App\Mcp;
 use App\Models\DaemonJob;
 use App\Models\Machine;
 use App\Support\Deploys\DeployFailure;
+use App\Support\Machines\WatchOnly;
 
 final class Present
 {
@@ -42,6 +43,7 @@ final class Present
             'daemonVersion' => $machine->daemon_version,
             'icon' => $machine->iconUrl(),
             'url' => $context->url("/machines/{$machine->id}"),
+            ...WatchOnly::machine($machine),
         ];
     }
 
@@ -70,6 +72,7 @@ final class Present
             'icon' => $service['icon'] ?? null,
             'stats' => $machine->serviceStatsNow()[$key] ?? null,
             'url' => $context->url('/machines/'.$machine->id.'/services/'.rawurlencode(($service['app'] ?? null) ? 'app:'.$service['app'] : $key)),
+            ...WatchOnly::service($machine, $service),
         ];
     }
 

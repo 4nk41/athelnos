@@ -2,29 +2,28 @@
 
 namespace App\Support\Ai;
 
+use App\Enums\DestinationFeature;
 use App\Support\Edition;
-use App\Support\Monitors\HostResolver;
+use App\Support\Network\DestinationDenied;
+use App\Support\Network\DestinationPolicy;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
-use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
  * An OpenAI-compatible API at an address the workspace chose, like OpenRouter,
  * DeepSeek, Groq or Ollama. The address is resolved once per request and the
  * connection pinned to that answer, so it can't be pointed into the panel's
- * own network. Self-hosted panels may use private addresses with
- * MONITORS_ALLOW_PRIVATE=true, as monitors and webhooks do; link-local
- * addresses, like the cloud metadata service, are always refused.
+ * own network. Private addresses are refused unless that exact origin is
+ * listed for integration_ai in ATHELNOS_ALLOWED_INTEGRATION_AI_ORIGINS;
+ * loopback, link-local and other special ranges are always refused.
  */
 class CompatibleEndpoint
 {
     public const MAX_BYTES = 5 * 1024 * 1024;
 
-    private const LINK_LOCAL = ['169.254.0.0/16', 'fe80::/10'];
-
-    public function __construct(private readonly HostResolver $resolver) {}
+    public function __construct(private readonly DestinationPolicy $destinations) {}
 
     /** The address as it's kept: http or https, a host, an optional path, nothing else. */
     public static function normalise(string $url): ?string
@@ -57,10 +56,11 @@ class CompatibleEndpoint
         }
 
         $bare = trim($host, '[]');
-        $addresses = $this->resolver->resolve($bare);
-        if ($addresses === [] || array_filter($addresses, fn (string $ip) => IpUtils::checkIp($ip, self::LINK_LOCAL)) !== []) {
+        try {
+            $destination = $this->destinations->resolve(DestinationFeature::IntegrationAi, $base);
+        } catch (DestinationDenied) {
             throw new RuntimeException("Couldn’t find {$bare}, or it points into a private network."
-                .(Edition::selfHosted() ? ' To use one, set MONITORS_ALLOW_PRIVATE=true.' : ''));
+                .(Edition::selfHosted() ? ' To allow one, set ATHELNOS_ALLOWED_INTEGRATION_AI_ORIGINS to its exact scheme://host[:port].' : ''));
         }
 
         $options = [
@@ -71,11 +71,7 @@ class CompatibleEndpoint
                 }
             },
         ];
-        if (filter_var($bare, FILTER_VALIDATE_IP) === false) {
-            $port = $parts['port'] ?? ($scheme === 'https' ? 443 : 80);
-            $ip = str_contains($addresses[0], ':') ? "[{$addresses[0]}]" : $addresses[0];
-            $options['curl'] = [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]];
-        }
+        $options = [...$options, ...$destination->curlOptions()];
 
         $request = Http::connectTimeout(10)->timeout($timeout)->withOptions($options);
         if ($key !== '') {

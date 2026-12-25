@@ -91,24 +91,26 @@ test('on AthelnOS cloud the address must be https and must not point into a priv
     'the metadata service' => ['https://169.254.169.254/latest', 'Couldn’t find 169.254.169.254, or it points into a private network.'],
 ]);
 
-test('a self-hosted panel can use a model on its own network, like Ollama, once private addresses are allowed', function () {
-    config()->set(['athelnos.edition' => 'self-hosted', 'monitors.allow_private' => false]);
+test('a self-hosted panel can use a model on its own network, like Ollama, once its exact origin is allowlisted', function () {
+    config()->set('athelnos.edition', 'self-hosted');
     Http::fake(['ollama.internal:11434/v1/models' => Http::response(['object' => 'list', 'data' => [['id' => 'llama3.1']]])]);
     $workspace = Workspace::factory()->create();
     $put = fn () => $this->actingAs($workspace->owner)->put(customAiUrl($workspace, '/settings/ai/custom'), ['url' => 'http://ollama.internal:11434/v1', 'key' => 'ollama', 'model' => 'llama3.1']);
 
-    $put()->assertSessionHasErrors(['url' => 'Couldn’t find ollama.internal, or it points into a private network. To use one, set MONITORS_ALLOW_PRIVATE=true.']);
+    $put()->assertSessionHasErrors(['url' => 'Couldn’t find ollama.internal, or it points into a private network. To allow one, set ATHELNOS_ALLOWED_INTEGRATION_AI_ORIGINS to its exact scheme://host[:port].']);
     Http::assertNothingSent();
 
-    config()->set('monitors.allow_private', true);
+    config()->set('destinations.allowed.integration_ai', ['http://ollama.internal:11434']);
     $put()->assertSessionHasNoErrors();
 
     // A key this short would be shown almost whole, so it gets no hint.
     expect(WorkspaceAiKey::query()->sole()->only(['base_url', 'hint']))->toBe(['base_url' => 'http://ollama.internal:11434/v1', 'hint' => '']);
 });
 
-test('link-local addresses, like the metadata service, are refused even when private addresses are allowed', function (string $url, string $host) {
-    config()->set(['athelnos.edition' => 'self-hosted', 'monitors.allow_private' => true]);
+test('link-local addresses, like the metadata service, are refused even when their origin is allowlisted', function (string $url, string $host) {
+    config()->set(['athelnos.edition' => 'self-hosted', 'destinations.allowed.integration_ai' => [
+        'http://169.254.169.254', 'http://metadata.example.com', 'http://[fe80::1]:11434',
+    ]]);
     app()->instance(HostResolver::class, new class extends HostResolver
     {
         protected function addresses(string $host): array
@@ -120,7 +122,7 @@ test('link-local addresses, like the metadata service, are refused even when pri
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->put(customAiUrl($workspace, '/settings/ai/custom'), ['url' => $url, 'key' => 'sk-x', 'model' => 'm'])
-        ->assertSessionHasErrors(['url' => "Couldn’t find {$host}, or it points into a private network. To use one, set MONITORS_ALLOW_PRIVATE=true."]);
+        ->assertSessionHasErrors(['url' => "Couldn’t find {$host}, or it points into a private network. To allow one, set ATHELNOS_ALLOWED_INTEGRATION_AI_ORIGINS to its exact scheme://host[:port]."]);
 
     expect(WorkspaceAiKey::query()->count())->toBe(0);
     Http::assertNothingSent();

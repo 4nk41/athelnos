@@ -8,6 +8,7 @@ import DashHeader from '@/components/dash/DashHeader.vue';
 import DashTray from '@/components/dash/DashTray.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import MonitorDialog from '@/components/monitors/MonitorDialog.vue';
+import MonitorSchedulerHealth from '@/components/monitors/MonitorSchedulerHealth.vue';
 import ResponseChart from '@/components/monitors/ResponseChart.vue';
 import UptimeDays from '@/components/monitors/UptimeDays.vue';
 import {
@@ -16,10 +17,12 @@ import {
     clock,
     dayAndTime,
     daysUntil,
+    evidence,
     ms,
     percent,
     roughly,
     spelled,
+    statusLook,
 } from '@/components/monitors/monitors';
 import type {
     MachineOption,
@@ -29,6 +32,7 @@ import type {
     MonitorDay,
     MonitorIncidentRow,
     OutageTone,
+    SchedulerHealth,
 } from '@/components/monitors/monitors';
 import {
     Dialog,
@@ -43,7 +47,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { onWorkspace } from '@/lib/workspaceRoute';
+import { onWorkspace, workspacePath } from '@/lib/workspaceRoute';
 import activityRoutes from '@/routes/workspace/activity';
 import agentsRoutes from '@/routes/workspace/agents';
 import logsRoutes from '@/routes/workspace/logs';
@@ -56,6 +60,7 @@ type Range = '24h' | '7d';
 const props = defineProps<{
     workspace: Workspace;
     monitor: Monitor;
+    schedulerHealth: SchedulerHealth;
     machines: MachineOption[];
     minInterval: number;
     range: Range;
@@ -74,8 +79,10 @@ const props = defineProps<{
 const page = usePage<{
     workspaceAccess: WorkspaceAccess | null;
     agentsPreview?: boolean;
+    heartbeatToken?: string | null;
 }>();
 const agentsPreview = computed(() => page.props.agentsPreview === true);
+const heartbeatToken = computed(() => page.props.heartbeatToken ?? null);
 const canManage = computed(
     () =>
         page.props.workspaceAccess?.permissions.includes('manage-machines') ??
@@ -165,6 +172,10 @@ const dot = computed(
             down: 'bg-status-down',
             pending: 'bg-fg-faint',
             paused: 'bg-fg-faint',
+            stale: 'bg-status-pending',
+            late: 'bg-status-pending',
+            disabled: 'bg-fg-faint',
+            unknown: 'bg-fg-faint',
         })[props.monitor.status],
 );
 
@@ -172,6 +183,30 @@ const status = computed(() => {
     const m = props.monitor;
     if (m.status === 'paused') {
         return { text: trans('Paused'), tone: 'text-fg-muted' };
+    }
+    if (m.status === 'stale') {
+        return {
+            text: trans('Scheduled checks are stale'),
+            tone: 'text-status-pending',
+        };
+    }
+    if (m.status === 'late') {
+        return {
+            text: trans('Heartbeat is late'),
+            tone: 'text-status-pending',
+        };
+    }
+    if (m.status === 'disabled') {
+        return {
+            text: trans('Heartbeat is not configured'),
+            tone: 'text-fg-tertiary',
+        };
+    }
+    if (m.status === 'unknown') {
+        return {
+            text: trans('Current status is unknown'),
+            tone: 'text-fg-tertiary',
+        };
     }
     if (m.status === 'pending') {
         return m.error
@@ -195,6 +230,32 @@ const status = computed(() => {
             : trans('Down for :time', { time: spelled(seconds) }),
         tone,
     };
+});
+
+const checkDetails = computed(() => {
+    const m = props.monitor;
+    const at = m.lastCheckedAt ?? m.lastScheduledCheckAt;
+    const scheduled = m.lastScheduledCheckAt
+        ? dayAndTime(m.lastScheduledCheckAt, now.value)
+        : trans('Not yet');
+    const noResult =
+        !m.lastCheckedAt &&
+        !m.lastScheduledCheckAt &&
+        (m.lastStatus === 'pending' || m.lastStatus === 'paused');
+
+    return [
+        noResult
+            ? trans('No check recorded')
+            : at
+              ? trans('Last: :status · :time', {
+                    status: statusLook[m.lastStatus].label,
+                    time: dayAndTime(at, now.value),
+                })
+              : trans('Last: :status', {
+                    status: statusLook[m.lastStatus].label,
+                }),
+        trans('Last scheduled check: :time', { time: scheduled }),
+    ];
 });
 
 const mutedUntil = computed(() =>
@@ -343,6 +404,14 @@ function unmute(): void {
     });
 }
 
+function rotateHeartbeat(): void {
+    router.post(
+        workspacePath(`/monitors/${props.monitor.id}/heartbeat/rotate`),
+        {},
+        { preserveScroll: true },
+    );
+}
+
 function remove(): void {
     router.delete(onWorkspace(monitorsRoutes.destroy(route.value)).url);
 }
@@ -467,8 +536,19 @@ function figureBorder(i: number): string {
                 <span v-else>{{ address(monitor) }}</span>
                 <span class="mx-1.5" aria-hidden="true">·</span>
                 <span>
-                    {{ cadence(monitor.interval)
-                    }}<template v-if="machine && machineUrl"
+                    {{
+                        cadence(
+                            monitor.type === 'heartbeat'
+                                ? (monitor.cadence ?? monitor.interval)
+                                : monitor.interval,
+                        )
+                    }}<template v-if="monitor.type === 'heartbeat'">{{
+                        ' ' +
+                        $t('grace :seconds s', {
+                            seconds: String(monitor.grace ?? 0),
+                        })
+                    }}</template
+                    ><template v-if="machine && machineUrl"
                         >{{ $t(', on') + ' '
                         }}<Link
                             :href="machineUrl"
@@ -496,7 +576,93 @@ function figureBorder(i: number): string {
                     <span>{{ $t('Alerts off') }}</span>
                 </template>
             </p>
+            <p
+                class="flex flex-wrap items-center text-[12.5px]/5 tracking-[-0.005em] text-fg-tertiary"
+            >
+                <template v-for="(detail, i) in checkDetails" :key="detail">
+                    <span v-if="i > 0" class="mx-1.5" aria-hidden="true"
+                        >·</span
+                    >
+                    <span>{{ detail }}</span>
+                </template>
+            </p>
         </div>
+
+        <MonitorSchedulerHealth :health="schedulerHealth" :now="now" />
+
+        <DashTray
+            v-if="monitor.type === 'heartbeat'"
+            icon="activity-fill"
+            :title="$t('Heartbeat')"
+            :meta="monitor.heartbeatState ?? ''"
+        >
+            <div
+                class="flex flex-col gap-2 px-4 py-3 text-[13px]/5 text-fg-secondary"
+            >
+                <div class="flex flex-wrap gap-x-2 gap-y-1">
+                    <span class="text-fg-tertiary">{{
+                        $t('POST endpoint')
+                    }}</span>
+                    <code class="font-ui-mono text-fg-primary">{{
+                        monitor.heartbeatEndpoint ?? '/api/heartbeat'
+                    }}</code>
+                    <span class="text-fg-tertiary">{{
+                        $t('Authorization: Bearer <token>')
+                    }}</span>
+                </div>
+                <div
+                    v-if="heartbeatToken"
+                    class="rounded-[6px] border border-(--ds-border) bg-surface-tile px-3 py-2"
+                >
+                    <p class="text-xs/4 text-fg-tertiary">
+                        {{
+                            $t(
+                                'Copy this token now. It is shown once and cannot be recovered.',
+                            )
+                        }}
+                    </p>
+                    <code
+                        class="mt-1 block font-ui-mono text-[12px]/4 break-all text-fg-primary"
+                        >{{ heartbeatToken }}</code
+                    >
+                </div>
+                <div
+                    class="flex flex-wrap gap-x-4 gap-y-1 text-xs/4 text-fg-tertiary"
+                >
+                    <span
+                        >{{ $t('Last receipt') }}:
+                        {{ monitor.lastHeartbeatAt ?? $t('Not yet') }}</span
+                    >
+                    <span v-if="monitor.lastHeartbeatResult"
+                        >{{ $t('Result') }}:
+                        {{ monitor.lastHeartbeatResult }}</span
+                    >
+                    <span v-if="monitor.lastHeartbeatSource"
+                        >{{ $t('Source') }}:
+                        {{ monitor.lastHeartbeatSource }}</span
+                    >
+                    <span v-if="monitor.lastHeartbeatMessage"
+                        >{{ $t('Message') }}:
+                        {{ monitor.lastHeartbeatMessage }}</span
+                    >
+                </div>
+                <p class="text-xs/4 text-fg-tertiary">
+                    {{
+                        $t(
+                            'A heartbeat only proves the sender could reach the panel and authenticate from that path, not that the service is healthy beyond the reported status. If the panel itself is down, no missing-heartbeat alert can fire: use an independent observer for that.',
+                        )
+                    }}
+                </p>
+                <button
+                    v-if="canManage"
+                    type="button"
+                    class="cursor-pointer self-start rounded-[5px] border border-(--ds-border) px-2 py-1 text-xs/4 font-medium text-fg-secondary hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring)"
+                    @click="rotateHeartbeat"
+                >
+                    {{ $t('Rotate token') }}
+                </button>
+            </div>
+        </DashTray>
 
         <DashTray icon="house-fill" :title="$t('Overview')">
             <div class="grid grid-cols-2 xl:grid-cols-4">
@@ -612,7 +778,7 @@ function figureBorder(i: number): string {
                     <li
                         v-for="check in checks"
                         :key="check.id"
-                        class="flex h-9 items-center gap-3 border-b-[0.5px] border-edge-tabs px-4 last:border-b-0"
+                        class="flex min-h-9 items-center gap-3 border-b-[0.5px] border-edge-tabs px-4 py-1 last:border-b-0"
                     >
                         <time
                             class="w-11 shrink-0 font-ui-mono text-[12px]/4 text-fg-muted"
@@ -627,11 +793,19 @@ function figureBorder(i: number): string {
                             "
                             aria-hidden="true"
                         />
-                        <span
-                            class="min-w-0 flex-1 truncate text-[13px]/5 tracking-[-0.005em] text-fg-secondary"
-                            :title="check.error ?? undefined"
-                            >{{ check.label }}</span
-                        >
+                        <span class="flex min-w-0 flex-1 flex-col">
+                            <span
+                                class="truncate text-[13px]/5 tracking-[-0.005em] text-fg-secondary"
+                                :title="check.error ?? undefined"
+                                >{{ check.label }}</span
+                            >
+                            <span
+                                v-if="evidence(check.details)"
+                                class="truncate text-[11px]/4 text-fg-muted"
+                                :title="evidence(check.details)"
+                                >{{ evidence(check.details) }}</span
+                            >
+                        </span>
                         <span
                             class="shrink-0 text-[13px]/5 tracking-[-0.005em] whitespace-nowrap text-fg-primary tabular-nums"
                             >{{ ms(check.ms) }}</span

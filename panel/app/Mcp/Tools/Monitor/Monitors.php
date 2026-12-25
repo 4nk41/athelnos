@@ -7,12 +7,15 @@ use App\Mcp\Schema;
 use App\Mcp\ToolError;
 use App\Models\Machine;
 use App\Models\Monitor;
+use App\Support\Monitors\Heartbeat;
 use Closure;
 use Illuminate\Support\Facades\RateLimiter;
 
 final class Monitors
 {
-    public const STATUSES = ['up', 'down', 'pending', 'paused'];
+    public const STATUSES = ['up', 'down', 'pending', 'paused', 'late', 'disabled'];
+
+    public const CURRENT_STATUSES = ['up', 'down', 'pending', 'paused', 'stale', 'unknown', 'late', 'disabled'];
 
     public static function find(McpContext $context, mixed $reference): Monitor
     {
@@ -48,8 +51,15 @@ final class Monitors
             'type' => $monitor->type,
             'target' => $monitor->target(),
             'status' => $monitor->paused ? 'paused' : $monitor->status,
+            'currentStatus' => $monitor->currentStatus(),
+            'heartbeatState' => $monitor->isHeartbeat() ? $monitor->heartbeatState() : null,
             'since' => $monitor->status_changed_at?->toIso8601String(),
-            'lastCheckedAt' => $monitor->last_checked_at?->toIso8601String(),
+            'lastCheckedAt' => $monitor->freshnessAt()?->toIso8601String(),
+            'lastScheduledCheckAt' => $monitor->last_scheduled_check_at?->toIso8601String(),
+            'lastHeartbeatAt' => $monitor->last_heartbeat_at?->toIso8601String(),
+            'lastHeartbeatResult' => $monitor->last_heartbeat_result,
+            'lastHeartbeatSource' => $monitor->last_heartbeat_source,
+            'lastHeartbeatMessage' => $monitor->last_heartbeat_message,
             'responseMs' => $monitor->last_response_ms,
             'error' => $monitor->last_error,
             'uptime' => [
@@ -76,13 +86,47 @@ final class Monitors
                 'host' => $monitor->host,
                 'port' => $monitor->port,
                 'intervalSeconds' => $monitor->interval_seconds,
+                'cadenceSeconds' => $monitor->isHeartbeat() ? $monitor->heartbeatCadence() : null,
+                'graceSeconds' => $monitor->isHeartbeat() ? $monitor->heartbeatGrace() : null,
                 'timeoutSeconds' => $monitor->timeout_seconds,
                 'expectedStatus' => $monitor->expected_status,
                 'keyword' => $monitor->keyword,
+                'expectedHeaderName' => $monitor->expected_header_name,
+                'expectedHeaderValue' => $monitor->expected_header_value,
+                'followRedirects' => (bool) $monitor->follow_redirects,
+                'expectedRedirectLocation' => $monitor->expected_redirect_location,
+                'expectedFinalUrl' => $monitor->expected_final_url,
+                'expectedFinalOrigin' => $monitor->expected_final_origin,
+                'dnsRecordType' => $monitor->dns_record_type,
+                'expectedDnsValue' => $monitor->expected_dns_value,
                 'machineId' => $monitor->machine_id,
                 'alerts' => $monitor->alerts,
             ],
+            'heartbeat' => self::heartbeat($monitor),
             'createdAt' => $monitor->created_at?->toIso8601String(),
+        ];
+    }
+
+    /** @return array<string, mixed>|null */
+    public static function heartbeat(Monitor $monitor): ?array
+    {
+        if (! $monitor->isHeartbeat()) {
+            return null;
+        }
+
+        return [
+            'state' => $monitor->heartbeatState(),
+            'cadenceSeconds' => $monitor->heartbeatCadence(),
+            'graceSeconds' => $monitor->heartbeatGrace(),
+            'lastReceiptAt' => $monitor->last_heartbeat_at?->toIso8601String(),
+            'lastResult' => $monitor->last_heartbeat_result,
+            'lastSource' => $monitor->last_heartbeat_source,
+            'lastMessage' => $monitor->last_heartbeat_message,
+            'tokenConfigured' => $monitor->heartbeatConfigured(),
+            'endpoint' => url('/api/heartbeat'),
+            'auth' => 'Authorization: Bearer <token>',
+            'usage' => Heartbeat::USAGE,
+            'caveat' => Heartbeat::CAVEAT,
         ];
     }
 

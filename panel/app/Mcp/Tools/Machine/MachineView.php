@@ -13,8 +13,12 @@ use App\Models\ServiceGroup;
 use App\Support\Backups\BackupRunner;
 use App\Support\DaemonJobQueue;
 use App\Support\Deploys\ServiceLabels;
+use App\Support\Machines\KernelEvents;
 use App\Support\Machines\MachineDisks;
+use App\Support\Machines\MachineDriveHealth;
 use App\Support\Machines\MachinePolicies;
+use App\Support\Machines\MountHealth;
+use App\Support\Machines\PackageUpdateFreshness;
 use App\Support\ScheduledTasks;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -56,6 +60,10 @@ final class MachineView
 
         return [
             ...self::row($machine, $context),
+            'osUpdates' => [
+                ...self::updateSummary($machine),
+                ...PackageUpdateFreshness::snapshot($machine),
+            ],
             'maintenance' => $machine->inMaintenance() ? [
                 'until' => $machine->maintenance_until->toIso8601String(),
                 'reason' => $machine->maintenance_reason,
@@ -68,6 +76,9 @@ final class MachineView
             'policy' => self::policy($machine),
             'facts' => self::facts($machine, $facts),
             'usage' => self::usage($machine, $facts),
+            'driveHealth' => MachineDriveHealth::view($machine),
+            'kernelEvents' => KernelEvents::view($machine),
+            'mountHealth' => MountHealth::of($machine),
             'services' => self::services($machine, $context),
             'serviceGroups' => $machine->serviceGroups()->orderBy('name')->get()->map(fn (ServiceGroup $g) => [
                 'id' => $g->id,

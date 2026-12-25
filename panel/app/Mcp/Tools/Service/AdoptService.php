@@ -7,6 +7,7 @@ use App\Mcp\Schema;
 use App\Mcp\Scopes;
 use App\Mcp\Tool;
 use App\Mcp\ToolError;
+use App\Support\Machines\WatchOnly;
 
 final class AdoptService extends Tool
 {
@@ -50,6 +51,9 @@ final class AdoptService extends Tool
     {
         $data = $this->validate($arguments, [...ServiceWork::serviceArguments(), 'wait' => ServiceWork::waitRules()]);
         [$machine, $service] = ServiceWork::find($context, $data);
+        if (($reason = WatchOnly::serviceRefusal($machine, $service, 'adopt')) !== null) {
+            throw new ToolError($reason);
+        }
         if ($service['managed']) {
             throw new ToolError("{$service['display']} is already adopted: AthelnOS controls it. Nothing to do.");
         }

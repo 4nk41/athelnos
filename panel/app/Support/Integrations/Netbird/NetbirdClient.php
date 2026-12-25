@@ -2,6 +2,7 @@
 
 namespace App\Support\Integrations\Netbird;
 
+use App\Enums\DestinationFeature;
 use App\Support\Integrations\IntegrationFailed;
 use App\Support\Integrations\PinnedAddress;
 use App\Support\Integrations\ProviderClient;
@@ -52,7 +53,7 @@ final class NetbirdClient extends ProviderClient
 
     protected function request(): PendingRequest
     {
-        return parent::request()->withOptions(PinnedAddress::options($this->url));
+        return parent::request()->withOptions(PinnedAddress::options($this->url, 'url', DestinationFeature::IntegrationNetbird));
     }
 
     /**

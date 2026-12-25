@@ -188,6 +188,9 @@ final class MachinePolicies
         $policy = self::for($machine);
         $wanted = $policy->toDaemon();
         if ($reported !== null) {
+            if (! $policy->kernel_events && array_key_exists('kernel_events', $reported)) {
+                $wanted['kernel_events'] = false;
+            }
             $wanted = array_filter($wanted, fn ($value, $key) => array_key_exists($key, $reported) && $reported[$key] !== $value, ARRAY_FILTER_USE_BOTH);
         }
 

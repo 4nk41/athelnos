@@ -3,17 +3,23 @@
 namespace App\Support\Monitors;
 
 use App\Models\Workspace;
+use App\Support\Alerts\AlertPolicy;
 use App\Support\Integrations\Telegram\TelegramWebhooks;
 
 final class AlertKinds
 {
     public const EVENTS = [
         'machines' => ['machine.offline', 'machine.online'],
-        'resources' => ['machine.disk', 'machine.memory', 'machine.memory_ok'],
+        'resources' => [
+            'machine.disk', 'machine.disk_ok', 'machine.memory', 'machine.memory_ok',
+            'machine.inode', 'machine.inode_ok', 'machine.io', 'machine.io_ok',
+            'machine.mount', 'machine.mount_ok',
+        ],
         'services' => ['service.down', 'service.up', 'service.crash_loop'],
         'deploys' => ['deploy.failed', 'deploy.recovered'],
         'backups' => ['backup.failed', 'backup.recovered'],
         'monitors' => ['monitor.down', 'monitor.up', 'certificate.expiring'],
+        'telemetry' => ['telemetry.late', 'telemetry.degraded', 'telemetry.late_ok', 'telemetry.degraded_ok'],
         'workflows' => ['workflow.failed'],
         'updates' => ['daemon.update_waiting'],
         'security' => ['security.vulnerability'],
@@ -48,7 +54,16 @@ final class AlertKinds
      * The alert settings a page shows. The webhook's address only to people
      * who may change it; the Telegram bot's token never, only that it's set.
      *
-     * @return array{email: bool, webhook: string|null, webhookSet: bool, telegram: array{chat: string|null, set: bool}, telegramBot: array{state: string, username: string|null, error: string|null}|null, muted: list<string>}
+     * @return array{
+     *     email: bool, webhook: string|null, webhookSet: bool,
+     *     telegram: array{chat: string|null, set: bool},
+     *     telegramBot: array{state: string, username: string|null, error: string|null}|null,
+     *     muted: list<string>,
+     *     routing: list<array{event: string|null, kind: string|null, severity: string|null, target_type: string|null, target: string|null, channels: list<string>, enabled: bool}>,
+     *     thresholds: array<string, mixed>,
+     *     escalation: array{enabled: bool, after_seconds: int, severity: string, channels: list<string>},
+     *     thresholdDefaults: array<string, array{critical: int, clear: int, unit: string}>
+     * }
      */
     public static function props(Workspace $workspace, bool $manager): array
     {
@@ -62,6 +77,7 @@ final class AlertKinds
             ],
             'telegramBot' => $manager ? TelegramWebhooks::props($workspace) : null,
             'muted' => self::muted($workspace),
+            ...AlertPolicy::props($workspace),
         ];
     }
 

@@ -27,6 +27,7 @@ use App\Support\Imports\Dokploy\DokployData;
 use App\Support\Integrations\GitLab\GitLabRepositories;
 use App\Support\Integrations\OpenBao\SecretReferences;
 use App\Support\Integrations\Sentry\SentryReleases;
+use App\Support\Machines\WatchOnly;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -197,6 +198,9 @@ class DaemonJobQueue
         if (($reason = self::needsPlan($machine, $kind, $job)) !== null) {
             throw new RuntimeException($reason);
         }
+        if (($reason = self::watchOnlyRefusal($machine, $kind, $job, $service)) !== null) {
+            throw new RuntimeException($reason);
+        }
         // Copies of another machine's app change only with that app.
         if ($trigger !== AppNodes::TRIGGER && (($reason = AppNodes::copyRefusal($machine, $kind, $job, $service)) !== null
             || ($then !== null && ($reason = AppNodes::copyRefusal($machine, $then['kind'], $then['job'], $then['service'])) !== null))) {
@@ -303,6 +307,20 @@ class DaemonJobQueue
         }
 
         return $record;
+    }
+
+    /** @param  array<string, mixed>  $job */
+    private static function watchOnlyRefusal(Machine $machine, string $kind, array $job, ?string $service): ?string
+    {
+        if (! in_array($kind, WatchOnly::SERVICE_GUARDED_KINDS, true)) {
+            return null;
+        }
+        if (WatchOnly::isMachineWatchOnly($machine)) {
+            return WatchOnly::PANEL_MESSAGE;
+        }
+        $found = WatchOnly::findService($machine, $service, $job);
+
+        return $found === null ? null : WatchOnly::serviceRefusal($machine, $found, $kind);
     }
 
     /** @return array{kinds: list<string>, message: string}|null */
@@ -981,6 +999,9 @@ class DaemonJobQueue
         }
 
         try {
+            if (($refused = self::watchOnlyRefusal($machine, $record->kind, is_array($command['job'] ?? null) ? $command['job'] : [], $record->service)) !== null) {
+                throw new RuntimeException($refused);
+            }
             // Asked of every deploy however it's sent (queued, retried, or released after waiting), so none gives a domain to an app whose database is copying.
             if (($refused = DokployData::refusal($machine, $record->kind, is_array($command['job'] ?? null) ? $command['job'] : [])) !== null) {
                 throw new RuntimeException($refused);

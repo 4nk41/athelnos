@@ -7,6 +7,7 @@ use App\Mcp\Schema;
 use App\Mcp\Scopes;
 use App\Mcp\Tool;
 use App\Mcp\ToolError;
+use App\Support\Machines\WatchOnly;
 
 final class RunCommand extends Tool
 {
@@ -62,6 +63,9 @@ final class RunCommand extends Tool
             throw new ToolError('Invalid arguments: The command field is required.');
         }
         [$machine, $service] = ServiceWork::find($context, $data);
+        if (($reason = WatchOnly::serviceRefusal($machine, $service, 'exec')) !== null) {
+            throw new ToolError($reason);
+        }
 
         ServiceWork::requireManaged($service);
         ServiceWork::requireContainer($service);

@@ -244,6 +244,7 @@ async fn send(app: &App, rollups: &[TrafficRollup], mut sites: Option<Vec<Traffi
             traffic: chunk.to_vec(),
             traffic_sites: sites.take(),
             other: None,
+            drives: Vec::new(),
         }))
         .await;
     }

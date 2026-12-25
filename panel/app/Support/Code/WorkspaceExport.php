@@ -416,6 +416,7 @@ final class WorkspaceExport
             $lines[] = '    discovery: '.($policy->discovery ? 'true' : 'false');
             $lines[] = '    logs: '.($policy->logs ? 'true' : 'false');
             $lines[] = '    security_watch: '.($policy->security_watch ? 'true' : 'false');
+            $lines[] = '    kernel_events: '.($policy->kernel_events ? 'true' : 'false');
         }
 
         return $lines;

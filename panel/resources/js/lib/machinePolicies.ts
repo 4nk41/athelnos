@@ -9,6 +9,7 @@ export type PolicySettings = {
     log_ip_masking: IpMasking;
     security_watch: boolean;
     error_reports: boolean;
+    kernel_events: boolean;
     status_page_new: boolean;
     updates: UpdateMode;
     pinned_version?: string | null;
@@ -32,6 +33,7 @@ export const policyBaseline: PolicySettings = {
     log_ip_masking: 'off',
     security_watch: true,
     error_reports: true,
+    kernel_events: false,
     status_page_new: false,
     updates: 'automatic',
     pinned_version: null,
@@ -44,6 +46,7 @@ export function policySettings(policy: PolicySettings): PolicySettings {
         log_ip_masking: policy.log_ip_masking,
         security_watch: policy.security_watch,
         error_reports: policy.error_reports ?? true,
+        kernel_events: policy.kernel_events ?? false,
         status_page_new: policy.status_page_new,
         updates: policy.updates,
         pinned_version: policy.pinned_version ?? null,
@@ -114,6 +117,17 @@ export function policySends(settings: PolicySettings): {
               )
             : trans('The daemon’s crashes and errors stay on the server'),
     });
+    (settings.kernel_events ? sent : kept).push({
+        key: 'kernel_events',
+        title: trans('Kernel and boot events'),
+        body: settings.kernel_events
+            ? trans(
+                  'OOM kills, boot changes and the reboot-required marker, with source and time',
+              )
+            : trans(
+                  'Kernel OOM, boot and reboot-required events stay on the server',
+              ),
+    });
     kept.push({
         key: 'files',
         title: trans('Files and database contents'),
@@ -135,6 +149,7 @@ export function policySummary(settings: PolicySettings): string {
     );
     if (!settings.security_watch) parts.push(trans('No security checks'));
     if (!settings.error_reports) parts.push(trans('No error reports'));
+    if (settings.kernel_events) parts.push(trans('Kernel events on'));
     if (settings.status_page_new) parts.push(trans('New services go public'));
     parts.push(
         settings.updates === 'pinned'

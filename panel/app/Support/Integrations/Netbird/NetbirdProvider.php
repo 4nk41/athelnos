@@ -43,7 +43,7 @@ final class NetbirdProvider extends Provider
                 label: self::t('Management URL'),
                 secret: false,
                 help: Edition::selfHosted()
-                    ? self::t('NetBird Cloud uses https://api.netbird.io. A self-hosted server uses the address you open it at. A private address needs MONITORS_ALLOW_PRIVATE=true on this AthelnOS.')
+                    ? self::t('NetBird Cloud uses https://api.netbird.io. A self-hosted server uses the address you open it at. A private address needs its exact scheme://host[:port] in ATHELNOS_ALLOWED_INTEGRATION_NETBIRD_ORIGINS; loopback, link-local and reserved ranges are always refused.')
                     : self::t('NetBird Cloud uses https://api.netbird.io. A self-hosted server uses the address you open it at.'),
                 placeholder: NetbirdClient::URL,
                 rules: ['nullable', 'string', 'max:200'],

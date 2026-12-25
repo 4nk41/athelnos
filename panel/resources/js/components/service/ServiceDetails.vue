@@ -73,6 +73,13 @@ const rows = computed(() => {
             value: restartPolicy(s.details.restart_policy),
         });
     }
+    if (s.details?.owner) {
+        list.push({
+            key: 'owner',
+            label: trans('Owned by'),
+            value: s.details.owner,
+        });
+    }
     list.push(
         {
             key: 'version',

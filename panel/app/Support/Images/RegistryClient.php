@@ -2,8 +2,10 @@
 
 namespace App\Support\Images;
 
+use App\Enums\DestinationFeature;
 use App\Models\ContainerRegistry;
-use App\Support\Monitors\HostResolver;
+use App\Support\Network\DestinationDenied;
+use App\Support\Network\DestinationPolicy;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -29,7 +31,7 @@ class RegistryClient
 
     public const int CACHE_MINUTES = 50;
 
-    public function __construct(private readonly HostResolver $hosts) {}
+    public function __construct(private readonly DestinationPolicy $destinations) {}
 
     /**
      * The digest the tag points at now (`sha256:…`). Fresh skips the
@@ -122,28 +124,24 @@ class RegistryClient
     }
 
     /**
-     * A request to one https URL, pinned to an address that isn't on a
-     * private network (registry names come from machines, so they're
-     * never trusted to point somewhere internal), with no redirects.
+     * A request to one https URL, pinned to an address the image_registry
+     * policy accepts (registry names come from machines, so private and
+     * special ranges are refused unless allowlisted), with no redirects.
      *
      * @throws RuntimeException
      */
     private function http(string $url): PendingRequest
     {
         $host = (string) parse_url($url, PHP_URL_HOST);
-        $port = (int) (parse_url($url, PHP_URL_PORT) ?? 443);
-        $addresses = $host === '' ? [] : $this->hosts->resolveOnLan($host);
-        if ($addresses === []) {
+        try {
+            $destination = $this->destinations->resolve(DestinationFeature::ImageRegistry, $url);
+        } catch (DestinationDenied) {
             throw new RuntimeException(__('Couldn’t find :host, or it’s on a private network.', ['host' => $host]));
         }
-        $ip = str_contains($addresses[0], ':') ? '['.$addresses[0].']' : $addresses[0];
 
         return Http::timeout(15)
             ->connectTimeout(5)
             ->withHeaders(['Accept' => implode(', ', self::ACCEPT), 'User-Agent' => 'AthelnOS image check'])
-            ->withOptions([
-                'allow_redirects' => false,
-                'curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]],
-            ]);
+            ->withOptions(['allow_redirects' => false, ...$destination->curlOptions()]);
     }
 }

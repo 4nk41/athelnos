@@ -37,8 +37,7 @@ class MachineDiskUsageController extends Controller
     public function show(Workspace $workspace, Machine $machine, DaemonJob $job): JsonResponse
     {
         abort_unless($machine->workspace_id === $workspace->id && $job->machine_id === $machine->id && $job->kind === 'disk_usage', 404);
-        Gate::authorize('manageMachines', $workspace);
 
-        return response()->json(DiskUsage::present($job));
+        return response()->json(DiskUsage::present($job))->header('Cache-Control', 'no-store');
     }
 }

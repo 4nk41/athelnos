@@ -2,6 +2,7 @@
 
 namespace App\Support\Integrations\OpenBao;
 
+use App\Enums\DestinationFeature;
 use App\Support\Integrations\IntegrationFailed;
 use App\Support\Integrations\PinnedAddress;
 use App\Support\Integrations\ProviderClient;
@@ -284,7 +285,7 @@ final class OpenBaoClient extends ProviderClient
     protected function request(): PendingRequest
     {
         if (! $this->quick) {
-            return parent::request()->withOptions(PinnedAddress::options($this->address));
+            return parent::request()->withOptions(PinnedAddress::options($this->address, 'url', DestinationFeature::IntegrationOpenbao));
         }
         // The deadline before the host is looked up, and again after: a slow lookup counts too.
         $this->timeLeft();
@@ -325,10 +326,10 @@ final class OpenBaoClient extends ProviderClient
     private function pinnedOptions(): array
     {
         if ($this->pinned === null) {
-            return PinnedAddress::options($this->address);
+            return PinnedAddress::options($this->address, 'url', DestinationFeature::IntegrationOpenbao);
         }
         if (! $this->pinned->offsetExists('options')) {
-            $this->pinned->offsetSet('options', PinnedAddress::options($this->address));
+            $this->pinned->offsetSet('options', PinnedAddress::options($this->address, 'url', DestinationFeature::IntegrationOpenbao));
         }
 
         return $this->pinned->offsetGet('options');

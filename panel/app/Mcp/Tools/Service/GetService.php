@@ -8,6 +8,7 @@ use App\Mcp\Present;
 use App\Mcp\Schema;
 use App\Mcp\Tool;
 use App\Models\DaemonJob;
+use App\Support\Machines\WatchOnly;
 
 final class GetService extends Tool
 {
@@ -25,7 +26,7 @@ final class GetService extends Tool
 
     public function description(): string
     {
-        return 'Returns one service on a machine as its page in AthelnOS shows it: the service (key, name, status, managed, container, image, ports, group, latest stats), details (compose project, restart policy, version, user, working directory, executable, config files, any warning), links (where its ports open, on a local test node), usage over a window (range: 15m, 1h (default), 6h or 24h; averages, peaks, latest, network rates and a 12-point trend), its recent jobs (start, stop, restart, logs, commands, adopt, remove, and deploys of an app), and app (for an app AthelnOS deployed from code: repo or upload, commit, domains, when). '
+        return 'Returns one service on a machine as its page in AthelnOS shows it: the service (key, name, status, managed, container, image, ports, group, latest stats), details (compose project, owning container or systemd unit where known, restart policy, version, user, working directory, executable, config files, any warning), links (where its ports open, on a local test node), usage over a window (range: 15m, 1h (default), 6h or 24h; averages, peaks, latest, network rates and a 12-point trend), its recent jobs (start, stop, restart, logs, commands, adopt, remove, and deploys of an app), and app (for an app AthelnOS deployed from code: repo or upload, commit, domains, when). '
             .'controls says what can be done now: whether it is adopted, whether the machine can take work, and why not. Refer to the service by key, name, the label given in AthelnOS, or a deployed app’s name.';
     }
 
@@ -60,7 +61,8 @@ final class GetService extends Tool
             ->limit((int) ($data['jobs'] ?? 10))
             ->get();
 
-        $unavailable = $this->work->unavailable($machine);
+        $watch = WatchOnly::serviceState($machine, $service);
+        $unavailable = $watch['watchOnly'] ? (string) $watch['message'] : $this->work->unavailable($machine);
         $canManage = $context->can(WorkspacePermission::ManageMachines);
 
         return [
@@ -73,11 +75,14 @@ final class GetService extends Tool
             'app' => ServiceView::app($machine, $service),
             'controls' => [
                 'managed' => $service['managed'],
-                'canControl' => $canManage && $service['managed'] && $unavailable === null,
-                'canRunCommands' => $canManage && $service['managed'] && $service['container'] && $unavailable === null,
+                'watchOnly' => $watch['watchOnly'],
+                'capabilityStates' => $watch['states'],
+                'canControl' => $canManage && $service['managed'] && ! $watch['watchOnly'] && $unavailable === null,
+                'canRunCommands' => $canManage && $service['managed'] && $service['container'] && ! $watch['watchOnly'] && $unavailable === null,
                 'unavailable' => $unavailable,
                 'note' => match (true) {
                     ! $canManage => 'Your role can look but not act on services.',
+                    $watch['watchOnly'] => $watch['message'],
                     ! $service['managed'] => 'AthelnOS found this service but doesn’t control it yet: adopt_service adopts it (it changes nothing about the service itself).',
                     default => null,
                 },

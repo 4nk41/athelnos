@@ -3,6 +3,21 @@ import { trans } from 'laravel-vue-i18n';
 import type { Tone } from '@/lib/jobStatus';
 import { failIfBad } from '@/lib/errors';
 
+export type UpdateFreshnessState = 'current' | 'stale' | 'never' | 'unknown';
+
+export type UpdateFreshness = {
+    state: UpdateFreshnessState;
+    reason: string;
+    ageSeconds: number | null;
+    estimated: boolean;
+};
+
+export type UpdateRefresh = {
+    state: 'idle' | 'queued' | 'running' | 'failed';
+    reason: string | null;
+    jobId: string | null;
+};
+
 export type UpdatesSummary = {
     updates: number;
     packages: number;
@@ -15,6 +30,9 @@ export type UpdatesSummary = {
     held: number;
     checkedAt: string | null;
     newestCheck: string | null;
+    freshness: Record<UpdateFreshnessState, number>;
+    oldestCurrentCheck: string | null;
+    newestCurrentCheck: string | null;
 };
 
 export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'unknown';
@@ -71,6 +89,8 @@ export type UpdatesMachine = {
     held: string[];
     canVersions: boolean;
     canPick: boolean;
+    freshness: UpdateFreshness;
+    refresh: UpdateRefresh;
 };
 
 export type PackageVersion = {
@@ -237,6 +257,42 @@ export function shortAgo(iso: string | null | undefined): string {
 
 export function machineOnline(machine: UpdatesMachine): boolean {
     return ['online', 'degraded', 'demo'].includes(machine.connection);
+}
+
+export function freshnessLabel(state: UpdateFreshnessState): string {
+    switch (state) {
+        case 'current':
+            return trans('Current');
+        case 'stale':
+            return trans('Stale');
+        case 'unknown':
+            return trans('Partly checked');
+        default:
+            return trans('Not checked');
+    }
+}
+
+export function freshnessReasonLabel(
+    freshness: UpdateFreshness,
+): string | null {
+    switch (freshness.reason) {
+        case 'install_completed':
+            return trans('Installed since last check');
+        case 'refresh_failed':
+            return trans('The last check didn’t work');
+        case 'refresh_cancelled':
+            return trans('The last check was cancelled');
+        case 'refresh_invalid':
+            return trans('The last check returned no usable list');
+        case 'incomplete_result':
+            return trans('The last check was incomplete');
+        case 'offline':
+            return trans('Offline');
+        case 'overdue':
+            return trans('Check is overdue');
+        default:
+            return null;
+    }
 }
 
 export function rolloutOpen(rollout: Rollout): boolean {

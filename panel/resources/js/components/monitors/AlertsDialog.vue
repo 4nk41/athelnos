@@ -22,6 +22,20 @@ const props = defineProps<{
         webhook: string | null;
         muted?: string[];
         telegram?: { chat: string | null; set: boolean };
+        history?: {
+            id: number;
+            monitorId: number | null;
+            event: string;
+            channel: string;
+            target: string;
+            state: string;
+            attempts: number;
+            reasonCode: string | null;
+            reason: string | null;
+            queuedAt: string | null;
+            nextAttemptAt: string | null;
+            acceptedAt: string | null;
+        }[];
     };
 }>();
 
@@ -368,6 +382,45 @@ function submit(): void {
                         </div>
                         <InputError :message="form.errors.muted" />
                     </fieldset>
+
+                    <div
+                        v-if="(alerts.history ?? []).length > 0"
+                        class="flex flex-col gap-2 border-t border-(--ds-divider) pt-4"
+                    >
+                        <span class="text-[13px]/5 font-medium">{{
+                            $t('Recent deliveries')
+                        }}</span>
+                        <ul class="flex flex-col gap-2">
+                            <li
+                                v-for="item in alerts.history ?? []"
+                                :key="item.id"
+                                class="flex flex-col gap-0.5 text-xs/4"
+                            >
+                                <span
+                                    class="flex flex-wrap items-center gap-1.5"
+                                >
+                                    <span class="font-medium">{{
+                                        item.event
+                                    }}</span>
+                                    <span class="text-(--ds-text-muted)">{{
+                                        item.channel
+                                    }}</span>
+                                    <span class="text-(--ds-text-muted)">{{
+                                        item.state
+                                    }}</span>
+                                </span>
+                                <span
+                                    class="font-ui-mono break-all text-(--ds-text-muted)"
+                                    >{{ item.target }}</span
+                                >
+                                <span
+                                    v-if="item.reason"
+                                    class="text-(--ds-text-muted)"
+                                    >{{ item.reason }}</span
+                                >
+                            </li>
+                        </ul>
+                    </div>
                 </div>
 
                 <div

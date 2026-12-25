@@ -308,6 +308,69 @@ pub struct TelemetryBatch {
     /// read the batch as they always did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub other: Option<OtherUsage>,
+    /// Per-drive read-only SMART/NVMe health, sent infrequently beside the
+    /// machine samples. Left out when there is nothing to report, so older
+    /// panels read the batch as they always did.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub drives: Vec<DriveHealth>,
+}
+
+/// One physical drive's latest read-only health snapshot.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DriveHealth {
+    /// The block device, like `/dev/sda` or `/dev/nvme0n1`.
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub serial: Option<String>,
+    pub kind: DriveKind,
+    pub health: DriveHealthState,
+    /// Degrees Celsius, when the drive or its hwmon sensor reports it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temperature_c: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reallocated_sectors: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending_sectors: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncorrectable_sectors: Option<u64>,
+    /// NVMe media and data integrity errors.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media_errors: Option<u64>,
+    /// NVMe critical warning bits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub critical_warning: Option<u32>,
+    pub status: DriveStatus,
+    /// A safe, short explanation for an unsupported, denied or failed read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+    /// Unix seconds when this drive was observed.
+    pub observed_at: i64,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum DriveKind {
+    Sata,
+    Nvme,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum DriveHealthState {
+    Ok,
+    Failing,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum DriveStatus {
+    Supported,
+    Unsupported,
+    PermissionDenied,
+    Error,
 }
 
 /// Everything running outside systemd's system services and Docker's
@@ -462,6 +525,17 @@ pub struct InventoryReport {
     /// with. Absent from daemons that don't read it.
     #[serde(default)]
     pub firewall: Option<FirewallReport>,
+    /// The complete systemd unit membership from a successful scan. Absent
+    /// when systemd could not be read, so the panel never treats an old
+    /// inventory as proof that a unit was removed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub systemd_membership: Option<SystemdMembership>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+pub struct SystemdMembership {
+    #[serde(default)]
+    pub unit_keys: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -1912,6 +1986,32 @@ mod tests {
     }
 
     #[test]
+    fn inventory_systemd_membership_is_optional_and_empty_list_is_authoritative() {
+        let mut json = serde_json::json!({
+            "scanned_at": 1,
+            "duration_ms": 1,
+            "complete": true,
+            "services": [],
+        });
+        let unknown: InventoryReport = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(unknown.systemd_membership, None);
+        assert!(!serde_json::to_string(&unknown)
+            .unwrap()
+            .contains("systemd_membership"));
+
+        json["systemd_membership"] = serde_json::json!({"unit_keys": []});
+        let empty: InventoryReport = serde_json::from_value(json).unwrap();
+        assert_eq!(
+            empty.systemd_membership,
+            Some(SystemdMembership { unit_keys: vec![] })
+        );
+        assert_eq!(
+            serde_json::to_value(&empty).unwrap()["systemd_membership"]["unit_keys"],
+            serde_json::json!([])
+        );
+    }
+
+    #[test]
     fn traffic_is_a_job_of_its_own_and_rides_on_telemetry() {
         let job: Job = serde_json::from_str(r#"{"type":"traffic","enabled":true}"#).unwrap();
         assert_eq!(job, Job::Traffic { enabled: true });
@@ -1940,6 +2040,7 @@ mod tests {
             traffic: Vec::new(),
             traffic_sites: Some(Vec::new()),
             other: None,
+            drives: Vec::new(),
         };
         assert_eq!(
             serde_json::to_value(&none).unwrap()["traffic_sites"],
@@ -1966,6 +2067,7 @@ mod tests {
             }],
             traffic_sites: None,
             other: None,
+            drives: Vec::new(),
         };
         let json = serde_json::to_value(&batch).unwrap();
         assert!(json.get("traffic_sites").is_none());
@@ -1976,6 +2078,58 @@ mod tests {
         assert_eq!(json["traffic"][0]["p50_ms"], serde_json::Value::Null);
         let back: TelemetryBatch = serde_json::from_value(json).unwrap();
         assert_eq!(back, batch);
+    }
+
+    #[test]
+    fn drive_health_is_additive_on_telemetry() {
+        let old: TelemetryBatch = serde_json::from_str(r#"{"samples":[]}"#).unwrap();
+        assert!(old.drives.is_empty());
+        assert!(!serde_json::to_string(&old).unwrap().contains("drives"));
+
+        let drive = DriveHealth {
+            name: "/dev/nvme0n1".into(),
+            model: Some("Example NVMe".into()),
+            serial: Some("S123".into()),
+            kind: DriveKind::Nvme,
+            health: DriveHealthState::Ok,
+            temperature_c: Some(38),
+            reallocated_sectors: None,
+            pending_sectors: None,
+            uncorrectable_sectors: None,
+            media_errors: Some(0),
+            critical_warning: Some(0),
+            status: DriveStatus::Supported,
+            detail: None,
+            observed_at: 1_790_000_000,
+        };
+        let batch = TelemetryBatch {
+            samples: Vec::new(),
+            backfill: false,
+            gap_before: false,
+            traffic: Vec::new(),
+            traffic_sites: None,
+            other: None,
+            drives: vec![drive],
+        };
+        let json = serde_json::to_value(&batch).unwrap();
+        assert_eq!(json["drives"][0]["kind"], "nvme");
+        assert_eq!(json["drives"][0]["health"], "ok");
+        assert_eq!(json["drives"][0]["status"], "supported");
+        assert_eq!(json["drives"][0]["temperature_c"], 38);
+        assert_eq!(json["drives"][0]["observed_at"], 1_790_000_000);
+        let back: TelemetryBatch = serde_json::from_value(json).unwrap();
+        assert_eq!(back, batch);
+
+        let denied: DriveHealth = serde_json::from_value(serde_json::json!({
+            "name": "/dev/sda",
+            "kind": "sata",
+            "health": "unknown",
+            "status": "permission_denied",
+            "observed_at": 1,
+        }))
+        .unwrap();
+        assert_eq!(denied.status, DriveStatus::PermissionDenied);
+        assert_eq!(denied.health, DriveHealthState::Unknown);
     }
 
     #[test]

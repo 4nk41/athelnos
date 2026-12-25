@@ -14,6 +14,12 @@ return [
 
     'edition' => env('ATHELNOS_EDITION', 'self-hosted'),
 
+    // Log capture is bounded by server wall clock even across outages and
+    // restarts. The default window is 24 hours; the byte ceiling falls back
+    // to the workspace plan or self-hosted limit when left unset.
+    'log_capture_window_hours' => env('ATHELNOS_LOG_CAPTURE_WINDOW_HOURS', 24),
+    'log_storage_bytes' => env('ATHELNOS_LOG_STORAGE_BYTES'),
+
     // Where workspaces live: https://<this>/<workspace-slug>/... Empty means
     // cloud.<APP_DOMAIN> on AthelnOS Cloud and APP_DOMAIN itself when self-hosted.
     'dashboard_domain' => env('DASHBOARD_DOMAIN'),
@@ -74,6 +80,7 @@ return [
         'mcp_calls' => env('ATHELNOS_SELF_HOSTED_MCP_CALLS'),
         'log_retention_days' => env('ATHELNOS_SELF_HOSTED_LOG_RETENTION_DAYS', 30),
         'log_lines_per_day' => env('ATHELNOS_SELF_HOSTED_LOG_LINES_PER_DAY', 5_000_000),
+        'log_storage_bytes' => env('ATHELNOS_SELF_HOSTED_LOG_STORAGE_BYTES', 10 * 1024 * 1024 * 1024),
         'activity_retention_days' => env('ATHELNOS_SELF_HOSTED_ACTIVITY_RETENTION_DAYS', 365),
         'monitors' => env('ATHELNOS_SELF_HOSTED_MONITORS', 1_000),
         'min_monitor_interval' => env('ATHELNOS_SELF_HOSTED_MIN_MONITOR_INTERVAL', 30),

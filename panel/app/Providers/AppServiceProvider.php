@@ -31,6 +31,7 @@ use App\Support\Extensions\NoTrialCards;
 use App\Support\Extensions\Prices;
 use App\Support\Extensions\TrialCards;
 use App\Support\GitHub\StoredGitHubApp;
+use App\Support\Install\SelfHostedReadiness;
 use App\Support\Licensing\CommunityLicense;
 use App\Support\Mail\BrandMail;
 use App\Support\Mail\MailHealth;
@@ -45,6 +46,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -99,6 +101,10 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Event::listen(MessageSent::class, fn () => MailHealth::sent());
+
+        Event::listen(Looping::class, function (Looping $event): void {
+            SelfHostedReadiness::recordQueueHeartbeat($event->connectionName);
+        });
 
         Event::listen(Login::class, function (Login $event): void {
             if (RecordAccountEvents::signInMethod(request()->route()?->getName()) === null) {

@@ -1,5 +1,6 @@
 pub mod aggregate;
 pub mod collector;
+pub mod drives;
 pub mod facts;
 pub mod platform;
 pub mod procfs;

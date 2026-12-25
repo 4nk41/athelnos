@@ -2,13 +2,14 @@
 
 namespace App\Support\Integrations\GitLab;
 
+use App\Enums\DestinationFeature;
 use App\Support\Integrations\IntegrationFailed;
 use App\Support\Integrations\ProviderClient;
-use App\Support\Monitors\HostResolver;
+use App\Support\Network\DestinationDenied;
+use App\Support\Network\DestinationPolicy;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
-use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
  * The GitLab REST API (docs.gitlab.com/api) of gitlab.com or a self-managed
@@ -21,8 +22,6 @@ final class GitLabClient extends ProviderClient
     public const string GITLAB_COM = 'https://gitlab.com';
 
     private const int PAGE = 100;
-
-    private const array LINK_LOCAL = ['169.254.0.0/16', 'fe80::/10'];
 
     public function __construct(private readonly string $instance, private readonly string $token) {}
 
@@ -148,18 +147,12 @@ final class GitLabClient extends ProviderClient
     protected function request(): PendingRequest
     {
         $host = trim(self::host($this->instance), '[]');
-        $addresses = app(HostResolver::class)->resolve($host);
-        if ($addresses === [] || array_filter($addresses, fn (string $ip) => IpUtils::checkIp($ip, self::LINK_LOCAL)) !== []) {
+        try {
+            $destination = app(DestinationPolicy::class)->resolve(DestinationFeature::IntegrationGitlab, $this->instance);
+        } catch (DestinationDenied) {
             throw new IntegrationFailed($this->t('AthelnOS can’t reach :host, or it points into a private network.', ['host' => $host]), IntegrationFailed::INVALID);
         }
 
-        $options = ['allow_redirects' => false];
-        if (filter_var($host, FILTER_VALIDATE_IP) === false) {
-            $port = parse_url($this->instance, PHP_URL_PORT) ?? 443;
-            $ip = str_contains($addresses[0], ':') ? "[{$addresses[0]}]" : $addresses[0];
-            $options['curl'] = [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]];
-        }
-
-        return parent::request()->withOptions($options);
+        return parent::request()->withOptions(['allow_redirects' => false, ...$destination->curlOptions()]);
     }
 }

@@ -30,27 +30,45 @@ final class DiskUsage
     public static function present(DaemonJob $job): array
     {
         $result = is_array($job->result) ? $job->result : [];
+        $hasResult = $result !== [];
         $dirs = array_values(array_filter(
             is_array($result['dirs'] ?? null) ? $result['dirs'] : [],
             fn ($dir) => is_array($dir) && is_string($dir['path'] ?? null) && is_int($dir['bytes'] ?? null),
         ));
         $docker = array_values(array_filter(is_array($result['docker'] ?? null) ? $result['docker'] : [], 'is_array'));
+        $state = $job->isStale() ? 'stale' : $job->state;
+        $now = now()->getTimestamp();
+        $seconds = $result['seconds'] ?? null;
+        $duration = is_int($seconds)
+            ? $seconds
+            : (is_numeric($seconds) ? (float) $seconds : null);
+        $active = in_array($state, ['queued', 'running'], true);
+        $finishedAt = $job->finished_at;
 
         return [
             'jobId' => $job->id,
-            'state' => $job->isStale() ? 'stale' : $job->state,
+            'state' => $state,
             'finished' => in_array($job->state, McpContext::FINISHED, true),
             'error' => $job->error,
-            'scannedAt' => $job->finished_at?->toIso8601String(),
+            'requestedAt' => $job->created_at?->toIso8601String(),
+            'finishedAt' => $finishedAt?->toIso8601String(),
+            'activeAgeSeconds' => $active && $job->created_at !== null
+                ? max(0, $now - $job->created_at->getTimestamp())
+                : null,
+            'resultAgeSeconds' => $state === 'succeeded' && $finishedAt !== null
+                ? max(0, $now - $finishedAt->getTimestamp())
+                : null,
+            'scannedAt' => $finishedAt?->toIso8601String(),
+            'durationSeconds' => $hasResult ? $duration : null,
             'path' => $result['path'] ?? null,
             'total' => $result['total'] ?? null,
             'used' => $result['used'] ?? null,
             'available' => $result['available'] ?? null,
-            'partial' => (bool) ($result['partial'] ?? false),
+            'partial' => $hasResult ? (($result['complete'] ?? true) === false || (bool) ($result['partial'] ?? false)) : null,
             'dirs' => array_map(fn (array $dir) => ['path' => $dir['path'], 'bytes' => $dir['bytes']], $dirs),
             'journal' => is_int($result['journal'] ?? null) ? $result['journal'] : null,
             'docker' => $docker,
-            'suggestions' => $result === [] ? [] : self::suggestions($dirs, $result['journal'] ?? null, $docker),
+            'suggestions' => $hasResult ? self::suggestions($dirs, $result['journal'] ?? null, $docker) : [],
         ];
     }
 

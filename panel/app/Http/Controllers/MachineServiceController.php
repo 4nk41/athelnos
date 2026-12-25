@@ -38,6 +38,7 @@ use App\Support\Integrations\Sentry\SentryReleases;
 use App\Support\Logs\LogStore;
 use App\Support\Machines\MachinePolicies;
 use App\Support\Machines\ServiceClones;
+use App\Support\Machines\WatchOnly;
 use App\Support\Projects\AppSettings;
 use App\Support\Projects\Placement;
 use App\Support\Projects\ProjectFacts;
@@ -267,6 +268,9 @@ class MachineServiceController extends Controller
         if ($data['action'] === 'remove' && $data['confirm'] !== $found['name']) {
             return response()->json(['errors' => ['confirm' => ['Type the service name to confirm.']]], 422);
         }
+        if (($reason = WatchOnly::serviceRefusal($machine, $found, $data['action'])) !== null) {
+            return response()->json(['error' => $reason, 'code' => 'watch_only'], 409);
+        }
         if ($data['action'] === 'inspect') {
             if (! str_starts_with($service, 'docker:')) {
                 return response()->json(['error' => 'Only containers have a config to show.'], 409);
@@ -373,6 +377,9 @@ class MachineServiceController extends Controller
         }
         if (! $found['managed']) {
             return response()->json(['error' => 'Adopt this service first so AthelnOS can control it.'], 409);
+        }
+        if (($reason = WatchOnly::serviceRefusal($machine, $found, 'database_query')) !== null) {
+            return response()->json(['error' => $reason, 'code' => 'watch_only'], 409);
         }
         if ($console->requiresSetup($request->user())) {
             return response()->json(['error' => 'Turn on two-factor authentication to open databases.', 'code' => 'two_factor_required'], 403);
@@ -870,6 +877,7 @@ class MachineServiceController extends Controller
             'hidden' => ServiceLabels::isHidden($machine, $service),
             'logsMuted' => ServiceLabels::logsMuted($machine, $service),
             'container' => str_starts_with((string) $service['key'], 'docker:'),
+            ...WatchOnly::service($machine, $service),
         ];
     }
 

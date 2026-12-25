@@ -2,23 +2,22 @@
 
 namespace App\Support\Integrations;
 
+use App\Enums\DestinationFeature;
 use App\Support\Edition;
-use App\Support\Monitors\HostResolver;
-use Symfony\Component\HttpFoundation\IpUtils;
+use App\Support\Network\DestinationDenied;
+use App\Support\Network\DestinationPolicy;
 
 /**
  * An address a workspace typed for a service it runs itself, like its own
  * n8n or Grafana. It's https (http too on a self-hosted panel), resolved for
  * every request and the connection pinned to that answer, with no
  * redirects, so it can't be pointed into the panel's own network between
- * the check and the call. Private addresses work only on a self-hosted panel
- * with MONITORS_ALLOW_PRIVATE on, as monitors, GitLab and Proxmox do;
- * link-local never does.
+ * the check and the call. Private addresses work only when that exact origin
+ * is allowlisted for the caller's feature in ATHELNOS_ALLOWED_<FEATURE>_ORIGINS;
+ * loopback, link-local and other special ranges are always refused.
  */
 final class PinnedAddress
 {
-    private const array LINK_LOCAL = ['169.254.0.0/16', 'fe80::/10'];
-
     /**
      * The address as it's kept: a scheme, a host, an optional port and path,
      * no trailing slash. A path matching $strip (like /api/v1) is dropped.
@@ -69,7 +68,7 @@ final class PinnedAddress
      *
      * @throws IntegrationFailed when the host can't be found or points somewhere AthelnOS won't go
      */
-    public static function options(string $url, ?string $field = 'url'): array
+    public static function options(string $url, ?string $field = 'url', ?DestinationFeature $feature = null): array
     {
         $parts = parse_url($url);
         $scheme = strtolower(is_array($parts) ? (string) ($parts['scheme'] ?? '') : '');
@@ -78,20 +77,15 @@ final class PinnedAddress
             throw new IntegrationFailed(self::t('That isn’t an address AthelnOS can call. Use one that starts with https://.'), IntegrationFailed::INVALID, null, $field);
         }
 
-        $addresses = app(HostResolver::class)->resolve($host);
-        if ($addresses === [] || array_filter($addresses, fn (string $ip) => IpUtils::checkIp($ip, self::LINK_LOCAL)) !== []) {
+        $feature ??= DestinationFeature::IntegrationAi;
+        try {
+            $destination = app(DestinationPolicy::class)->resolve($feature, $url);
+        } catch (DestinationDenied) {
             throw new IntegrationFailed(self::t('AthelnOS can’t reach :host, or it points into a private network.', ['host' => $host])
-                .(Edition::selfHosted() && ! (bool) config('monitors.allow_private') ? ' '.self::t('To use a private address, set MONITORS_ALLOW_PRIVATE=true.') : ''), IntegrationFailed::INVALID, null, $field);
+                .(Edition::selfHosted() ? ' '.self::t('To allow a private address, add its exact scheme://host[:port] to :env.', ['env' => $feature->envKey()]) : ''), IntegrationFailed::INVALID, null, $field);
         }
 
-        $options = ['allow_redirects' => false];
-        if (filter_var($host, FILTER_VALIDATE_IP) === false) {
-            $port = (int) ($parts['port'] ?? ($scheme === 'https' ? 443 : 80));
-            $ip = str_contains($addresses[0], ':') ? "[{$addresses[0]}]" : $addresses[0];
-            $options['curl'] = [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]];
-        }
-
-        return $options;
+        return ['allow_redirects' => false, ...$destination->curlOptions()];
     }
 
     /** @return list<string> */

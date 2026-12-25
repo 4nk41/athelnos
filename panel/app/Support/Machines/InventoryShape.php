@@ -17,6 +17,15 @@ final class InventoryShape
 
     private const int MAX_DETAILS = 200;
 
+    /** The most systemd unit keys one membership report may carry. */
+    public const int MAX_SYSTEMD_UNITS = 5000;
+
+    /** A catalogue key is `systemd:` plus a unit name, bounded for its column and index. */
+    public const int MAX_SYSTEMD_KEY_LENGTH = 255;
+
+    /** ASCII systemd unit characters, with `\xHH` escapes where the daemon emits one. */
+    private const string SYSTEMD_KEY_PATTERN = '/\Asystemd:(?:[A-Za-z0-9:_.@-]|\\\\x[0-9A-Fa-f]{2})+\.service\z/';
+
     private const array SERVICE_LISTS = ['config_paths', 'capabilities'];
 
     private const array SERVICE_TEXT = ['key', 'name', 'kind', 'manager', 'status', 'version', 'working_dir', 'user', 'exec', 'data_dir', 'origin'];
@@ -59,6 +68,53 @@ final class InventoryShape
         }
 
         return $clean;
+    }
+
+    /**
+     * The optional `systemd_membership` block, as an authoritative list of
+     * unit keys, or null when it is unknown. A present, valid list (even an
+     * empty one) is authority; absent, null, malformed, oversized or
+     * non-list input is unknown. `complete` never stands in for it.
+     *
+     * @param  array<array-key, mixed>  $payload
+     * @return list<string>|null
+     */
+    public static function systemdMembership(array $payload): ?array
+    {
+        if (! array_key_exists('systemd_membership', $payload) || $payload['systemd_membership'] === null) {
+            return null;
+        }
+        $membership = $payload['systemd_membership'];
+        if (! is_array($membership) || ! array_key_exists('unit_keys', $membership)) {
+            return null;
+        }
+        $keys = $membership['unit_keys'];
+        if (! is_array($keys) || ! array_is_list($keys) || count($keys) > self::MAX_SYSTEMD_UNITS) {
+            return null;
+        }
+
+        $valid = [];
+        foreach ($keys as $key) {
+            $key = self::systemdUnitKey($key);
+            if ($key === null) {
+                // One bad element makes the whole list ambiguous: dropping it
+                // would turn the rest into a smaller authoritative set.
+                return null;
+            }
+            $valid[$key] = true;
+        }
+
+        return array_keys($valid);
+    }
+
+    /** One well-formed `systemd:*.service` catalogue key, or null. */
+    public static function systemdUnitKey(mixed $key): ?string
+    {
+        if (! is_string($key) || $key === '' || strlen($key) > self::MAX_SYSTEMD_KEY_LENGTH) {
+            return null;
+        }
+
+        return preg_match(self::SYSTEMD_KEY_PATTERN, $key) === 1 ? $key : null;
     }
 
     /**

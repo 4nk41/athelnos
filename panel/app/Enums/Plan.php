@@ -91,6 +91,15 @@ enum Plan: string
         };
     }
 
+    public function logStorageBytes(): int
+    {
+        return match ($this) {
+            self::Essential => 128 * 1024 * 1024,
+            self::Pro => 512 * 1024 * 1024,
+            self::Business => 2 * 1024 * 1024 * 1024,
+        };
+    }
+
     public function statusSubscriberLimit(): int
     {
         return match ($this) {

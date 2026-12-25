@@ -4,6 +4,7 @@ namespace App\Support\Machines;
 
 use App\Jobs\ClearMachineData;
 use App\Models\DaemonJob;
+use App\Models\DiscoveredSystemdService;
 use App\Models\LogEntry;
 use App\Models\Machine;
 use App\Models\MachineSample;
@@ -229,12 +230,21 @@ final class MachineDataEraser
                 $deleted += $model::query()->whereIn('id', $ids)->delete();
             }
         }
+        $machine->forceFill([
+            'drive_health' => null,
+            'mount_snapshot' => null,
+            'mount_snapshot_at' => null,
+            'mount_probe_snapshot' => null,
+            'mount_probe_snapshot_at' => null,
+        ])->save();
 
         return $deleted;
     }
 
     public function clearServices(Machine $machine, ?User $user = null, bool $rescan = true): int
     {
+        DiscoveredSystemdService::query()->where('machine_id', $machine->id)->delete();
+
         $inventory = $machine->inventory;
         $removed = 0;
 

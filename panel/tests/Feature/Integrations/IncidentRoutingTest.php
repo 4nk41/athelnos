@@ -416,6 +416,7 @@ test('a monitor that stays down opens one Linear issue, and its recovery comment
     expect($linear->issues)->toBe([]);
 
     $this->travel(11)->minutes();
+    $monitor->forceFill(['last_checked_at' => now()])->save();
     app(IncidentRouter::class)->sweep();
     app(IncidentRouter::class)->sweep();
     expect($linear->issues)->toHaveCount(1);

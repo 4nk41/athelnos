@@ -23,11 +23,12 @@ beforeEach(function () {
     {
         public function resolve(string $host): array
         {
-            if (str_contains($host, 'internal') || str_contains($host, 'nowhere')) {
+            $bare = trim($host, '[]');
+            if (str_contains($bare, 'internal') || str_contains($bare, 'nowhere')) {
                 return [];
             }
-            if (filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) !== false) {
-                return $this->allowed(trim($host, '[]')) ? [trim($host, '[]')] : [];
+            if (filter_var($bare, FILTER_VALIDATE_IP) !== false) {
+                return [$bare];
             }
 
             return ['93.184.215.14'];
@@ -242,13 +243,15 @@ test('create_monitor adds a monitor as the dialog does, and checks it straight a
     expect(mcpCall($workspace, $key, 'create_monitor', ['url' => 'https://b.example.com', 'machine' => (string) $theirs->id])['error'])->toBeTrue()
         ->and(Monitor::query()->count())->toBe(1);
 
-    config()->set(['monitors.allow_private' => true, 'athelnos.edition' => 'self-hosted']);
-    $server = stream_socket_server('tcp://127.0.0.1:0');
+    $ip = collect(gethostbynamel(gethostname()) ?: [])->first(fn (string $address): bool => str_starts_with($address, '10.') || str_starts_with($address, '172.') || str_starts_with($address, '192.168.'));
+    expect($ip)->toBeString();
+    $server = stream_socket_server("tcp://{$ip}:0");
     $port = (int) substr(strrchr(stream_socket_get_name($server, false), ':'), 1);
-    $tcp = mcpCall($workspace, $key, 'create_monitor', ['name' => 'Postgres', 'host' => '127.0.0.1', 'port' => $port, 'interval' => 300, 'timeout' => 5, 'alerts' => false]);
+    config()->set('destinations.allowed.monitor_probe', ["tcp://{$ip}:{$port}"]);
+    $tcp = mcpCall($workspace, $key, 'create_monitor', ['name' => 'Postgres', 'host' => $ip, 'port' => $port, 'interval' => 300, 'timeout' => 5, 'alerts' => false]);
     fclose($server);
     expect($tcp['error'])->toBeFalse()
-        ->and($tcp['data']['monitor'])->toMatchArray(['type' => 'tcp', 'target' => "127.0.0.1:{$port}", 'intervalSeconds' => 300])
+        ->and($tcp['data']['monitor'])->toMatchArray(['type' => 'tcp', 'target' => "{$ip}:{$port}", 'intervalSeconds' => 300])
         ->and($tcp['data']['monitor']['settings'])->toMatchArray(['url' => null, 'timeoutSeconds' => 5, 'alerts' => false])
         ->and(Monitor::query()->where('type', 'tcp')->sole()->status)->toBe('up');
 
@@ -372,7 +375,7 @@ test('check_monitor_now checks it and says what it found', function () {
         ->and($failed['data']['monitor']['status'])->toBe('pending')
         ->and($failed['data']['note'])->toContain('1 more failed check in a row and it counts as down');
 
-    expect(mcpCall($workspace, $key, 'check_monitor_now', ['monitor' => 'Shop'])['data']['note'])->toBe('Shop is down: Returned 503.')
+    expect(mcpCall($workspace, $key, 'check_monitor_now', ['monitor' => 'Shop'])['data']['note'])->toBe('The manual probe failed (Returned 503.); the current status is pending.')
         ->and($monitor->fresh()->status)->toBe('down')
         ->and($monitor->openIncident()->exists())->toBeTrue();
 
@@ -380,7 +383,7 @@ test('check_monitor_now checks it and says what it found', function () {
     $back = mcpCall($workspace, $key, 'check_monitor_now', ['monitor' => $monitor->id]);
     expect($back['data']['check']['ok'])->toBeTrue()
         ->and($back['data']['monitor']['status'])->toBe('up')
-        ->and($back['data']['note'])->toBe('Shop is up.')
+        ->and($back['data']['note'])->toBe('The manual probe passed (Shop); the current status is pending.')
         ->and(MonitorCheck::query()->count())->toBe(3);
 
     $monitor->forceFill(['paused' => true])->save();

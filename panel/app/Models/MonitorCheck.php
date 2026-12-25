@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int|null $response_ms
  * @property int|null $status_code
  * @property string|null $error
+ * @property array<string, mixed>|null $details
  */
 class MonitorCheck extends Model
 {
@@ -27,6 +28,7 @@ class MonitorCheck extends Model
         return [
             'checked_at' => 'datetime',
             'ok' => 'boolean',
+            'details' => 'array',
         ];
     }
 }

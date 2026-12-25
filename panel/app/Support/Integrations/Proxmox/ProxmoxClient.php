@@ -2,16 +2,16 @@
 
 namespace App\Support\Integrations\Proxmox;
 
-use App\Support\Edition;
+use App\Enums\DestinationFeature;
 use App\Support\Integrations\IntegrationFailed;
 use App\Support\Integrations\ProviderClient;
-use App\Support\Monitors\HostResolver;
+use App\Support\Network\DestinationDenied;
+use App\Support\Network\DestinationPolicy;
 use GuzzleHttp\Handler\StreamHandler;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
-use Symfony\Component\HttpFoundation\IpUtils;
 use Throwable;
 
 /**
@@ -20,9 +20,9 @@ use Throwable;
  *
  * The address is resolved for every request and the connection pinned to
  * that answer, so it can't be pointed somewhere else between the check and
- * the call. A private address is refused unless this is a self-hosted panel
- * with MONITORS_ALLOW_PRIVATE on, like monitors and GitLab; link-local
- * never works. Redirects aren't followed.
+ * the call. A private address is refused unless that exact origin is
+ * allowlisted for integration_proxmox; loopback, link-local and other
+ * special ranges never work. Redirects aren't followed.
  *
  * Proxmox usually has a self-signed certificate. With a pinned SHA-256
  * fingerprint the request goes through PHP's stream transport, which checks
@@ -32,8 +32,6 @@ use Throwable;
 final class ProxmoxClient extends ProviderClient
 {
     public const int PORT = 8006;
-
-    private const array LINK_LOCAL = ['169.254.0.0/16', 'fe80::/10'];
 
     /** Statuses worth another try: pveproxy's own "can't reach that node" ones, and a busy proxy in front. */
     private const array RETRY = [502, 503, 504, 595, 596];
@@ -273,12 +271,13 @@ final class ProxmoxClient extends ProviderClient
     protected function request(): PendingRequest
     {
         $host = trim(self::host($this->address), '[]');
-        $addresses = app(HostResolver::class)->resolve($host);
-        if ($addresses === [] || array_filter($addresses, fn (string $ip) => IpUtils::checkIp($ip, self::LINK_LOCAL)) !== []) {
+        try {
+            $destination = app(DestinationPolicy::class)->resolve(DestinationFeature::IntegrationProxmox, $this->address);
+        } catch (DestinationDenied) {
             throw new IntegrationFailed($this->t('AthelnOS can’t reach :host, or it points into a private network.', ['host' => $host])
-                .(Edition::selfHosted() && ! (bool) config('monitors.allow_private') ? ' '.$this->t('To use a private address, set MONITORS_ALLOW_PRIVATE=true.') : ''), IntegrationFailed::INVALID, null, 'url');
+                .' '.$this->t('To allow a private address, add its exact scheme://host[:port] to ATHELNOS_ALLOWED_INTEGRATION_PROXMOX_ORIGINS.'), IntegrationFailed::INVALID, null, 'url');
         }
-        $this->ip = $addresses[0];
+        $this->ip = $destination->address();
 
         $request = parent::request();
         if ($this->bare) {
@@ -293,13 +292,7 @@ final class ProxmoxClient extends ProviderClient
             ]);
         }
 
-        $options = ['allow_redirects' => false];
-        if (filter_var($host, FILTER_VALIDATE_IP) === false) {
-            $ip = str_contains($this->ip, ':') ? "[{$this->ip}]" : $this->ip;
-            $options['curl'] = [CURLOPT_RESOLVE => ["{$host}:".self::port($this->address).":{$ip}"]];
-        }
-
-        return $request->withOptions($options);
+        return $request->withOptions(['allow_redirects' => false, ...$destination->curlOptions()]);
     }
 
     /** @return array<string, mixed> */

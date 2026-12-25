@@ -3,7 +3,9 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use daemon_core::config::FirewallBackend;
-use daemon_protocol::{DiscoveredService, Event, EventKind, InventoryReport, Severity};
+use daemon_protocol::{
+    DiscoveredService, Event, EventKind, InventoryReport, Severity, SystemdMembership,
+};
 use tracing::debug;
 
 use crate::classify::{self, Findings};
@@ -46,18 +48,26 @@ impl Scanner {
             (Vec::new(), Default::default())
         };
 
-        let units = match tokio::time::timeout(per_source, systemd::discover(per_source)).await {
-            Ok(Some(units)) => units,
-            Ok(None) => {
-                warnings.push("systemd was not reachable; units were not scanned".into());
-                Vec::new()
-            }
-            Err(_) => {
-                complete = false;
-                warnings.push("systemd scan overran its budget".into());
-                Vec::new()
-            }
-        };
+        let systemd_units =
+            match tokio::time::timeout(per_source, systemd::discover(per_source)).await {
+                Ok(Some(units)) => Some(units),
+                Ok(None) => {
+                    warnings.push("systemd was not reachable; units were not scanned".into());
+                    None
+                }
+                Err(_) => {
+                    complete = false;
+                    warnings.push("systemd scan overran its budget".into());
+                    None
+                }
+            };
+        let systemd_membership = systemd_units.as_ref().map(|units| SystemdMembership {
+            unit_keys: units
+                .iter()
+                .map(|unit| format!("systemd:{}", unit.name))
+                .collect(),
+        });
+        let units = systemd_units.unwrap_or_default();
 
         let (containers, docker_version) = match tokio::time::timeout(
             per_source,
@@ -135,6 +145,7 @@ impl Scanner {
             unknown: classified.unknown,
             warnings,
             firewall,
+            systemd_membership,
         };
 
         if let Some(v) = docker_version {
@@ -321,6 +332,7 @@ mod tests {
             unknown: vec![],
             warnings: vec![],
             firewall: None,
+            systemd_membership: None,
         }
     }
 

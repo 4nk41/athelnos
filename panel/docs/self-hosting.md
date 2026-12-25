@@ -288,11 +288,44 @@ Everything is in `/opt/athelnos`: `compose.yaml` and `.env`. One image (`ghcr.io
 
 The data is in Docker volumes: `athelnos_database` (PostgreSQL), `athelnos_storage` (uploads, and the key your machines' certificates are signed with), `athelnos_redis` and `athelnos_caddy-data` (the HTTPS certificates).
 
+## Checking readiness
+
+`self-host:readiness` reports evidence for the web server, queue worker, scheduler, gateway and TLS separately as concise text, or JSON with `--json`:
+
+```sh
+athelnos-panel artisan self-host:readiness --json
+```
+
+On a plain server, run it in the panel's folder as the web server's user. It reports evidence only; it is not startup orchestration and adds no public endpoint. It exits 0 when it emits a report, and each component carries its own status, reason and evidence timestamp. A failed or unknown component does not change the JSON transport.
+
+- **Web:** the command never treats a successful `artisan` bootstrap as web readiness. In the Docker image (`ATHELNOS_DOCKER=true`) it probes only the existing loopback `http://127.0.0.1:8081/up` with short timeouts and no redirects. Outside Docker, or when that loopback does not answer, redirects or times out, the result is unknown and says to run the command in the `web` container or rely on the Compose health check. A non-200 HTTP answer is not ready.
+- **Queue:** the queue worker writes a heartbeat to the shared cache when its loop iterates, including while idle. Writes are capped to at most one every 15 seconds and are best effort. A fresh heartbeat (180 seconds or less) is ready; missing or stale is not green. This is out of scope for the cloud edition and the `sync` queue driver. The heartbeat shows a worker loop is running, not that every queue or job is healthy.
+- **Scheduler:** it reuses the existing scheduler heartbeat in the shared cache. A fresh heartbeat is 180 seconds or less; missing or stale is not green.
+- **Gateway:** it uses the configured `DAEMON_GATEWAY_INTERNAL_URL` and probes the gateway's existing `/healthz` route with short timeouts and no redirects. It distinguishes unconfigured, unreachable, reachable (an HTTP answer without verified health) and ready (HTTP 200 with JSON `ok: true` and an integer `machines` count). Output never includes the endpoint or error text.
+- **TLS:** it reads only cached `PanelHealth` certificate and tunnel evidence and never makes an outbound TLS probe. It shows the evidence timestamp, age and stale flag. Certificate evidence older than 2 hours and tunnel evidence older than 2 minutes is stale and not green. It distinguishes a public certificate (`ok`, `expiring` as degraded, or `expired`), a local Caddy certificate, Cloudflare Tunnel termination (`ready` only with fresh connected tunnel evidence), plain HTTP/off, unreachable and absent cache evidence. The hourly `panel:check-health` job refreshes the cache.
+- **Settings:** it reports only the effective booleans for `DAEMON_INSTALL_READY` and `DAEMON_COMMANDS_ENABLED`, each with its official Compose default of `false` and allowlisted key names. It never prints `.env`, environment dumps, URLs or secret values. Under the official Compose file, shell exports override `.env` during interpolation and service environment entries override `env_file` for the same key. To compare an explicit intended value, pass `--expect-install-ready=true|false` or `--expect-commands-enabled=true|false`; without an explicit boolean the mismatch is reported as unknown rather than guessed. Use `docker compose config` and inspect only those two keys when diagnosing an ignored override.
+
+Known limits: role detection does not inspect processes or assume a checkout layout. Web readiness needs the Docker web loopback probe, and TLS readiness needs fresh cached health evidence. The command does not verify individual queues, jobs, database migrations or external connectivity.
+
+## Log capture and storage
+
+Service log capture is bounded twice. First by wall-clock time: lines whose timestamps fall outside the configured capture window are rejected at admission even after the panel restarts, while a machine was disconnected, or when an old backlog arrives. The default is 24 hours; set `ATHELNOS_LOG_CAPTURE_WINDOW_HOURS` in `/opt/athelnos/.env` to change it. The window is checked against server time, never against a daemon-reported clock, and rejected lines are counted with an `outside_window` drop reason rather than stored.
+
+Second by durable daily quotas stored in the panel database: `ATHELNOS_SELF_HOSTED_LOG_LINES_PER_DAY` caps admitted rows per workspace and UTC day, and `ATHELNOS_SELF_HOSTED_LOG_STORAGE_BYTES` caps active admitted bytes across the workspace (defaults: 5,000,000 rows and 10 GiB; plan workspaces use their plan ceilings). `ATHELNOS_LOG_STORAGE_BYTES` overrides the byte ceiling for the whole installation when an operator needs one explicit budget. Accepted lines reserve rows and UTF-8 message bytes before any log store write; a burst that exceeds a limit is rejected with `quota_full` or `storage_full`, never partially written. Pruning releases capacity only after rows are physically deleted; failed or disabled external-store pruning keeps the capacity charged, so a full workspace fails closed instead of overrunning its disk budget. The Today usage view and MCP status report row and byte usage, dropped counts, and a warning as usage approaches the byte ceiling.
+
+Collection can be disabled per machine with machine policies, and individual discovered services can be muted per machine. Disabling collection stops new lines for that machine or service; it does **not** delete or rewrite lines already stored. Existing rows remain searchable until the workspace retention days expire and `logs:prune` removes them. Each machine's collection source status records last receipt, last acceptance and the last safe drop reason, so an empty search can be distinguished from collection being disabled or a source not reporting yet. Masking is applied by the daemon before shipping; the panel does not re-mask stored lines.
+
+Known limits: log stores outside the panel database are PostgreSQL only; the byte budget counts the UTF-8 string fields the panel stores and is a conservative application ceiling, not a filesystem quota. `logs:prune` still owns retention.
+
 ## Connecting machines
 
 The panel and the daemon go together. Each server you manage runs `athelnosd`, the AthelnOS daemon ([4nk41/athelnos-daemon](https://github.com/4nk41/athelnos-daemon)), and your install runs the gateway those daemons connect to: the `gateway` container on port 8443, built from the same repository.
 
 `compose.yaml` leaves `DAEMON_INSTALL_READY=false`, so a new install does not offer the install command until you opt in. Set `DAEMON_INSTALL_READY=true` in `/opt/athelnos/.env` with the release source you want, then run `cd /opt/athelnos && docker compose up -d`. The local release-candidate build below compiles the gateway from the exported daemon tree; it does not create a signed daemon release or a local registry.
+
+`compose.yaml` also leaves `DAEMON_COMMANDS_ENABLED` off unless `.env` sets it, so the panel is read-only by default until command execution is enabled. Set `DAEMON_COMMANDS_ENABLED=true` in `/opt/athelnos/.env` for that; an unset or `false` value is safe. This gate is separate from `DAEMON_INSTALL_READY`, which only controls whether the install command is offered, and from adopting a machine.
+
+The supported `compose.yaml` derives the gateway address that agents connect to from `ATHELNOS_DOMAIN`, `ATHELNOS_GATEWAY_HOST` and `GATEWAY_PORT`. It derives the gateway's panel URL from `ATHELNOS_DOMAIN` and fixes the panel's internal gateway URL at `http://gateway:8090`. Service environment entries in the Compose file take precedence over values for the same names supplied through `env_file`; shell exports take precedence over `.env` when Compose interpolates those entries. Set the documented inputs instead of overriding the derived service values.
 
 To connect a server, open Machines › Connect machine and run the command it gives you on that server. The command downloads the daemon from the release source configured for your panel, checks it against the release's checksum and, when a release key is set, AthelnOS's signature before installing it, and connects it to your panel at `panel.example.com:8443`. Each machine needs to reach that port, and your panel's domain on 443. Nothing has to be open on the machine itself: the daemon connects out.
 
@@ -376,6 +409,41 @@ Other requests happen only when their feed is configured; none sends anything ab
 - When `DAEMON_RELEASE_FEED_URL` is set, the panel asks it for the newest daemon release, so it can offer your machines updates. It's a plain GET with the channel and CPU type in the query. Leave it empty to stop it, and your machines won't be offered daemon updates.
 - Your machines download the daemon from the release URL the install configures (`DAEMON_RELEASES_URL`).
 
+## Outbound destinations
+
+The panel only calls public addresses by default. Private addresses (RFC1918, IPv6 ULA and CGNAT) are denied unless the operator allowlists that exact `scheme://host[:port]` origin per feature in `/opt/athelnos/.env` (or `.env` on a plain server), then restarts the panel. Allowlists are operator-owned: workspaces can never edit them and they are never stored with a monitor, workflow or integration.
+
+Each feature has its own variable, comma-separated exact origins, with no CIDR ranges or wildcards:
+
+| Env variable                                   | Used by                                 |
+| ---------------------------------------------- | --------------------------------------- |
+| `ATHELNOS_ALLOWED_MONITOR_PROBE_ORIGINS`       | HTTP and TCP monitors                   |
+| `ATHELNOS_ALLOWED_MONITOR_WEBHOOK_ORIGINS`     | Alert webhooks                          |
+| `ATHELNOS_ALLOWED_WORKFLOW_HTTP_ORIGINS`       | Workflow HTTP steps                     |
+| `ATHELNOS_ALLOWED_INTEGRATION_AI_ORIGINS`      | OpenAI-compatible and Ollama endpoints  |
+| `ATHELNOS_ALLOWED_INTEGRATION_GITLAB_ORIGINS`  | Self-managed GitLab                     |
+| `ATHELNOS_ALLOWED_INTEGRATION_PROXMOX_ORIGINS` | Proxmox VE                              |
+| `ATHELNOS_ALLOWED_INTEGRATION_NETBIRD_ORIGINS` | Self-hosted NetBird                     |
+| `ATHELNOS_ALLOWED_BACKUP_STORAGE_ORIGINS`      | S3-compatible backup storage            |
+| `ATHELNOS_ALLOWED_IMAGE_REGISTRY_ORIGINS`      | Container registries                    |
+| `ATHELNOS_ALLOWED_REMOTE_IMAGE_ORIGINS`        | Remote icon and image downloads         |
+| `ATHELNOS_ALLOWED_DEPLOY_REF_ORIGINS`          | Public Git repositories for deploy refs |
+| `ATHELNOS_ALLOWED_LOG_STORE_ORIGINS`           | PostgreSQL log storage                  |
+| `ATHELNOS_ALLOWED_INTEGRATION_N8N_ORIGINS`     | n8n                                     |
+| `ATHELNOS_ALLOWED_INTEGRATION_GRAFANA_ORIGINS` | Grafana and OTLP metrics                |
+| `ATHELNOS_ALLOWED_INTEGRATION_OPENBAO_ORIGINS` | OpenBao                                 |
+| `ATHELNOS_ALLOWED_INTEGRATION_DOKPLOY_ORIGINS` | Dokploy imports                         |
+
+For example, a LAN Ollama server: `ATHELNOS_ALLOWED_INTEGRATION_AI_ORIGINS=http://10.0.0.5:11434`. Loopback, link-local/cloud metadata, unspecified, multicast, broadcast, reserved/documentation/benchmark, and IPv4-mapped/compatible, NAT64, 6to4 and Teredo addresses are always denied even if listed. The policy revalidates on every connection, so removing an origin or revoking it takes effect immediately. Redirects are not followed by these clients. PostgreSQL log-store connections check the policy on every connection but are not address-pinned yet.
+
+## Heartbeat monitors
+
+A workspace can add a `heartbeat` monitor for a cron job, backup or watchdog instead of a URL or port. The panel issues a scoped token once when the monitor is created (and rotation invalidates the previous token). The sender POSTs to `/api/heartbeat` with `Authorization: Bearer <token>` and JSON `{"status":"pass"}` or `{"status":"fail"}`, optionally with `source` (where the check ran, up to 80 chars) and `message` (up to 200 chars). Tokens are scoped to one workspace and monitor, stored only as a hash, never listed by the API or MCP, and surrounded payloads are bounded; invalid, missing or rotated tokens get 401 without revealing whether a monitor exists.
+
+A monitor has a cadence in seconds (default 300, 30–86400) and a grace window (default 60, 0–86400). Its states are distinct: `never` (a receipt has never arrived), `ok`, `late` (past cadence but still inside grace), `failed` (an explicit `fail` report), `missing` (past cadence plus grace), plus `paused` and `disabled` (not configured). Late is still up; explicit failure and a missed heartbeat open the monitor's incident and alert; recovery closes it when a pass arrives. Heartbeat state feeds the scheduled runner without making an outbound request; the scheduled runner never probes a heartbeat monitor. Deleting or replacing a monitor's target reissues its token; changing cadence or grace invalidates the old schedule without erasing the last result.
+
+A heartbeat proves only that the sender could reach the panel and authenticate from that path, and reports the status the sender claims — not that the service is healthy beyond that. If the panel itself is down, a runner that can only report to the dead panel cannot trigger a missing-heartbeat alert; use an independent external observer for outage detection. The monitor detail page shows the endpoint, cadence, grace, last receipt, state, source, optional message, rotation control and this caveat.
+
 ## Upgrading
 
 ```sh
@@ -383,6 +451,8 @@ athelnos-panel upgrade
 ```
 
 That backs up first, pulls the newest image, and restarts on it. The database migrations run as the panel starts. `athelnos-panel upgrade 1.2.0` moves to a version of your choosing (it's kept in `.env` as `ATHELNOS_IMAGE`, so a later `athelnos-panel upgrade` stays on it until you choose another).
+
+Installs that relied on the earlier `compose.yaml` setting `DAEMON_COMMANDS_ENABLED` to `true` must deliberately set `DAEMON_COMMANDS_ENABLED=true` in `/opt/athelnos/.env`, then run `docker compose up -d`, if they intend command execution to keep working. With the setting unset or `false`, the panel stays read-only, which is safe. This is separate from offering the install command (`DAEMON_INSTALL_READY`) and from machine adoption.
 
 You can also update from the panel. When a new release is out, Settings › General and the home page say so, with an Update button. The button shows for the install's first account, in the workspaces it owns; to let someone else update, run `athelnos-panel artisan admin:grant sam@example.com`. Once you click it, the server starts the update within a minute. It runs `athelnos-panel upgrade` for you, so it backs up first, and the panel is unavailable for a minute or two while it restarts. Once it's back, the workspace's machines are sent the newest daemon, unless their machine policy updates them by itself already.
 
@@ -445,6 +515,34 @@ athelnos-panel restore 20261109-031700
 If you move to a new server, install there first with the same domain, copy the backup's `env` over `/opt/athelnos/.env`, run `docker compose up -d` in `/opt/athelnos`, then restore.
 
 On a plain server, back up the same three things yourself: the database (`pg_dump` or `mysqldump`, or the SQLite file), the panel's `storage` folder, and its `.env`.
+
+## Audit archive
+
+Audit archiving is off until an operator sets `ATHELNOS_AUDIT_ARCHIVE_DISK` to a disk in `config/filesystems.php`. The built-in `s3` disk uses the `AWS_*` variables, or configure a local disk or another S3-compatible disk there. Set `ATHELNOS_AUDIT_ARCHIVE_PREFIX` (default `audit`), `ATHELNOS_AUDIT_ARCHIVE_AFTER_DAYS` (default `1`), and `ATHELNOS_AUDIT_ARCHIVE_BATCH` (default `5000`) as needed. On a self-hosted install the scheduler registers `audit:archive` daily at 03:31 only when a disk is set. On a plain server without the scheduler cron, run it yourself with `php artisan audit:archive`, run it as the web server user.
+
+`audit:archive` copies activity older than the cutoff to that disk as private gzipped JSONL. The `audit_archives` cursor records uploaded ranges so each entry uploads once, even across runs. It never deletes activity rows or archived objects. The panel's local activity retention is separate and per workspace: `logs:prune` deletes local activity after each workspace's own retention limit (90, 180 or 365 days on plans, or `ATHELNOS_SELF_HOSTED_ACTIVITY_RETENTION_DAYS`, default 365, on self-hosted). Archived objects also have no application-enforced expiry. If objects should expire, configure lifecycle rules on the storage provider or bucket.
+
+To see the local archive state, run:
+
+```sh
+athelnos-panel artisan audit:archive-status
+# or on a plain server
+php artisan audit:archive-status
+```
+
+It prints one local JSON object and exits successfully. It reports whether an archive disk and schedule are configured for the current edition, whether the disk is resolvable, the latest completed run (`empty` valid runs are not exports), the latest failure with a short allowlisted code, and the last successful export scoped to the current configured disk and prefix. It reads run health from the shared cache keyed by a hash of the destination and prefix; it never prints the cache key, disk, prefix, bucket, paths, exception text, activity content or credentials. If the cache is absent or unreadable, run health is `unknown`. A successful recorded run older than 48 hours is reported as `stale`. A configured target with no recorded run is `unknown` and not yet run.
+
+Run health reflects the configured destination only. A dry run, or a manual `audit:archive` run with `--disk`, `--prefix`, `--days` or `--limit`, does not update or certify the configured target. A manual `audit:archive` with no overrides does count, as does the scheduled run. A clean run after a failure recovers the state but keeps the latest failure time and reason. The older `audit_archives` rows remain the record of earlier exports.
+
+`audit:archive-status` does not contact the bucket, list or fetch objects, or check reachability. It also does not prove that archived objects still exist, match their recorded size and digest, or are still private. Those checks belong to the separate command:
+
+```sh
+athelnos-panel artisan audit:verify-archive
+# or with one machine-readable report
+athelnos-panel artisan audit:verify-archive --json
+```
+
+`audit:verify-archive` reads the stored objects for the recorded rows and verifies their size, digest, format and content shape. Treat a healthy `audit:archive-status` as local configuration and run history only, not a bucket check or a restore test. Neither command deletes data.
 
 ## Day to day
 

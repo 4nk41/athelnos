@@ -693,6 +693,7 @@ pub fn classify(findings: &Findings) -> Classified {
             .and_then(|d| app_fingerprint(Path::new(d)));
         let attribution = manager_for_process(process, &findings.processes);
         let manager = attribution.manager;
+        let owner = owner_for_process(process, findings);
         let deliberately_run = !matches!(manager, ServiceManager::Manual | ServiceManager::Unknown);
 
         let (kind, label, confidence) = match (signature, game) {
@@ -731,15 +732,19 @@ pub fn classify(findings: &Findings) -> Classified {
         claimed_pids.insert(pid);
 
         if confidence < KNOWN_THRESHOLD {
+            let mut note = format!(
+                "unknown service on :{} (binary: {})",
+                listener.port,
+                process.exe.as_deref().unwrap_or(comm)
+            );
+            if let Some(owner) = &owner {
+                note.push_str(&format!("; owned by {}", owner.label()));
+            }
             unknown.push(UnknownListener {
                 port: listener.port,
                 exe: process.exe.clone(),
                 pid: Some(pid),
-                note: format!(
-                    "unknown service on :{} (binary: {})",
-                    listener.port,
-                    process.exe.as_deref().unwrap_or(comm)
-                ),
+                note,
             });
             continue;
         }
@@ -749,15 +754,10 @@ pub fn classify(findings: &Findings) -> Classified {
         if let Some(label) = &attribution.label {
             details.insert("managed_as".into(), label.clone());
         }
-        if process
-            .exe
-            .as_deref()
-            .is_some_and(|e| e.ends_with("(deleted)"))
-            || process
-                .exe
-                .as_deref()
-                .is_some_and(|e| !Path::new(e).exists())
-        {
+        if let Some(owner) = &owner {
+            details.insert("owner".into(), owner.label().to_string());
+        }
+        if process.exe_status.is_warning() {
             details.insert(
                 "warning".into(),
                 "binary has been deleted or replaced on disk; a restart may fail".into(),
@@ -834,6 +834,43 @@ struct Attribution {
     label: Option<String>,
 }
 
+enum ProcessOwner {
+    Container(String),
+    Systemd(String),
+}
+
+impl ProcessOwner {
+    fn label(&self) -> &str {
+        match self {
+            Self::Container(name) | Self::Systemd(name) => name,
+        }
+    }
+}
+
+fn owner_for_process(process: &ProcessInfo, findings: &Findings) -> Option<ProcessOwner> {
+    let cgroup = process.cgroup.as_deref()?;
+    if let Some(id) = crate::procs::container_of(cgroup) {
+        return findings
+            .containers
+            .iter()
+            .find(|container| container.id == id && container.state == "running")
+            .map(|container| ProcessOwner::Container(container.name.clone()));
+    }
+    cgroup_systemd_unit(cgroup, &findings.units).map(ProcessOwner::Systemd)
+}
+
+fn cgroup_systemd_unit(cgroup: &str, units: &[Unit]) -> Option<String> {
+    cgroup.lines().find_map(|line| {
+        let path = line.rsplit(':').next().unwrap_or(line);
+        path.split('/').rev().find_map(|part| {
+            units
+                .iter()
+                .any(|unit| unit.name == part)
+                .then(|| part.to_string())
+        })
+    })
+}
+
 fn manager_for_process(process: &ProcessInfo, all: &HashMap<u32, ProcessInfo>) -> Attribution {
     let mut cursor = process.ppid;
     let mut hops = 0;
@@ -908,6 +945,8 @@ mod tests {
         ProcessInfo {
             pid,
             exe: Some(exe.into()),
+            exe_status: crate::listeners::ExeStatus::Unknown,
+            cgroup: None,
             cmdline: cmdline.iter().map(|s| s.to_string()).collect(),
             cwd: None,
             user: Some("app".into()),
@@ -1201,5 +1240,228 @@ mod tests {
             flag_value(&["mysqld".into(), "--datadir=/data".into()], "--datadir").as_deref(),
             Some("/data")
         );
+    }
+
+    fn classified_warning(exe: &str, status: crate::listeners::ExeStatus) -> Option<String> {
+        let mut findings = Findings::default();
+        let mut nginx = process(80, exe, &["nginx"], Some(1));
+        nginx.exe_status = status;
+        findings.processes.insert(80, nginx);
+        findings.listeners.push(Listener {
+            proto: "tcp".into(),
+            address: "0.0.0.0".into(),
+            port: 8080,
+            pid: Some(80),
+            exe: None,
+            user: None,
+            cmdline: None,
+        });
+
+        let classified = classify(&findings);
+        let service = classified
+            .services
+            .iter()
+            .find(|s| s.ports.contains(&8080))
+            .unwrap();
+        service.details.get("warning").cloned()
+    }
+
+    #[test]
+    fn warning_uses_process_root_identity_rather_than_host_path_existence() {
+        use crate::listeners::ExeStatus;
+
+        let host_absent = "/athelnos-disc01-fixture/usr/bin/nginx";
+
+        assert_eq!(classified_warning(host_absent, ExeStatus::Present), None);
+        assert_eq!(classified_warning(host_absent, ExeStatus::Unknown), None);
+        assert_eq!(
+            classified_warning("/usr/bin/nginx", ExeStatus::Deleted).as_deref(),
+            Some("binary has been deleted or replaced on disk; a restart may fail")
+        );
+        assert_eq!(
+            classified_warning("/usr/bin/nginx", ExeStatus::Replaced).as_deref(),
+            Some("binary has been deleted or replaced on disk; a restart may fail")
+        );
+    }
+
+    #[test]
+    fn host_networked_container_owner_comes_from_exact_pid_cgroup_container_id() {
+        let id = "a".repeat(64);
+        let mut findings = Findings::default();
+        findings.containers.push(Container {
+            id: id.clone(),
+            name: "host-net".into(),
+            image: "nginx:1.25".into(),
+            state: "running".into(),
+            ..Default::default()
+        });
+        let mut nginx = process(200, "/usr/sbin/nginx", &["nginx"], Some(1));
+        nginx.cgroup = Some(format!("0::/system.slice/docker-{id}.scope\n"));
+        findings.processes.insert(200, nginx);
+        findings.listeners.push(Listener {
+            proto: "tcp".into(),
+            address: "0.0.0.0".into(),
+            port: 8080,
+            pid: Some(200),
+            exe: None,
+            user: None,
+            cmdline: None,
+        });
+
+        let classified = classify(&findings);
+        let container = classified
+            .services
+            .iter()
+            .find(|s| s.key == format!("docker:{}", &id[..12]))
+            .unwrap();
+        assert!(container.ports.is_empty());
+        let listener = classified
+            .services
+            .iter()
+            .find(|s| s.key == "process:nginx:8080")
+            .unwrap();
+        assert_eq!(
+            listener.details.get("owner").map(String::as_str),
+            Some("host-net")
+        );
+        assert_eq!(listener.manager, ServiceManager::Manual);
+        assert_eq!(listener.origin, daemon_protocol::ServiceOrigin::Discovered);
+        assert!(!listener
+            .capabilities
+            .contains(&AdoptedCapability::Lifecycle));
+        assert!(listener
+            .details
+            .values()
+            .all(|v| !v.contains("system.slice") && !v.contains("docker-")));
+        assert_eq!(classified.services.len(), 2);
+        assert!(classified.unknown.is_empty());
+    }
+
+    #[test]
+    fn mismatched_or_stopped_cgroup_owner_is_not_inferred_from_node_or_port() {
+        let exited_id = "a".repeat(64);
+        let running_id = "b".repeat(64);
+        let absent_id = "c".repeat(64);
+        let mut findings = Findings::default();
+        findings.containers.push(Container {
+            id: exited_id.clone(),
+            name: "exited-owner".into(),
+            image: "node:20".into(),
+            state: "exited".into(),
+            ..Default::default()
+        });
+        findings.containers.push(Container {
+            id: running_id,
+            name: "node".into(),
+            image: "node:20".into(),
+            state: "running".into(),
+            ..Default::default()
+        });
+
+        let mut stopped = process(210, "/usr/bin/node", &["node", "server.js"], Some(1));
+        stopped.cgroup = Some(format!("0::/system.slice/docker-{exited_id}.scope\n"));
+        findings.processes.insert(210, stopped);
+        findings.listeners.push(Listener {
+            proto: "tcp".into(),
+            address: "0.0.0.0".into(),
+            port: 3000,
+            pid: Some(210),
+            exe: None,
+            user: None,
+            cmdline: None,
+        });
+
+        let mut absent = process(211, "/usr/bin/node", &["node", "server.js"], Some(1));
+        absent.cgroup = Some(format!("0::/system.slice/docker-{absent_id}.scope\n"));
+        findings.processes.insert(211, absent);
+        findings.listeners.push(Listener {
+            proto: "tcp".into(),
+            address: "0.0.0.0".into(),
+            port: 3001,
+            pid: Some(211),
+            exe: None,
+            user: None,
+            cmdline: None,
+        });
+
+        let classified = classify(&findings);
+        let rows: Vec<_> = classified
+            .services
+            .iter()
+            .filter(|s| s.key.starts_with("process:"))
+            .collect();
+        assert_eq!(rows.len(), 2);
+        for row in &rows {
+            assert!(!row.details.contains_key("owner"));
+            assert!(row
+                .details
+                .values()
+                .all(|v| !v.contains("system.slice") && !v.contains(&absent_id)));
+        }
+    }
+
+    #[test]
+    fn known_systemd_unit_from_cgroup_without_a_parser_sweep_is_reported_as_owner() {
+        let mut findings = Findings::default();
+        findings.units.push(Unit {
+            name: "worker.service".into(),
+            active: "active".into(),
+            sub: "running".into(),
+            ..Default::default()
+        });
+        let mut nginx = process(220, "/usr/sbin/nginx", &["nginx"], Some(1));
+        nginx.cgroup = Some("0::/system.slice/worker.service\n".into());
+        findings.processes.insert(220, nginx);
+        findings.listeners.push(Listener {
+            proto: "tcp".into(),
+            address: "0.0.0.0".into(),
+            port: 8080,
+            pid: Some(220),
+            exe: None,
+            user: None,
+            cmdline: None,
+        });
+
+        let classified = classify(&findings);
+        let listener = classified
+            .services
+            .iter()
+            .find(|s| s.key == "process:nginx:8080")
+            .unwrap();
+        assert_eq!(
+            listener.details.get("owner").map(String::as_str),
+            Some("worker.service")
+        );
+    }
+
+    #[test]
+    fn unknown_listener_note_names_a_known_owner_without_exposing_cgroup() {
+        let id = "d".repeat(64);
+        let mut findings = Findings::default();
+        findings.containers.push(Container {
+            id: id.clone(),
+            name: "mystery-container".into(),
+            image: "scratch".into(),
+            state: "running".into(),
+            ..Default::default()
+        });
+        let mut mystery = process(230, "/opt/mystery", &["/opt/mystery"], Some(1));
+        mystery.cgroup = Some(format!("0::/system.slice/docker-{id}.scope\n"));
+        findings.processes.insert(230, mystery);
+        findings.listeners.push(Listener {
+            proto: "tcp".into(),
+            address: "0.0.0.0".into(),
+            port: 9999,
+            pid: Some(230),
+            exe: None,
+            user: None,
+            cmdline: None,
+        });
+
+        let classified = classify(&findings);
+        assert_eq!(classified.unknown.len(), 1);
+        let note = &classified.unknown[0].note;
+        assert!(note.contains("owned by mystery-container"));
+        assert!(!note.contains(&id) && !note.contains("system.slice"));
     }
 }

@@ -79,7 +79,7 @@ final class StatusReport
 
     public static function monitorStatus(Monitor $monitor): string
     {
-        return match ($monitor->status) {
+        return match ($monitor->currentStatus()) {
             'up' => self::OPERATIONAL,
             'down' => self::DOWN,
             default => self::UNKNOWN,
@@ -320,11 +320,14 @@ final class StatusReport
      */
     public function overall(array $statuses, array $monitors = []): array
     {
+        $unknownMonitors = count(array_filter($monitors, fn ($s) => $s === self::UNKNOWN));
         $monitors = array_values(array_filter($monitors, fn ($s) => $s !== self::UNKNOWN));
 
         $machine = $this->page->machine;
         if ($machine->inMaintenance() && $machine->maintenance_public) {
-            $troubled = ! $machine->isOnline() || array_diff([...$statuses, ...$monitors], [self::OPERATIONAL]) !== [];
+            $troubled = ! $machine->isOnline()
+                || $unknownMonitors > 0
+                || array_diff([...$statuses, ...$monitors], [self::OPERATIONAL]) !== [];
             if ($troubled) {
                 return ['status' => self::DEGRADED, 'label' => 'Under maintenance'];
             }
@@ -340,12 +343,15 @@ final class StatusReport
 
         $down = count(array_filter($statuses, fn ($s) => $s === self::DOWN));
         $degraded = count(array_filter($statuses, fn ($s) => $s === self::DEGRADED));
+        $operational = count(array_filter($statuses, fn ($s) => $s === self::OPERATIONAL));
 
         return match (true) {
-            $statuses === [] => ['status' => self::OPERATIONAL, 'label' => 'All systems operational'],
-            $down === count($statuses) => ['status' => self::DOWN, 'label' => 'Major outage'],
+            $statuses === [] && $unknownMonitors === 0 => ['status' => self::OPERATIONAL, 'label' => 'All systems operational'],
+            $down > 0 && $down === count($statuses) && $unknownMonitors === 0 => ['status' => self::DOWN, 'label' => 'Major outage'],
             $down > 0 => ['status' => self::DOWN, 'label' => 'Partial outage'],
             $degraded > 0 => ['status' => self::DEGRADED, 'label' => 'Degraded performance'],
+            $unknownMonitors > 0 && $operational > 0 => ['status' => self::DEGRADED, 'label' => 'Some services aren’t reporting right now.'],
+            $unknownMonitors > 0 => ['status' => self::UNKNOWN, 'label' => 'Not reporting'],
             default => ['status' => self::OPERATIONAL, 'label' => 'All systems operational'],
         };
     }

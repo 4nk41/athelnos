@@ -27,7 +27,7 @@ beforeEach(function () {
     {
         public function resolve(string $host): array
         {
-            return ['203.0.113.20'];
+            return ['93.184.215.14'];
         }
     });
 });

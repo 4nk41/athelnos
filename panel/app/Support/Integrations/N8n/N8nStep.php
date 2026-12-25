@@ -2,6 +2,7 @@
 
 namespace App\Support\Integrations\N8n;
 
+use App\Enums\DestinationFeature;
 use App\Jobs\RunN8nWorkflow;
 use App\Models\Integration;
 use App\Models\Machine;
@@ -223,7 +224,7 @@ final class N8nStep
     private function call(string $url, string $method, array $payload, int $seconds, string $name): array
     {
         try {
-            $options = PinnedAddress::options($url, null);
+            $options = PinnedAddress::options($url, null, DestinationFeature::IntegrationN8n);
         } catch (IntegrationFailed $e) {
             return ['state' => 'failed', 'message' => $e->getMessage()];
         }

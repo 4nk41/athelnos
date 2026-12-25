@@ -113,6 +113,7 @@ class WorkspaceWelcomeController extends Controller
             'log_ip_masking' => ['required', Rule::in(MachinePolicy::MASKING)],
             'security_watch' => ['required', 'boolean'],
             'error_reports' => ['sometimes', 'boolean'],
+            'kernel_events' => ['sometimes', 'boolean'],
             'status_page_new' => ['required', 'boolean'],
             'updates' => ['required', Rule::in(MachinePolicy::UPDATES)],
         ]);

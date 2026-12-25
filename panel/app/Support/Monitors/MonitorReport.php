@@ -171,7 +171,7 @@ class MonitorReport
     }
 
     /**
-     * @return list<array{id: int, at: string, ok: bool, ms: int|null, code: int|null, label: string, error: string|null}>
+     * @return list<array{id: int, at: string, ok: bool, ms: int|null, code: int|null, label: string, error: string|null, details: array<string, mixed>|null}>
      */
     public function checks(): array
     {
@@ -184,6 +184,7 @@ class MonitorReport
                 'code' => $check->status_code,
                 'label' => $this->label($check),
                 'error' => $check->error,
+                'details' => $check->details,
             ])
             ->all());
     }
@@ -209,7 +210,7 @@ class MonitorReport
         $status = $code === null ? null : trim($code.' '.(Response::$statusTexts[$code] ?? ''));
 
         if ($check->ok) {
-            return $status ?? __('Connected');
+            return isset($check->details['dns']) ? __('Resolved') : ($status ?? __('Connected'));
         }
         if ($status !== null && str_starts_with((string) $check->error, 'Returned')) {
             return $status;

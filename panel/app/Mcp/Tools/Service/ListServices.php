@@ -32,7 +32,8 @@ final class ListServices extends Tool
             .'Each service has its key (use it, with the machine id, for get_service and the other service tools), name (the name given in AthelnOS, else the app’s or what was found), foundAs (the name on the machine), status (running, stopped, exited, failed, restarting…), kind, manager, managed (adopted by AthelnOS, so it can be started, stopped and so on), container, image, ports, icon, group (its service group, if any), stats (latest usage: cpu %, memUsed bytes, restarts, startedAt unix time) and url. '
             .'Filters: machine; status (running, stopped (anything not running and not a problem) or problems (failed or restarting), as the page’s tabs, or an exact status); kind; managed; container; group (a service group’s id or name); query (matches names, key, kind, manager, image, ports and machine name). Sorted by CPU use by default, like the page; sort by memory, uptime or name instead. '
             .'Services someone hid from the panel’s lists are left out, as on the page; hidden says how many matched but were hidden, and hidden: true lists only those (unhide_service shows one again). '
-            .'counts are by status over everything matching except the status filter. Machines that are offline or not scanned yet are listed under stale: their services are as last seen.';
+            .'counts are by status over everything matching except the status filter. Machines that are offline or not scanned yet are listed under stale: their services are as last seen. '
+            .'The passive systemd discovery catalogue, including its stale, unknown and removed history, is listed by list_discovered_systemd_services.';
     }
 
     public function inputSchema(): array

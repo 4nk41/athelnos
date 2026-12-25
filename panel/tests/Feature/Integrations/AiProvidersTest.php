@@ -211,17 +211,17 @@ test('Ollama on AthelnOS cloud must be https and public, like GitLab and Proxmox
     'not an address' => ['ollama please', 'That isn’t a web address.'],
 ]);
 
-test('a self-hosted panel can reach an Ollama on its own network once private addresses are allowed, but never link-local', function () {
-    config()->set(['athelnos.edition' => 'self-hosted', 'monitors.allow_private' => false]);
+test('a private Ollama origin works only when allowlisted, and link-local is refused even then', function () {
+    config()->set('athelnos.edition', 'self-hosted');
     FakeAiProviders::install();
     $workspace = Workspace::factory()->create();
 
     aipConnect($workspace, 'ollama', ['url' => 'http://ollama.internal:11434'])
-        ->assertSessionHasErrors(['credentials.url' => 'Couldn’t find ollama.internal, or it points into a private network. To use one, set MONITORS_ALLOW_PRIVATE=true.']);
+        ->assertSessionHasErrors(['credentials.url' => 'Couldn’t find ollama.internal, or it points into a private network. To allow one, set ATHELNOS_ALLOWED_INTEGRATION_AI_ORIGINS to its exact scheme://host[:port].']);
 
-    config()->set('monitors.allow_private', true);
+    config()->set('destinations.allowed.integration_ai', ['http://ollama.internal:11434', 'http://169.254.169.254']);
     aipConnect($workspace, 'ollama', ['url' => 'http://169.254.169.254'])
-        ->assertSessionHasErrors(['credentials.url' => 'Couldn’t find 169.254.169.254, or it points into a private network. To use one, set MONITORS_ALLOW_PRIVATE=true.']);
+        ->assertSessionHasErrors(['credentials.url' => 'Couldn’t find 169.254.169.254, or it points into a private network. To allow one, set ATHELNOS_ALLOWED_INTEGRATION_AI_ORIGINS to its exact scheme://host[:port].']);
     aipConnect($workspace, 'ollama', ['url' => 'http://ollama.internal:11434'])->assertSessionHasNoErrors();
 
     expect(WorkspaceAiKey::query()->sole()->base_url)->toBe('http://ollama.internal:11434');

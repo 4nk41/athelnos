@@ -13,6 +13,8 @@ import DockerPanel from '@/components/machines/DockerPanel.vue';
 import DotRidge from '@/components/machines/DotRidge.vue';
 import TailnetSummary from '@/components/machines/TailnetSummary.vue';
 import MachineGlobe from '@/components/machines/MachineGlobe.vue';
+import MachineDriveHealth from '@/components/machines/MachineDriveHealth.vue';
+import MachineMountHealth from '@/components/machines/MachineMountHealth.vue';
 import UsageRing from '@/components/machines/UsageRing.vue';
 import VolumeBars from '@/components/machines/VolumeBars.vue';
 import {
@@ -67,6 +69,19 @@ export type BackupRun = {
     finishedAt: string | null;
 };
 
+export type UpdateFreshness = {
+    state: 'current' | 'stale' | 'never' | 'unknown';
+    reason: string;
+    ageSeconds: number | null;
+    estimated: boolean;
+};
+
+export type UpdateRefresh = {
+    state: 'idle' | 'queued' | 'running' | 'failed';
+    reason: string | null;
+    jobId: string | null;
+};
+
 export type MachineOverviewData = {
     projects: number;
     updates: {
@@ -81,6 +96,8 @@ export type MachineOverviewData = {
             security: boolean;
             archs?: string[];
         }[];
+        freshness: UpdateFreshness;
+        refresh: UpdateRefresh;
     };
     backup: { schedule: string; destination: string | null };
     backups: BackupRun[];
@@ -295,66 +312,86 @@ const cadence = computed(() => {
     }
 });
 
-const volumes = computed(() => {
-    const devices = new Map(
-        (props.machine.facts?.disks ?? []).map((disk) => [
-            disk.mount,
-            disk.device,
-        ]),
-    );
+const capacity = computed(() => props.machine.filesystemCapacity ?? null);
 
-    return (props.machine.disks ?? [])
-        .filter((disk) => disk.total > 0)
+function volumeLabel(mount: string): string {
+    const name = mount.split('/').filter(Boolean).pop() ?? '';
+
+    return mount === '/'
+        ? trans('Root disk')
+        : trans(':name volume', {
+              name: name.charAt(0).toUpperCase() + name.slice(1),
+          });
+}
+
+const volumes = computed(() => {
+    const filesystems = capacity.value?.filesystems ?? [];
+
+    return filesystems
+        .filter((disk) => disk.totalBytes > 0)
         .toSorted((a, b) =>
             a.mount === '/'
                 ? -1
                 : b.mount === '/'
                   ? 1
-                  : b.total - a.total || a.mount.localeCompare(b.mount),
+                  : b.totalBytes - a.totalBytes ||
+                    a.mount.localeCompare(b.mount),
         )
         .slice(0, 3)
-        .map((disk) => {
-            const name = disk.mount.split('/').filter(Boolean).pop() ?? '';
-
-            return {
-                key: disk.mount,
-                label:
-                    disk.mount === '/'
-                        ? trans('Root disk')
-                        : trans(':name volume', {
-                              name:
-                                  name.charAt(0).toUpperCase() + name.slice(1),
-                          }),
-                detail:
-                    disk.mount === '/' ? (devices.get('/') ?? '/') : disk.mount,
-                size: sizePair(disk.used, disk.total),
-                percent: (disk.used / disk.total) * 100,
-            };
-        });
+        .map((disk) => ({
+            key: disk.mount,
+            label: volumeLabel(disk.mount),
+            detail: disk.mount === '/' ? (disk.device ?? '/') : disk.mount,
+            size: sizePair(disk.usedBytes, disk.totalBytes),
+            percent: (disk.usedBytes / disk.totalBytes) * 100,
+        }));
 });
 
 const storage = computed(() => {
-    const disks = (props.machine.disks ?? []).filter((disk) => disk.total > 0);
-    const total = disks.reduce((sum, disk) => sum + disk.total, 0);
+    const current = capacity.value;
+    if (!current || current.freshness === 'unknown') return null;
+    const disks = current.filesystems.filter((disk) => disk.totalBytes > 0);
+    const total = disks.reduce((sum, disk) => sum + disk.totalBytes, 0);
     if (!total) return null;
-    const used = disks.reduce((sum, disk) => sum + disk.used, 0);
+    const used = disks.reduce((sum, disk) => sum + disk.usedBytes, 0);
+    const stamp = current.observedAt ? readingTime(current.observedAt) : null;
 
     return {
         size: sizePair(used, total),
         percent: Math.round((used / total) * 100),
-        asOf: props.live?.last
+        freshness: current.freshness,
+        freshnessLabel:
+            current.freshness === 'fresh' ? trans('Fresh') : trans('Stale'),
+        asOf: stamp
             ? trans('as of :date', {
-                  date: readingTime(props.live.last.at).date,
+                  date: `${stamp.date} ${stamp.time}`,
               })
             : null,
+        stale: current.freshness === 'stale',
     };
 });
 
+const unmeasuredVolumes = computed(() => {
+    if ((capacity.value?.freshness ?? 'unknown') !== 'unknown') return [];
+
+    return (props.machine.facts?.disks ?? []).map((disk) => ({
+        key: disk.mount,
+        label: volumeLabel(disk.mount),
+        detail:
+            [disk.device, disk.fs_type].filter(Boolean).join(' · ') ||
+            disk.mount,
+    }));
+});
+
 const rootDisk = computed(() => {
-    const disks = (props.machine.disks ?? []).filter((disk) => disk.total > 0);
+    const disks = (capacity.value?.filesystems ?? []).filter(
+        (disk) => disk.totalBytes > 0,
+    );
 
     return disks.find((disk) => disk.mount === '/') ?? disks[0] ?? null;
 });
+
+const diskFresh = computed(() => capacity.value?.freshness === 'fresh');
 
 const points = computed(() =>
     props.range === '24h' ? props.day : (props.history ?? props.day),
@@ -484,10 +521,19 @@ const usage = computed(() => {
             key: 'disk',
             title: trans('Disk'),
             color: 'var(--ds-text-muted)',
-            percent: disk ? (disk.used / disk.total) * 100 : null,
-            value: disk ? bytesLabel(disk.used) : '–',
+            percent:
+                disk && diskFresh.value
+                    ? (disk.usedBytes / disk.totalBytes) * 100
+                    : null,
+            value: disk && diskFresh.value ? bytesLabel(disk.usedBytes) : '–',
             of: disk
-                ? trans('out of :total', { total: bytesLabel(disk.total) })
+                ? diskFresh.value
+                    ? trans('out of :total', {
+                          total: bytesLabel(disk.totalBytes),
+                      })
+                    : capacity.value?.freshness === 'stale'
+                      ? trans('Stale')
+                      : ''
                 : '',
         },
         {
@@ -514,6 +560,19 @@ const usage = computed(() => {
 const projectsUrl = computed(
     () => onWorkspace(projectsRoutes.index(props.workspaceSlug)).url,
 );
+
+const updatesDetail = computed(() => {
+    const updates = props.overview.updates;
+    if (updates.freshness.state === 'never') return trans('Not checked yet');
+    if (updates.freshness.state === 'unknown') return trans('Partly checked');
+    if (updates.freshness.state === 'stale') return trans('Check for updates');
+
+    return updates.count
+        ? trans(':count waiting', {
+              count: String(updates.count),
+          })
+        : trans('Up to date');
+});
 
 const links = computed<
     {
@@ -543,11 +602,7 @@ const links = computed<
         key: 'updates',
         icon: 'update-fill',
         label: trans('Updates'),
-        detail: props.overview.updates.count
-            ? trans(':count waiting', {
-                  count: String(props.overview.updates.count),
-              })
-            : trans('Up to date'),
+        detail: updatesDetail.value,
         tab: 'updates',
     },
     // What this machine has been saying, and what was done to it.
@@ -817,20 +872,25 @@ function resize(): void {
             </div>
 
             <DashTray
-                v-if="storage"
+                v-if="storage || unmeasuredVolumes.length"
                 icon="database-fill"
                 :title="$t('Storage')"
+                :data-freshness="storage?.freshness ?? 'unknown'"
                 panel-class="px-[18px] pt-3 pb-3.5"
             >
                 <template #meta>
-                    <span class="text-fg-tertiary tabular-nums"
-                        >{{ storage.size.used }} / {{ storage.size.total
+                    <span v-if="storage" class="text-fg-tertiary tabular-nums"
+                        >{{ storage.freshnessLabel }} ·
+                        {{ storage.size.used }} / {{ storage.size.total
                         }}<template v-if="storage.asOf">
                             · {{ storage.asOf }}</template
                         ></span
                     >
+                    <span v-else class="text-fg-tertiary">{{
+                        $t('Unknown')
+                    }}</span>
                 </template>
-                <template #actions>
+                <template v-if="storage" #actions>
                     <span class="flex shrink-0 items-center gap-2">
                         <span
                             class="text-[12.5px]/4 font-medium text-fg-secondary tabular-nums"
@@ -847,7 +907,11 @@ function resize(): void {
                         </span>
                     </span>
                 </template>
-                <div class="grid gap-y-4 sm:grid-cols-3">
+                <div
+                    v-if="storage"
+                    class="grid gap-y-4 sm:grid-cols-3"
+                    :class="storage.stale ? 'opacity-60' : ''"
+                >
                     <div
                         v-for="(volume, index) in volumes"
                         :key="volume.key"
@@ -882,6 +946,34 @@ function resize(): void {
                         <div class="overflow-hidden">
                             <VolumeBars :percent="volume.percent" />
                         </div>
+                    </div>
+                </div>
+                <div v-else class="grid gap-y-4 sm:grid-cols-3">
+                    <div
+                        v-for="(volume, index) in unmeasuredVolumes"
+                        :key="volume.key"
+                        class="flex min-w-0 flex-col gap-2.5"
+                        :class="[
+                            index > 0 ? 'sm:pl-4' : '',
+                            index < unmeasuredVolumes.length - 1
+                                ? 'sm:border-r-[0.5px] sm:border-edge-row sm:pr-4'
+                                : '',
+                        ]"
+                    >
+                        <span
+                            class="flex min-w-0 items-center gap-1.5 text-[12px]/4"
+                        >
+                            <span class="shrink-0 text-fg-tertiary">{{
+                                volume.label
+                            }}</span>
+                            <span
+                                class="truncate font-ui-mono text-[11px] text-fg-faint"
+                                >{{ volume.detail }}</span
+                            >
+                        </span>
+                        <span class="text-[13px]/5 text-fg-tertiary">{{
+                            $t('Unknown')
+                        }}</span>
                     </div>
                 </div>
             </DashTray>
@@ -980,6 +1072,10 @@ function resize(): void {
                     }}
                 </p>
             </DashTray>
+
+            <MachineDriveHealth :health="machine.driveHealth ?? null" />
+
+            <MachineMountHealth :health="machine.mountHealth ?? null" />
 
             <DashTray
                 icon="info-fill"

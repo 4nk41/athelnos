@@ -7,6 +7,7 @@ use App\Enums\WorkspaceRole;
 use App\Mcp\McpContext;
 use App\Models\Monitor;
 use App\Models\User;
+use App\Support\Alerts\AlertPolicy;
 use App\Support\Monitors\AlertKinds;
 use App\Support\Monitors\TelegramAlerts;
 
@@ -46,6 +47,7 @@ final class AlertSettings
             ],
             'canChange' => $manager,
             'url' => $context->url('/monitors'),
+            ...AlertPolicy::props($workspace),
         ];
     }
 

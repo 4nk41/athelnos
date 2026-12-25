@@ -16,6 +16,7 @@ use App\Support\Deploys\AppReleases;
 use App\Support\Deploys\ContainerNames;
 use App\Support\Deploys\HostControl;
 use App\Support\Deploys\ServiceLabels;
+use App\Support\Machines\WatchOnly;
 use App\Support\StatusPages\StatusReport;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -178,6 +179,7 @@ final class McpContext
             'icon' => ServiceLabels::iconUrl($machine, $service),
             'managed' => ($service['details']['managed'] ?? null) === 'true',
             'container' => str_starts_with((string) $service['key'], 'docker:'),
+            ...WatchOnly::service($machine, $service),
         ];
     }
 

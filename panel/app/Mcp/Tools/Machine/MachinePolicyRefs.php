@@ -47,6 +47,7 @@ final class MachinePolicyRefs
             'logIpMasking' => $policy->log_ip_masking,
             'securityWatch' => $policy->security_watch,
             'errorReports' => $policy->error_reports,
+            'kernelEvents' => $policy->kernel_events,
             'statusPageNewServices' => $policy->status_page_new,
             'updates' => $policy->updates,
             'pinnedVersion' => $policy->updates === 'pinned' ? $policy->pinned_version : null,

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\ChatPost;
+use App\Support\Alerts\AlertEscalation;
 use App\Support\Edition;
 use App\Support\SchedulerHeartbeat;
 use Illuminate\Foundation\Inspiring;
@@ -21,10 +22,11 @@ Schedule::command('traffic:roll-up')->everyTenMinutes()->withoutOverlapping(10);
 Schedule::command('logs:flush-buffers')->everyMinute()->withoutOverlapping(5);
 Schedule::command('view-as:close-stale')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('imports:tidy')->everyFiveMinutes()->withoutOverlapping();
-Schedule::command('monitors:run')->everyThirtySeconds()->withoutOverlapping(5)->runInBackground();
+Schedule::command('monitors:run --scheduled')->everyThirtySeconds()->withoutOverlapping(5)->runInBackground();
 Schedule::command('monitors:run --prune')->dailyAt('03:17')->withoutOverlapping();
 Schedule::command('model:prune', ['--model' => [ChatPost::class]])->dailyAt('03:29')->withoutOverlapping();
 Schedule::command('machines:watch')->everyMinute()->withoutOverlapping(5);
+Schedule::call(fn () => app(AlertEscalation::class)->escalateDue())->everyMinute()->name('alert-escalation')->withoutOverlapping(5);
 Schedule::command('integrations:incidents')->everyMinute()->withoutOverlapping(5);
 Schedule::command('integrations:metrics')->everyMinute()->withoutOverlapping(5)->onOneServer();
 Schedule::command('maintenance:tick')->everyMinute()->withoutOverlapping(5);

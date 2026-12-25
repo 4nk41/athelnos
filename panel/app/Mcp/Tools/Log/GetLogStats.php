@@ -5,6 +5,7 @@ namespace App\Mcp\Tools\Log;
 use App\Mcp\McpContext;
 use App\Mcp\Schema;
 use App\Mcp\Tool;
+use App\Support\Logs\LogCollectionStatus;
 use App\Support\StatusPages\StatusReport;
 use Carbon\CarbonImmutable;
 
@@ -26,6 +27,7 @@ final class GetLogStats extends Tool
     {
         return 'Counts the log lines the workspace’s services wrote over a window (default the last 24 hours), to see which services are noisy or failing before reading lines with search_logs. '
             .'Returns the total, counts by level (error, warn, info, debug), each machine’s counts, the busiest services (most errors first, then warnings, then lines; up to top, default '.self::DEFAULT_TOP.') with their machine, service name, label, counts by level and when they last wrote a line and an error, and a timeline of lines, warnings and errors per bucket (5 minutes to a day, by the window’s length). '
+            .'Also returns collection: durable daily usage against the row and byte ceilings, the capture window, and each machine’s last log receipt, acceptance and drop status with a safe drop reason. A machine with no receipt yet is shown as unknown, not healthy, because no lines received does not mean logging is working. '
             .'Takes the same filters as search_logs: machine, service, level, q, since and until.';
     }
 
@@ -122,6 +124,7 @@ final class GetLogStats extends Tool
             'servicesTotal' => $ranked->count(),
             'timeline' => $this->timeline($filters, $since, $until),
             'retentionDays' => $context->workspace->logRetentionDays(),
+            'collection' => LogCollectionStatus::summary($context->workspace),
             'url' => $filters->url($context),
         ];
     }
