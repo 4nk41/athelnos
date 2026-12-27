@@ -383,7 +383,7 @@ struct NvmeAdminCmd {
 }
 
 #[cfg(target_os = "linux")]
-const NVME_IOCTL_ADMIN_CMD: libc::c_ulong = 0xC048_4E41;
+const NVME_IOCTL_ADMIN_CMD: libc::Ioctl = 0xC048_4E41_u32 as libc::Ioctl;
 
 #[cfg(target_os = "linux")]
 fn read_nvme_smart(dev: &Path) -> Result<Vec<u8>, ProbeFailure> {
@@ -456,7 +456,7 @@ struct SgIoHdr {
 }
 
 #[cfg(target_os = "linux")]
-const SG_IO: libc::c_ulong = 0x2285;
+const SG_IO: libc::Ioctl = 0x2285;
 
 #[cfg(target_os = "linux")]
 fn read_ata_smart(dev: &Path) -> Result<Vec<u8>, ProbeFailure> {

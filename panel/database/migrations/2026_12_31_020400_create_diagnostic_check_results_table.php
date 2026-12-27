@@ -26,7 +26,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['workspace_id', 'observed_at']);
-            $table->index(['workspace_id', 'machine_id', 'observed_at']);
+            $table->index(['workspace_id', 'machine_id', 'observed_at'], 'diagnostic_results_workspace_machine_observed_idx');
             $table->index(['workspace_id', 'source', 'external_id']);
             $table->index(['workspace_id', 'status']);
         });
